@@ -11,7 +11,7 @@ let problems = 0;
 // The app's own navigation (same module instance as the app), so each screen opens quickly
 const nav = (pg, code) => pg.evaluate(async c => {
   const [{ API, S, save }, SC] = await Promise.all([import('/js/state.js'), import('/js/screens.js')]);
-  const order = () => { if (!S.orders.find(o => o.status !== 'done' && o.until > Date.now())) S.orders.unshift({ k: 'para', mach: 'a', door: 14, code: 'K7F29Q', at: Date.now(), until: Date.now() + 30 * 60000, status: 'ready' }); save(); };
+  const order = () => { if (!S.orders.find(o => o.status !== 'done' && o.until > Date.now())) S.orders.unshift({ k: 'para', mach: 'a', lane: 'A1', code: 'K7F29Q', pin: '482913', pay: 'cash', paid: false, email: 'amina@example.ma', paper: true, at: Date.now(), until: Date.now() + 30 * 60000, status: 'ready' }); save(); };
   const q = s => document.querySelector(s);
   // eslint-disable-next-line no-new-func
   await new Function('API', 'S', 'SC', 'order', 'q', `return (async () => { ${c} })()`)(API, S, SC, order, q);
@@ -56,8 +56,8 @@ const SCREENS = [
   ['question', `API.go('q', { k: 'para', i: 1, ans: ['next'] })`], ['result-ok', `API.go('res', { kind: 'ok', k: 'para' })`],
   ['result-stop', `API.go('res', { kind: 'stop', k: 'para' })`], ['result-no', `API.go('res', { kind: 'no', k: 'ibu' })`],
   ['checkout', `API.go('res', { kind: 'ok', k: 'para' }); setTimeout(() => SC.checkout('para'), 500)`, 1600],
-  ['call', `API.go('call', { x: 'ibu' })`], ['pass', `order(); API.go('pass', {}, 'up')`, 1500], ['door', `order(); API.go('door', {}, 'up')`, 1500],
-  ['door-open', `q('[data-hold]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`, 2600],
+  ['call', `API.go('call', { x: 'ibu' })`], ['pass', `order(); API.go('pass', {}, 'up')`, 1500], ['machine', `order(); API.go('machine', {}, 'up')`, 1500],
+  ['machine-pay', `q('[data-scan]').click()`, 2200], ['machine-take', `q('[data-pay=cash]').click()`, 9000],
   ['done', `API.replace('done')`, 1500], ['map', `API.tab('map')`, 3000], ['place', `API.tab('map', { place: 'a' })`, 2800],
   ['route', `API.tab('map', { route: 'b' })`, 3000], ['walk', `q('[data-nav]').click()`, 3500], ['pharmacy', `API.tab('map', { ph: '${'f0c80406'}' })`, 2600],
   ['boxes', `API.tab('orders')`], ['profile', `API.tab('me')`], ['profile-end', `q('.scr').scrollTo(0, 9999)`, 700], ['search', `API.go('search', { q: '' })`],

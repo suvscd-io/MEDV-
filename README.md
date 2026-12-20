@@ -24,7 +24,7 @@ This is a demo. There is no real payment, no real machine, no partner pharmacy a
 - Open the web page. French is the default language. English and Arabic are in Profile, or on the panel beside the phone.
 - On Android with Chrome: open the page, then the Chrome menu, then "Install app" (or Profile, then "Installer l'application").
   The app then opens full screen from the home screen and works offline. A long press on the icon shows two shortcuts: Carte and Mes boîtes.
-- On a computer, the panel beside the phone starts each journey (night, day, map, child, danger sign, not sold, door),
+- On a computer, the panel beside the phone starts each journey (night, day, map, child, danger sign, not sold, at the machine, cash at the machine),
   switches language and dark mode, and has a video mode that hides the panel for screen recording.
 
 ## Files
