@@ -396,6 +396,8 @@ const D = {
   j6: ['Ibuprofène : non vendu', 'Ibuprofen: not sold', 'إيبوبروفين: لا يُباع'],
   j7: ['À la machine : votre boîte descend', 'At the machine: your box comes down', 'عند الآلة: علبتك تنزل'],
   j9: ['Payer en espèces à la machine', 'Pay cash at the machine', 'الدفع نقداً عند الآلة'],
+  j10: ['Aide de nuit', 'Night help', 'مساعدة ليلية'],
+  j11: ['Suivi des prises après l’achat', 'Dose guard after buying', 'متابعة الجرعات بعد الشراء'],
   j8: ['La carte des pharmacies', 'The pharmacy map', 'خريطة الصيدليات'],
   videoMode: ['Mode vidéo', 'Video mode', 'وضع الفيديو'],
   exitVideo: ['Quitter le mode vidéo', 'Exit video mode', 'الخروج من وضع الفيديو'],

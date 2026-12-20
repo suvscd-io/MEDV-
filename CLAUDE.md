@@ -49,6 +49,19 @@ Three ways to pay: in the app (then a QR code and a 6-digit PIN), by card at the
 (the box is held 30 minutes). Three ways to get the leaflet: always in the app, by email (opens the person's own email
 app, MEDV sends nothing), or printed by the machine. All of it is a demo and says so.
 
+## Three helpers (version 5)
+
+- Night help (`SCR.help`, the "Aide" button on Home, and Profile): the emergency numbers 141, 15 and the poison centre
+  0801 000 180 (sources in `docs/medicines.md`, to be checked by the team), the street you are near and your coordinates
+  (from the position on the phone, `streetAt` in `js/map.js`), the nearest pharmacy on duty (example), the signs that need a doctor.
+- Dose guard (`SCR.dose`, from the done screen, Home and My boxes): log each dose; a ring shows when the next dose is possible
+  and the 24-hour maximum, only from the official dose rules (`DOSE` in `js/leaflets.js`). Paracetamol asks for whom (by weight,
+  as the leaflet does). Too early or over the maximum: a warning, then the poison centre and 141. "Remind me" adds the time to the
+  phone's own calendar (Google Calendar on Android, a calendar file elsewhere); the event text names no medicine.
+  While the app is open it also says when the next dose is possible (`tick` in `js/app.js`).
+- Hold my box: every box chosen is kept 30 minutes in its lane. A ring and the minutes left show on Home, My boxes, the pass and
+  during the walk; the app warns 5 minutes before and when the box goes back. Others see that box as taken (`stockOf`).
+
 ## Rules that must not be broken
 
 Design
@@ -132,7 +145,7 @@ at the machine: scan, pay by card or cash, the lift brings the box down; done sc
 map of the whole Casablanca-Settat region (8 towns in full detail) with 129 real pharmacies and 33 example places, place sheets,
 the person's real position if they agree (live dot, accuracy, compass), walking routes computed on the phone, live or simulated walk with rerouting, arrival,
 Google Maps hand-off; boxes and history; profile (language, theme, day or night scenario, sounds, vibration, reset);
-FAQ, privacy, credits; desktop presentation panel with 10 journeys and video mode; install (version 5 screenshots) and offline.
+FAQ, privacy, credits; Night help, Dose guard, Hold my box; desktop presentation panel with 12 journeys and video mode; install (version 5 screenshots) and offline.
 
 Not tested on a real Android phone yet.
 
@@ -141,6 +154,6 @@ Not tested on a real Android phone yet.
 - Open data has only 129 pharmacies in the region (the official AMMPS list has about 9,000 in Morocco but no positions), so many real pharmacies are missing from the map. The app says the list is not complete.
 - Real position and the live walk are tested with a faked GPS in headless Chrome only, not outdoors on a phone.
 - Slow phones: on a phone (not the desktop panel) the first slow orbit of the home map measures the frame rate. Under 22 frames a second, or with 2 GB of memory or less, the map switches to lite mode for good on that phone (flat buildings, tilt 42 degrees at most, no orbit, pixel ratio 1.5). Not yet measured on a real low-end phone.
-- Medicine texts are not yet checked by a pharmacist of the team (see `docs/medicines.md`).
+- Medicine texts and dose rules are not yet checked by a pharmacist of the team, and the emergency numbers not yet checked with an official Moroccan source (see `docs/medicines.md`).
 - The pharmacist dashboard demo (second part of the plan) is not started.
 - iPhone install is not designed yet (Android first).

@@ -2,8 +2,8 @@
 import { S, save, resetState, night, activeOrder, API } from './state.js';
 import { setLang, t, isRTL, dist } from './i18n.js';
 import * as M from './map.js';
-import { SCR, checkout, qrSvg, langSeg } from './screens.js';
-import { P, questions, logo } from './kit.js';
+import { SCR, checkout, qrSvg, langSeg, doseOf } from './screens.js';
+import { P, questions, logo, pname } from './kit.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const html = document.documentElement, app = $('#app'), stackEl = $('#stack'), tabsEl = $('#tabs'), mapEl = $('#map'), modalEl = $('#modal'), toastEl = $('#toast');
@@ -243,7 +243,10 @@ function journey(j) {
     no: () => [{ id: 'home' }, { id: 'res', p: { kind: 'no', k: 'ibu' } }],
     door: () => { order(true); return [{ id: 'home' }, { id: 'pass' }, { id: 'machine' }]; },
     cash: () => { order(false); return [{ id: 'home' }, { id: 'pass' }, { id: 'machine' }]; },
-    map: () => [{ id: 'map', p: { route: 'a' } }]
+    map: () => [{ id: 'map', p: { route: 'a' } }],
+    help: () => [{ id: 'home' }, { id: 'help' }],
+    // One tablet taken an hour and a half ago: the next one is possible in two and a half hours (official leaflet)
+    dose: () => { S.dose = { para: { who: 'a50', log: [[Date.now() - 5400000, 1]], wait: Date.now() + 9000000 } }; return [{ id: 'home' }, { id: 'dose', p: { k: 'para' } }]; }
   };
   if (!J[j]) return;
   S.onb = true; stack = J[j](); save(); applyTheme(); clock(); renderTabs();
@@ -255,11 +258,34 @@ function renderIntro() {
   const dark = app.dataset.theme === 'dark';
   el.innerHTML = `${logo(124)}<h1>${t('ob1T')}</h1><p>${t('introP')}</p>
     <div class="lsw" role="group" aria-label="Language">${[['fr', 'Français'], ['en', 'English'], ['ar', 'العربية']].map(([v, l]) => `<button data-a="set" data-k="lang" data-v="${v}" class="${S.lang === v ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div class="jl">${[['launch', 'j0'], ['welcome', 'j1'], ['night', 'j2'], ['day', 'j3'], ['map', 'j8'], ['child', 'j4'], ['danger', 'j5'], ['no', 'j6'], ['door', 'j7'], ['cash', 'j9']].map(([v, k]) => `<button data-a="journey" data-v="${v}"><span>${t(k)}</span><i></i></button>`).join('')}</div>
+    <div class="jl">${[['launch', 'j0'], ['welcome', 'j1'], ['night', 'j2'], ['day', 'j3'], ['map', 'j8'], ['child', 'j4'], ['danger', 'j5'], ['no', 'j6'], ['door', 'j7'], ['cash', 'j9'], ['dose', 'j11'], ['help', 'j10']].map(([v, k]) => `<button data-a="journey" data-v="${v}"><span>${t(k)}</span><i></i></button>`).join('')}</div>
     <div class="ctr"><button data-a="video">${t('videoMode')}</button><button data-a="dk">${t(dark ? 'lightBtn' : 'darkBtn')}</button></div>
     ${INSTALL_URL ? `<div class="iqr"><div class="qrbox">${qrSvg(INSTALL_URL, 'M')}</div><p>${t('scanInstall')}<br><span style="opacity:.6;direction:ltr;unicode-bidi:isolate">${INSTALL_URL.replace(/^https:\/\/|\/$/g, '')}</span></p></div>` : ''}
     <p class="wnote">${t('wnote')}</p>`;
   $('#vexit').textContent = t('exitVideo');
+}
+
+/* ---------- Every second: hold countdowns, hold warnings, dose guard ----------
+   Every [data-until] shows the minutes left and a ring. The app warns 5 minutes before a held box goes back into
+   the machine, and when it does. When a dose becomes possible again (Dose guard), the app says so if it is open. */
+const fmtLeft = ms => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function tick() {
+  const now = Date.now();
+  document.querySelectorAll('[data-until]').forEach(h => {
+    const left = Math.max(0, +h.dataset.until - now), b = h.querySelector('[data-left]');
+    if (b) b.textContent = fmtLeft(left);
+    h.style.setProperty('--p', Math.min(1, left / 1800000).toFixed(3));
+  });
+  for (const o of S.orders) {
+    if (o.status === 'done' || o.wend) continue;
+    const left = o.until - now;
+    if (left <= 0) { o.wend = 1; save(); if (left > -60000) { API.toast(t('holdEnd')); API.haptic([20, 80, 20]); if (['home', 'orders', 'pass'].includes(stack.at(-1)?.id)) API.rerender(); } }
+    else if (left <= 300000 && !o.w5) { o.w5 = 1; save(); API.toast(t('hold5')); API.haptic([12, 60, 12]); }
+  }
+  for (const k of Object.keys(S.dose || {})) {
+    const g = S.dose[k];
+    if (g.wait && now >= g.wait) { g.wait = 0; save(); API.toast(t('dgReady', { n: pname(k) })); API.haptic([12, 60, 12]); API.sound('ready'); if (['dose', 'home', 'orders'].includes(stack.at(-1)?.id)) API.rerender(); }
+  }
 }
 
 /* ---------- Launch ----------
@@ -313,7 +339,7 @@ function start() {
   if (window.maplibregl) mapNow();
   else if (window.__mlErr) sketchNow();
   else { window.__mlReady = mapNow; window.__mlFail = sketchNow; setTimeout(() => { if (!window.maplibregl) sketchNow(); }, 15000); }
-  applyTheme(); renderTabs(); renderIntro(); clock(); setInterval(clock, 20000);
+  applyTheme(); renderTabs(); renderIntro(); clock(); setInterval(clock, 20000); setInterval(tick, 1000);
   render(null); launch();
   addEventListener('resize', () => { app.classList.toggle('desk', innerWidth >= 900); M.resize(); });
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
