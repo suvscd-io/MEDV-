@@ -825,3 +825,39 @@ html.map-sketch .fab[data-a=pitch] { display: none; }
 .lf-src p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.5; color: var(--tx2); text-wrap: pretty; }
 .lf-links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 4px; }
 .lf-links .link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-size: 14.5px; }
+
+/* ---------- v5 map: where you are, the region, your real position ---------- */
+.posrow { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px 12px 12px 14px; border-radius: 18px; background: var(--fill); }
+.posrow .pdot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--tx3); box-shadow: 0 0 0 4px var(--fill2); }
+.posrow.live .pdot { background: var(--you); box-shadow: 0 0 0 4px color-mix(in srgb, var(--you) 22%, transparent); }
+.posrow .rt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.posrow .rt b { font-size: 15px; font-weight: 600; line-height: 1.25; }
+.posrow .rt span { font-size: 13px; color: var(--tx2); line-height: 1.35; margin-top: 2px; }
+.posrow .btn { flex: none; padding-inline: 14px; }
+.towns { margin-top: 24px; }
+.towns .tw { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 10px; }
+.towns .tw button { min-height: 44px; padding: 0 15px; border-radius: 999px; background: var(--fill); font-size: 14.5px; font-weight: 500; color: var(--tx); transition: transform .2s var(--out), background .2s; }
+.towns .tw button:active { transform: scale(.95); background: var(--fill2); }
+.towns .tw button:first-child { background: var(--btn); color: var(--btntx); }
+.locask { text-align: center; padding: 6px 2px 2px; }
+.locask .li { display: grid; place-items: center; width: 64px; height: 64px; margin: 8px auto 18px; border-radius: 22px; background: color-mix(in srgb, var(--you) 13%, transparent); color: var(--you); }
+.locask .p { margin-top: 10px; }
+.locask .fine { margin-top: 10px; }
+.locask .btns { margin-top: 22px; }
+.simlink { display: block; margin: 10px auto 0; min-height: 44px; }
+.mk-you.hd .cone { opacity: 1; }
+.mk .pin, .mk-d .pin { transition: transform .35s var(--out); }
+.map.z-mid .mk .tag { opacity: 0; transform: scale(.7); }
+.map.z-far .mk .tag { opacity: 0; transform: scale(.6); }
+.map.z-far .mk .pin { transform: scale(.58); }
+.map.z-far .mk .ring { display: none; }
+.map.z-far .mk.on .pin { transform: scale(.8); }
+.nh { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.poschip { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 12px; margin-inline-end: -6px; border-radius: 999px; background: var(--fill); font-size: 13.5px; font-weight: 500; color: var(--tx); }
+.poschip .pdot, .posrow .pdot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--tx3); box-shadow: 0 0 0 3px var(--fill2); }
+.poschip.live .pdot, .posrow.live .pdot { background: var(--you); box-shadow: 0 0 0 3px color-mix(in srgb, var(--you) 24%, transparent); }
+.posrow { align-items: flex-start; margin-top: 22px; }
+.posrow .pdot { margin-top: 6px; }
+.posrow .rt .btn { align-self: flex-start; margin-top: 12px; }
+/* the position dot is a map marker: keep the map's own placement (right-to-left pages would move it otherwise) */
+.maplibregl-marker.mk-you { position: absolute; }

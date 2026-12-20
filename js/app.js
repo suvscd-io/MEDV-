@@ -1,6 +1,6 @@
 // MEDV app v4: shell, navigation, transitions, map modes, settings, desktop presentation.
 import { S, save, resetState, night, activeOrder, API } from './state.js';
-import { setLang, t, isRTL } from './i18n.js';
+import { setLang, t, isRTL, dist } from './i18n.js';
 import * as M from './map.js';
 import { SCR, checkout, qrSvg, langSeg } from './screens.js';
 import { P, questions, logo } from './kit.js';
@@ -86,7 +86,13 @@ function mapMode(mode, first) {
   mapEl.style.pointerEvents = mode === 'explore' ? 'auto' : 'none';
   const changed = mode !== mapModeNow; mapModeNow = mode;
   if (!M.ready()) return;
-  if (mode === 'hero') { M.markersShown(true); if (changed || first) { M.clearRoute(); heroCam(first); M.showRoute('a', { delay: first ? 900 : 500 }); M.select('a'); } }
+  if (mode === 'hero') {
+    M.markersShown(true);
+    if (changed || first) {
+      const hid = M.heroId(); M.clearRoute(); heroCam(first); M.select(hid);
+      M.ensureRoute(hid).then(p => { if (p && mapModeNow === 'hero') M.showRoute(hid, { delay: first ? 900 : 500 }); });
+    }
+  }
   else if (mode === 'explore') { M.markersShown(true); if (changed) { M.stopOrbit(); M.clearRoute(); M.select(null); M.camera(M.CAM.explore(), { duration: 1300, padding: { top: 120, bottom: 180, left: 0, right: 0 } }); } }
   else M.stopOrbit();
 }
@@ -258,7 +264,10 @@ function start() {
   const dark = S.theme === 'dark' || (S.theme === 'auto' && night());
   const mapOpts = () => ({
     theme: S.theme === 'dark' || (S.theme === 'auto' && night()) ? 'dark' : 'light', lang: S.lang, camera: M.CAM.hero(),
-    label: (id, long) => { const p = M.PLACES[id]; return long ? `${t(M.DUTIES.includes(id) ? 'dutyT' : 'machineT')}, ${p.walk} ${t('min')}` : M.DUTIES.includes(id) ? t('example') : `${p.walk} ${t('min')}`; },
+    label: (id, long) => {
+      const p = M.PLACES[id], far = p.far ? dist(Math.round(p.line / 100) * 100) : `${p.walk} ${t('min')}`;
+      return long ? `${t(M.DUTIES.includes(id) ? 'dutyT' : 'machineT')}, ${far}` : M.DUTIES.includes(id) ? t('example') : far;
+    },
     onPick: pk => API.onMapPick?.(pk),
     onRotate: b => API.onRotate?.(b),
     onReady: () => { const m = mapModeNow; mapModeNow = null; mapMode(m, true); }

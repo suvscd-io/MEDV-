@@ -1,5 +1,5 @@
 # MEDV map v4, step 4: a light street sketch for the fallback map (shown when the phone cannot draw the 3D map).
-# Reads the packed tiles in map/t (zoom 14), keeps the streets, parks and sea around the walking routes,
+# Reads the packed tiles in map/t (zoom 14; works with the v4 and v5 packs), keeps the streets, parks and sea around the walking routes,
 # simplifies them and writes js/mapsketch.js (SVG paths in metres around the "you are here" point).
 # No extra Python packages: the vector tile format (protobuf) is read by hand below.
 # Usage: python3 tools/map4/sketch.py            (from the repository root, after the tiles and js/mapdata.js exist)
@@ -10,8 +10,8 @@ Z = 14
 MD = json.loads(re.search(r'export const MAPD = (.*);\s*$', open(os.path.join(ROOT, 'js/mapdata.js'), encoding='utf-8').read(), re.S).group(1))
 YOU = MD['you']
 # area kept: every walking route, plus a margin
-xs = [YOU[0]] + [c[0] for p in MD['places'].values() for c in p['route']]
-ys = [YOU[1]] + [c[1] for p in MD['places'].values() for c in p['route']]
+xs = [YOU[0]] + [c[0] for p in MD['places'].values() if 'route' in p for c in p['route']]  # the example places with a stored route (a to e)
+ys = [YOU[1]] + [c[1] for p in MD['places'].values() if 'route' in p for c in p['route']]
 M = 0.006
 BB = (min(xs) - M * 1.2, min(ys) - M, max(xs) + M * 1.2, max(ys) + M)
 
@@ -134,7 +134,7 @@ def path(lines, closed=False):
 # ---------- read the tiles ----------
 def tiles_z14():
     for f in sorted(os.listdir(os.path.join(ROOT, 'map/t'))):
-        if not f.startswith('14-'): continue
+        if not f.startswith(('14-', 'd13-')): continue  # v4 packs (14-x-y) or v5 detail packs (d13-x-y)
         b = open(os.path.join(ROOT, 'map/t', f), 'rb').read(); n = struct.unpack('<I', b[:4])[0]
         for i in range(n):
             z, x, y, o, l = struct.unpack('<BHHII', b[4 + i * 13:17 + i * 13])
