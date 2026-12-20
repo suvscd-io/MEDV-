@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MEDV app</title>
+<meta name="claude:search" content="A clickable phone app design, in French, English and Arabic, for buying simple medicines and vitamins from a machine inside a closed pharmacy at night, or ordering ahead by day. It covers a welcome, voice search, product pages with real photos, safety questions set by a pharmacist, a street map of Casablanca with neighbourhood pharmacies and walking routes that open in Google Maps, payment, a door pass with a QR code, the machine door opening and a video call. Light, premium design in an Android phone frame, installable as an app.">
+<meta name="description" content="MEDV: the pharmacy is closed, the medicine is still here. Demo app.">
+<meta name="theme-color" content="#F4F5FA">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/readexpro-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="stage">
+  <aside class="intro">
+    <svg class="logo" width="124" viewBox="0 -95 348.01 98" aria-label="MEDV"><path d="M45.285 -58.048A25.75 25.75 0 0 1 87.5 -38.25V-7.75A7.75 7.75 0 0 1 72 -7.75V-38.25A10.25 10.25 0 0 0 51.5 -38.25V-7.75A7.75 7.75 0 0 1 36 -7.75V-38.25A10.25 10.25 0 0 0 15.5 -38.25V-7.75A7.75 7.75 0 0 1 0 -7.75V-38.25A25.75 25.75 0 0 1 42.215 -58.048A2.4 2.4 0 0 0 45.285 -58.048ZM160.914 -29A32 32 0 1 0 151.824 -8.597A7.75 7.75 0 0 0 141.253 -19.933A16.5 16.5 0 0 1 114.709 -25.8H158.194Q161.394 -25.8 160.914 -29ZM114.709 -38.2A16.5 16.5 0 0 1 145.291 -38.2ZM219.5 -87.25A7.75 7.75 0 0 1 235 -87.25V-7.75A7.75 7.75 0 0 1 220.7 -3.55A32 32 0 1 1 219.5 -59.418ZM219.5 -32A16.5 16.5 0 1 0 186.5 -32A16.5 16.5 0 1 0 219.5 -32Z" fill="currentColor"/><g transform="translate(296.5 0)"><path d="M22.07 -62.594A17 17 0 0 1 46.936 -39.406L24.618 -15.473A2.2 2.2 0 0 1 20.827 -16.691A21 21 0 0 0 15.358 -28.322L4.134 -40.359A2.2 2.2 0 0 1 4.134 -43.36Z" fill="#FFA6AC"/><path d="M-46.936 -39.406A17 17 0 0 1 -22.07 -62.594L12.433 -25.594A17 17 0 0 1 -12.433 -2.406Z" fill="#FF4658"/></g></svg>
+    <h1 data-i="ob1T">La pharmacie est fermée. Le médicament est toujours là.</h1>
+    <p data-i="introP"></p>
+    <div class="lsw" role="group" aria-label="Language"><button data-a="jLang" data-v="fr">Français</button><button data-a="jLang" data-v="en">English</button><button data-a="jLang" data-v="ar">العربية</button></div>
+    <div class="jl">
+      <button data-a="jWelcome"><span data-i="j1"></span><i></i></button>
+      <button data-a="jNight"><span data-i="j2"></span><i></i></button>
+      <button data-a="jDay"><span data-i="j3"></span><i></i></button>
+      <button data-a="jMap"><span data-i="j8"></span><i></i></button>
+      <button data-a="jChild"><span data-i="j4"></span><i></i></button>
+      <button data-a="jDanger"><span data-i="j5"></span><i></i></button>
+      <button data-a="jNo"><span data-i="j6"></span><i></i></button>
+      <button data-a="jDoor"><span data-i="j7"></span><i></i></button>
+    </div>
+    <div class="ctr"><button data-a="jVideo">Mode vidéo</button><button data-a="jTheme">Apparence sombre</button></div>
+    <p class="wnote" data-i="wnote"></p>
+  </aside>
+
+  <div class="frame" id="frame">
+    <div class="app" id="app" data-theme="light">
+      <div class="status"><span id="clock">23:40</span><span class="sicons" aria-hidden="true">
+        <svg width="16" height="14" viewBox="0 0 16 14" fill="currentColor"><path d="M8 13.5 0 3.6A12.6 12.6 0 0 1 8 .8a12.6 12.6 0 0 1 8 2.8z"/></svg>
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M14 0v14H0z"/></svg>
+        <svg width="9" height="15" viewBox="0 0 9 15" fill="currentColor"><rect x="2.5" y="0" width="4" height="2" rx=".6"/><rect x="0" y="1.6" width="9" height="13.4" rx="1.8"/></svg>
+      </span></div>
+      <div class="cam" aria-hidden="true"></div>
+      <div class="stack" id="stack"></div>
+      <nav class="tabbar hide" id="tabbar">
+        <button data-a="tab" data-v="home"><i><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/></svg></i><span></span></button>
+        <button data-a="tab" data-v="map"><i><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/></svg></i><span></span></button>
+        <button data-a="tab" data-v="orders"><i><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M10 6v2.5M10 11v2M10 15.5V18"/></svg></i><span></span></button>
+        <button data-a="tab" data-v="me"><i><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></i><span></span></button>
+      </nav>
+      <div class="scrim" id="scrim"></div>
+      <div class="sheet" id="sheet"></div>
+      <div class="note" id="note" role="status" aria-live="polite"></div>
+      <div class="fx" id="fx" aria-hidden="true"></div>
+      <div class="splash" id="splash" aria-hidden="true"></div>
+      <div class="gbar" aria-hidden="true"></div>
+    </div>
+  </div>
+</div>
+<button class="vexit" id="vexit" data-a="jVideo">Quitter le mode vidéo</button>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

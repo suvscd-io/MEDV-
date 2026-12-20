@@ -1,0 +1,94 @@
+{
+  "id": "./",
+  "name": "MEDV",
+  "short_name": "MEDV",
+  "description": "La pharmacie est fermée. Le médicament est toujours là. Application de démonstration.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F5FA",
+  "theme_color": "#F4F5FA",
+  "categories": [
+    "health",
+    "medical"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Trouver une machine",
+      "short_name": "Carte",
+      "url": "./?go=map",
+      "icons": [
+        {
+          "src": "icons/sc-map.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Mes boîtes",
+      "short_name": "Mes boîtes",
+      "url": "./?go=orders",
+      "icons": [
+        {
+          "src": "icons/sc-orders.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "screens/1-home.webp",
+      "sizes": "1080x2340",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Accueil : une machine ouverte près de vous"
+    },
+    {
+      "src": "screens/2-map.webp",
+      "sizes": "1080x2340",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "La carte des machines et des pharmacies"
+    },
+    {
+      "src": "screens/3-product.webp",
+      "sizes": "1080x2340",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Un produit, avec une vraie photo"
+    },
+    {
+      "src": "screens/4-machine.webp",
+      "sizes": "1080x2340",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "La petite porte s’ouvre"
+    }
+  ]
+}
