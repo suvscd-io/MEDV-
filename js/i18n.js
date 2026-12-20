@@ -1,4 +1,5 @@
 // Languages of the MEDV app: French by default, English, Arabic (right to left).
+import { T4 } from './text.js';
 // Each entry is [French, English, Arabic].
 export let lang = 'fr';
 const IDX = { fr: 0, en: 1, ar: 2 };
@@ -399,3 +400,4 @@ const D = {
   lightBtn: ['Apparence claire', 'Light appearance', 'المظهر الفاتح'],
   wnote: ['Prototype de l’application prévue, pour les vidéos et le dossier Hult Prize EMSI Casablanca. Démo seulement : aucun vrai paiement, aucune vraie vente. La carte et les pharmacies viennent de données ouvertes : aucune n’est partenaire. Machines, pharmacies de garde, prix et stocks sont des exemples à confirmer avec un pharmacien. Les photos montrent des produits semblables, sous licence libre. La voix est montrée, pas jouée : une personne de l’équipe l’enregistrera.', 'Design of the planned app, for the Hult Prize EMSI Casablanca videos and deck. Demo only: no real payment or sale. The map and pharmacies come from open data: none of them is a partner. Machines, pharmacies on duty, prices and stock are examples to confirm with a pharmacist. Photos show similar products, under a free licence. Voice is shown, not played: a team member will record it.', 'نموذج للتطبيق المخطط له، لمقاطع الفيديو وملف Hult Prize EMSI Casablanca. عرض تجريبي فقط: لا دفع حقيقي ولا بيع حقيقي. الخريطة والصيدليات مأخوذة من بيانات مفتوحة: لا توجد أي صيدلية شريكة. الآلات والصيدليات المناوبة والأسعار والمخزون أمثلة يجب تأكيدها مع صيدلي. الصور تُظهر منتجات مشابهة بترخيص حر. الصوت معروض وليس مسموعاً: سيسجله أحد أعضاء الفريق.'],
 };
+Object.assign(D, T4);

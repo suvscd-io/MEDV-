@@ -1,472 +1,633 @@
-// Every screen of the MEDV app. Each one returns { html, tab, dark, say, mount }.
-import { t, L, money, dist, mins } from './i18n.js';
-import { icon, heart, heartPaths, logo, art, P, CATS, inCat, questions, MACH, DUTY, qr, pname } from './kit.js';
-import { createMap, YOU, PHARMA, PLACE, LABELS, gmaps } from './map.js';
+// MEDV screens (v4). Each screen returns { html, cls, tab, map, mount }.
+// Honesty rules: machines and duty pharmacies are examples on real streets; real pharmacies come from open data and are not partners.
+import { t, L, lang, money, dist } from './i18n.js';
+import { icon, logo, heart, heartPaths, P, CATS, questions, pname } from './kit.js';
 import { PHOTO, PHOTO_RAIL } from './photos.js';
+import * as M from './map.js';
+import { S, save, night, activeOrder, API } from './state.js';
+import qrcode from '../vendor/qrcode.js';
 
-const nav = (o = {}) => `<header class="nav${o.clear ? ' clear' : ''}">${o.back === false ? '<span class="nb ghost"></span>' :
-  `<button class="nb" data-a="${o.close ? 'home' : 'back'}" aria-label="${t(o.close ? 'close' : 'back')}">${icon(o.close ? 'close' : 'back', 22, 2.2)}</button>`}<span class="nt">${o.title || ''}</span>${o.right || `<button class="nb" data-a="say" aria-label="${t('listenScreen')}">${icon('listen', 21, 2)}</button>`}</header>`;
-const row = (ic, title, sub, a = '', v = '', extra = '') => `<${a ? 'button' : 'div'} class="row" ${a ? `data-a="${a}" data-v="${v}"` : ''}>${ic ? `<span class="ri">${icon(ic, 20)}</span>` : ''}<span class="rt"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${extra}${a ? `<span class="rc">${icon('chev', 18, 2)}</span>` : ''}</${a ? 'button' : 'div'}>`;
-const sw = (id, on, title, sub) => `<label class="row"><span class="rt"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" class="sw" id="${id}" data-a="${id}" ${on ? 'checked' : ''}></label>`;
-export const cap = lv => ({ simple: `<span class="cap full">${t('lvSimple')}</span>`, ask: `<span class="cap out">${t('lvAsk')}</span>`, no: `<span class="cap dash">${t('lvNo')}</span>` }[lv] || '');
-const night = S => S.mode === 'night';
+const { PLACES, PHARMA, MACHINES, DUTIES } = M;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const street = id => { const s = PLACES[id].street; return esc(lang === 'ar' ? (s.ar || s.fr) : (s.fr || s.ar)) || t('theStreet'); };
+const isDuty = id => DUTIES.includes(id);
+const hhmm = d => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-MA' : lang === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }).format(d);
+const eta = min => hhmm(new Date(Date.now() + min * 60000));
+const tag = (k = 'example') => `<span class="tag">${t(k)}</span>`;
+const bar = (title = '', right = '<span style="width:42px"></span>') => `<div class="bar" data-bar><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button><span class="bt">${title}</span>${right}</div>`;
 
-// ---------- Map pins and helpers (the map engine is in map.js) ----------
-const CROSS = z => `<svg width="${z}" height="${z}" viewBox="-6 -6 12 12" aria-hidden="true"><path d="M-2-6h4v4h4v4h-4v4h-4v-4h-4v-4h4z" fill="currentColor"/></svg>`;
-const PINM = `<svg viewBox="-21 -40 42 52" aria-hidden="true"><path d="M0 8C-9-1-17-7-17-18a17 17 0 0 1 34 0C17-7 9-1 0 8z" style="fill:var(--red);stroke:var(--card)" stroke-width="3"/><g transform="translate(0 -11.5) scale(.2)">${heartPaths('#FFD3D7', '#FFFFFF')}</g></svg>`;
-const pMach = (m, o = {}) => ({ x: m.x, y: m.y, a: o.a === undefined ? 'pickM' : o.a, v: m.id, cls: 'mach' + (o.on ? ' on' : '') + (o.off ? ' off' : ''), delay: o.d ?? 0, label: t('pharmacyD', { d: dist(m.m) }), html: `<span class="pw">${PINM}</span><span class="tag">${dist(m.m)}</span>` });
-const pDuty = (d, o = {}) => ({ x: d.x, y: d.y, a: o.a === undefined ? 'pickD' : o.a, v: d.id, cls: 'duty', delay: o.d ?? 0, label: t('dutyD', { d: dist(d.m) }), html: `<span class="pc">${CROSS(15)}</span><span class="moon">${icon('moon', 11, 2.4)}</span><span class="tag">${t('dutyShort')}</span>` });
-const pPh = (ph, o = {}) => ({ x: ph.x, y: ph.y, a: o.a === undefined ? 'pickP' : o.a, v: ph.id, cls: 'ph', delay: o.d ?? 0, label: ph.name, html: `<span class="pc">${CROSS(11)}</span><span class="nm" dir="auto">${ph.name}</span>` });
-const labs = () => LABELS.map(l => ({ ...l, text: L(l.n) }));
-const walkMin = m => Math.max(1, Math.round(m / 78));
-// Product hero: a real photo when we have a free one, else our drawing
-const photoHero = k => {
-  const ph = PHOTO[k];
-  if (!ph) return `<div class="phero"><div class="pglow"></div>${art(k, 230, 'fl')}</div>`;
-  return `<div class="phero pho"><div class="pglow"></div><figure class="pfig"><img src="${ph.src}" alt="${pname(k)}" width="960" height="720" decoding="async" fetchpriority="high"><button class="pcap" data-a="push" data-v="credits">${icon('photo', 14, 2)}<span>${t('photoBy', { a: `<bdi dir="ltr">${ph.by}, ${ph.lic}</bdi>` })}</span></button></figure><span class="pstk" aria-hidden="true">${art(k, 70)}</span></div>`;
+/* ---------- Line icons drawn for v4 ---------- */
+const sv = (d, s = 24, w = 1.7) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const SYMIC = {
+  head: '<path d="M10 14.6V5a2 2 0 1 1 4 0v9.6a4 4 0 1 1-4 0z"/><path d="M12 9v7.5"/>',
+  nose: '<path d="M3.5 9h10a3 3 0 1 0-3-3M3.5 13h14a3 3 0 1 1-3 3M3.5 17h5"/>',
+  stomach: '<path d="M9 3.5v3.5a4 4 0 0 0 4 4h.5a4 4 0 0 1 4 4v.5a5 5 0 0 1-5 5H11a6 6 0 0 1-6-6v-1"/>',
+  cut: '<rect x="2.6" y="8.6" width="18.8" height="6.8" rx="3.4" transform="rotate(-40 12 12)"/><path d="M10.6 10.6h.01M13.4 13.4h.01M13.4 10.6h.01M10.6 13.4h.01"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  back: '<path d="M12 3v18M9 6h6M8.5 10h7M9 14h6M9.5 18h5"/>',
+  tired: '<rect x="3" y="7.5" width="15.5" height="9" rx="2.5"/><path d="M21 10.5v3M6 10.5v3"/>',
+  tests: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>'
 };
-const exb = () => `<span class="exb">${t('example')}</span>`;
-const gmBtn = (place, cls = 'cta2', label = t('openGmaps')) => `<a class="${cls} gm" href="${gmaps(place)}" target="_blank" rel="noopener">${icon('ext', 18, 2)} ${label}</a>`;
-export const MAPPED = { CROSS };
-const machOf = S => MACH.find(m => m.id === S.sel) || MACH[0];
+const TURN = {
+  S: '<path d="M12 20V5M6.5 10.5 12 5l5.5 5.5"/>', L: '<path d="M17 20v-7a4 4 0 0 0-4-4H6M10 5 6 9l4 4"/>', R: '<path d="M7 20v-7a4 4 0 0 1 4-4h7M14 5l4 4-4 4"/>',
+  SL: '<path d="M15 20v-6.5L8.5 7M8 12.5V7h5.5"/>', SR: '<path d="M9 20v-6.5L15.5 7M16 12.5V7h-5.5"/>', U: '<path d="M8 20V9a4 4 0 0 1 8 0v4M12.5 10.5 16 14l3.5-3.5"/>',
+  go: '<circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="8"/>', end: '<path d="M6 21V4M6 4h11l-2.2 4 2.2 4H6"/>'
+};
+const crossIc = (s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v5.5h5.5v6H15v5.5H9V15H3.5V9H9z" fill="currentColor"/></svg>`;
 
-// The closed pharmacy at night, with the lit machine at its window. Stars twinkle, the glow breathes.
-let sceneN = 0;
-export const scene = (cls = '', door = true, fit = 'xMidYMax', vb = '0 0 360 200') => { const k = 'sc' + (++sceneN); return `<svg class="scene ${cls}" viewBox="${vb}" preserveAspectRatio="${fit} slice" aria-hidden="true">
-<defs><radialGradient id="${k}g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FF5566" stop-opacity=".55"/><stop offset="1" stop-color="#FF5566" stop-opacity="0"/></radialGradient>
-<linearGradient id="${k}m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F7F8FC"/><stop offset="1" stop-color="#C4C8DE"/></linearGradient>
-<linearGradient id="${k}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A0D2B"/><stop offset="1" stop-color="#1A1F55"/></linearGradient></defs>
-<rect width="360" height="200" fill="url(#${k}s)"/>
-<g class="stars" fill="#fff">${[[34, 22, 1.1], [92, 12, .8], [150, 30, 1.2], [318, 60, .9], [204, 10, .8], [252, 30, 1], [120, 44, .7], [56, 52, .8]].map(([x, y, r], i) => `<circle cx="${x}" cy="${y}" r="${r}" style="animation-delay:${i * .37}s"/>`).join('')}</g>
-<circle cx="300" cy="32" r="13" fill="#FFE9E6" opacity=".92"/><circle cx="306" cy="27" r="12" fill="#0E1238"/>
-<rect x="20" y="64" width="320" height="136" fill="#161B4B"/><rect x="20" y="64" width="320" height="18" fill="#1E245C"/>
-<circle class="pxg" cx="205" cy="73" r="15" fill="#2BD47D" opacity=".22"/><rect x="197" y="65" width="16" height="16" rx="4" fill="#0A3A25"/><path d="M203 67.5h4V72h4.5v4H207v4.5h-4V76h-4.5v-4h4.5z" fill="#2BD47D"/>
-<g fill="#0A0D2C">${Array.from({ length: 9 }, (_, i) => `<rect x="${34 + i * 18}" y="92" width="13" height="108" rx="1"/>`).join('')}</g>
-<circle class="glow" cx="266" cy="150" r="90" fill="url(#${k}g)"/>
-<rect x="222" y="88" width="88" height="112" rx="8" fill="url(#${k}m)"/>
-<rect x="230" y="96" width="72" height="20" rx="4" fill="#0B0D29"/><rect x="236" y="103" width="26" height="3" rx="1.5" fill="#FFB9BE"/><rect x="236" y="109" width="16" height="2" rx="1" fill="#FFB9BE" opacity=".5"/>
-${Array.from({ length: 12 }, (_, i) => `<rect class="${door && i === 6 ? 'sdoor' : ''}" x="${230 + (i % 4) * 18.5}" y="${122 + Math.floor(i / 4) * 24}" width="15.5" height="20" rx="2" fill="${i === 6 ? '#FF5566' : '#AEB2CF'}"/>`).join('')}
-<rect x="0" y="196" width="360" height="4" fill="#0A0D2C"/></svg>` };
-
-const obArt = [
-  () => `<div class="obscene">${scene('big', true, 'xMaxYMax')}</div>`,
-  () => `<div class="obq"><div class="bubble b1">${t('qWho')}</div><div class="bubble b2">${t('aMe')}</div><div class="shieldbig">${icon('shield', 58, 1.4)}</div><div class="bubble b3">${icon('video', 16, 2)} ${t('pharmacistOnCall')}</div></div>`,
-  () => `<div class="obm"><div class="mach small"><div class="mscr"><b>${t('door')} 7</b></div><div class="doors">${Array.from({ length: 12 }, (_, i) => `<div class="cell">${i === 6 ? `<span class="pbox loop">${art('para', 36)}</span>` : ''}<div class="door${i === 6 ? ' loop' : ''}"></div></div>`).join('')}</div></div></div>`
+/* ---------- Symptoms (the way in) ---------- */
+export const SYM = [
+  { id: 'head', k: 'sHead', p: ['para', 'thermo'] },
+  { id: 'nose', k: 'sNose', p: ['saline', 'lozenge', 'masks'] },
+  { id: 'stomach', k: 'sStomach', p: ['antacid', 'ors'] },
+  { id: 'cut', k: 'sCut', p: ['antisep', 'plaster'] },
+  { id: 'sun', k: 'sSun', p: ['sun', 'aloe'] },
+  { id: 'back', k: 'sBack', p: ['patch'] },
+  { id: 'tired', k: 'sTired', p: ['vitc', 'magne', 'multi'] },
+  { id: 'tests', k: 'sTests', p: ['thermo', 'preg', 'gel', 'masks'] }
 ];
 
-export const SCR = {
-  // ---------- First launch ----------
-  lang: S => ({
-    say: t('chooseLang'),
-    html: `<div class="langscr"><div class="lgl">${logo(84, 'rise2')}</div><div class="hello" aria-hidden="true"><span>Bonjour</span><span>Hello</span><span>مرحبا</span></div>
-      <div class="pad"><h1 class="lt">${t('chooseLang')}</h1><p class="lead">${t('chooseLangL')}</p></div>
-      <div class="pad langs">${[['fr', 'Français', 'Bonjour'], ['en', 'English', 'Hello'], ['ar', 'العربية', 'مرحبا']].map(([k, n, h]) =>
-        `<button class="lang${S.lang === k ? ' on' : ''}" data-a="setLang" data-v="${k}" dir="${k === 'ar' ? 'rtl' : 'ltr'}"><span class="lh">${h}</span><b>${n}</b><span class="radio${S.lang === k ? ' on' : ''}"></span></button>`).join('')}</div>
-      <div class="grow"></div><div class="foot"><button class="cta" data-a="push" data-v="welcome">${t('continue')}</button></div></div>`
-  }),
-  welcome: () => ({
-    say: t('ob1T'),
-    html: `${nav({ right: `<button class="skip" data-a="push" data-v="loc">${t('skip')}</button>` })}
-      <div class="ob" id="ob"><div class="obt">${[0, 1, 2].map(i => `<section class="obs${i ? '' : ' cur'}" aria-hidden="${i ? 'true' : 'false'}"><div class="oba">${obArt[i]()}</div><div class="pad"><h1 class="lt">${t('ob' + (i + 1) + 'T')}</h1><p class="lead">${t('ob' + (i + 1) + 'L')}</p></div></section>`).join('')}</div></div>
-      <div class="grow"></div><div class="foot"><div class="obdots">${[0, 1, 2].map(i => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div><button class="cta" id="obn">${t('next')}</button></div>`,
-    mount: (el, X) => {
-      // Slides move with a transform, so a resize or the Android address bar can never make them jump.
-      const ob = el.querySelector('#ob'), tr = ob.firstElementChild, slides = tr.children, dots = el.querySelectorAll('.obdots i'), b = el.querySelector('#obn');
-      const rtl = document.documentElement.dir === 'rtl', sign = rtl ? 1 : -1;
-      let i = 0, x0 = null, y0 = 0, dx = 0, w = 1, z = 1, drag = false;
-      const go = k => {
-        i = Math.max(0, Math.min(2, k));
-        tr.style.transition = '';
-        tr.style.transform = `translateX(${sign * i * 100}%)`;
-        [...slides].forEach((s, j) => { s.classList.toggle('cur', j === i); s.setAttribute('aria-hidden', j === i ? 'false' : 'true'); });
-        dots.forEach((d, j) => d.classList.toggle('on', j === i));
-        b.textContent = i === 2 ? t('start') : t('next');
-      };
-      b.onclick = () => (i >= 2 ? X.go('loc') : go(i + 1));
-      ob.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; dx = 0; drag = false; w = ob.clientWidth; z = parseFloat(getComputedStyle(document.getElementById('frame')).zoom) || 1; });
-      ob.addEventListener('pointermove', e => {
-        if (x0 == null) return;
-        dx = (e.clientX - x0) / z;
-        if (!drag && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - y0)) { drag = true; ob.setPointerCapture?.(e.pointerId); }
-        if (!drag) return;
-        const edge = (i === 0 && dx * sign < 0) || (i === 2 && dx * sign > 0) ? .35 : 1;
-        tr.style.transition = 'none';
-        tr.style.transform = `translateX(calc(${sign * i * 100}% + ${dx * edge}px))`;
-      });
-      const end = () => {
-        if (x0 == null) return;
-        x0 = null;
-        if (!drag) return;
-        const fwd = rtl ? dx > 0 : dx < 0;
-        go(Math.abs(dx) > w * .18 ? i + (fwd ? 1 : -1) : i);
-      };
-      ob.addEventListener('pointerup', end); ob.addEventListener('pointercancel', end);
-      el.addEventListener('keydown', e => {
-        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-        go(i + ((e.key === 'ArrowRight') !== rtl ? 1 : -1));
-      });
+/* ---------- Product visuals: real photo when we have one, else a drawn box ---------- */
+const CATC = { pain: '#FF4658', cold: '#2F6FED', stomach: '#12A39A', vit: '#FF9A3C', skin: '#E3A400', aid: '#FF4658', tests: '#0E1133', care: '#7C5CFF' };
+const BOXL = { para: ['Paracétamol', '500 mg'], saline: ['Spray nasal', 'Eau de mer'], lozenge: ['Pastilles', 'Gorge, x 24'], antacid: ['Anti-acide', 'À croquer'], ors: ['Réhydratation', '10 sachets'],
+  vitc: ['Vitamine C', '1000 mg'], magne: ['Magnésium', 'B6'], multi: ['Multivitamines', '30 gélules'], sun: ['Crème solaire', 'SPF 50'], thermo: ['Thermomètre', 'Digital'], preg: ['Test', 'de grossesse'],
+  masks: ['Masques', 'Boîte de 10'], gel: ['Gel mains', '100 ml'], patch: ['Patch', 'chauffant'], plaster: ['Pansements', 'x 20'], antisep: ['Antiseptique', 'Spray'], aloe: ['Aloe vera', 'Gel'] };
+export function boxArt(k, w = 200) {
+  const c = CATC[P[k]?.cat] || '#FF4658', [a, b] = BOXL[k] || [pname(k), ''], id = `bx${k}${w}`;
+  return `<svg class="box" viewBox="0 0 200 170" width="${w}" aria-hidden="true"><defs><linearGradient id="${id}f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#EFEDE8"/></linearGradient>
+<radialGradient id="${id}s"><stop offset="0" stop-color="#0E1133" stop-opacity=".26"/><stop offset="1" stop-color="#0E1133" stop-opacity="0"/></radialGradient></defs>
+<ellipse cx="104" cy="151" rx="84" ry="11" fill="url(#${id}s)"/><path d="M34 44 62 28h106l-28 16z" fill="#F9F8F5"/><path d="M140 44l28-16v104l-28 16z" fill="#E2E0DA"/>
+<rect x="34" y="44" width="106" height="104" fill="url(#${id}f)"/><rect x="34" y="106" width="106" height="15" fill="${c}"/><path d="M140 106l28-16v15l-28 16z" fill="${c}" opacity=".75"/>
+<text x="44" y="70" font-family="Readex Pro, sans-serif" font-weight="600" font-size="${a.length > 11 ? 12 : 14}" fill="#0E1133">${esc(a)}</text><text x="44" y="87" font-family="Readex Pro, sans-serif" font-size="11" fill="#5B5D74">${esc(b)}</text>
+<path d="M44 135h40" stroke="#0E1133" stroke-opacity=".16" stroke-width="3" stroke-linecap="round"/></svg>`;
+}
+const thumb = k => PHOTO[k] ? `<img src="${PHOTO[k].small}" alt="" loading="lazy" decoding="async">` : boxArt(k, 150);
+const levelTag = k => P[k].lv === 'ask' ? `<span class="tag">${t('lvAsk')}</span>` : '';
+const prodRow = k => `<button class="row" data-a="product" data-v="${k}"><span class="th">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${L(P[k].sub)}</span></span><span class="rr"><span class="num" style="color:var(--tx)">${money(P[k].price)}</span></span></button>`;
+const prodCard = k => `<button class="pc" data-a="product" data-v="${k}"><span class="pf">${thumb(k)}</span><b>${pname(k)}</b><span class="num">${money(P[k].price)}</span></button>`;
+const machRow = id => {
+  const p = PLACES[id], duty = isDuty(id);
+  return `<button class="row" data-a="place" data-v="${id}"><span class="ri">${duty ? crossIc(18) : heart(22)}</span><span class="rt"><b>${t(duty ? 'dutyT' : 'machineT')} ${tag()}</b><span>${street(id)}</span></span><span class="tm"><b class="num">${p.walk}</b><span>${t('min')}</span></span></button>`;
+};
+const stockLv = n => n >= 5 ? 3 : n >= 2 ? 2 : n > 0 ? 1 : 0;
+
+/* ---------- QR codes (real, encoded with qrcode-generator, MIT) ---------- */
+export function qrSvg(text, ecc = 'M') {
+  const q = qrcode(0, ecc); q.addData(text); q.make();
+  const n = q.getModuleCount(); let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+  return `<svg viewBox="-1 -1 ${n + 2} ${n + 2}" shape-rendering="crispEdges" role="img" aria-label="QR"><rect x="-1" y="-1" width="${n + 2}" height="${n + 2}" fill="#fff"/><path d="${d}" fill="#0E1133"/></svg>`;
+}
+
+/* ---------- Bottom sheet with detents (map) ---------- */
+function makeSheet(sh, detents, onSnap) {
+  const mb = sh.querySelector('.mb');
+  let cur = 0, y = 0, drag = null, hist = [];
+  const full = () => sh.offsetHeight;
+  const ty = h => full() - h;
+  const set = (i, anim = true) => {
+    cur = Math.max(0, Math.min(detents().length - 1, i));
+    sh.classList.toggle('anim', anim); y = ty(detents()[cur]);
+    sh.style.transform = `translateY(${y}px)`;
+    const isFull = cur === detents().length - 1 && detents()[cur] >= full() - 4;
+    sh.classList.toggle('full', isFull); mb.style.touchAction = isFull ? 'pan-y' : 'none';
+    if (!isFull) mb.scrollTop = 0;
+    onSnap?.(cur, detents()[cur]);
+  };
+  sh.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    drag = { sy: e.clientY, y0: y, moved: false }; hist = [[e.clientY, performance.now()]];
+  });
+  sh.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dy = e.clientY - drag.sy;
+    if (!drag.moved) {
+      if (Math.abs(dy) < 7) return;
+      if (sh.classList.contains('full') && !e.target.closest('.mh') && (dy < 0 || mb.scrollTop > 0)) { drag = null; return; }
+      drag.moved = true; sh.setPointerCapture?.(e.pointerId); sh.classList.remove('anim');
     }
-  }),
-  loc: S => ({
-    say: t('locT'),
-    html: `${nav()}<div class="locart"><div class="cmap" id="lmap"></div><div class="fade"></div></div>
-      <div class="pad"><h1 class="lt">${t('locT')}</h1><p class="lead">${t('locL')}</p></div>
-      <div class="grow"></div><div class="foot"><button class="cta" data-a="finishOnb">${t('locAllow')}</button><button class="cta2" data-a="finishOnb">${t('locLater')}</button></div>`,
-    mount: el => createMap(el.querySelector('#lmap'), { pins: [...PHARMA.map((p, i) => pPh(p, { a: null, d: .4 + i * .05 })), ...MACH.map((m, i) => pMach(m, { a: null, d: 1.1 + i * .18 }))], radar: true, labels: true, labelList: labs(), s: .42, center: YOU, inset: { top: 96, bottom: 110 } })
-  }),
+    const lo = ty(detents()[detents().length - 1]), hi = ty(detents()[0]);
+    let ny = drag.y0 + dy;
+    if (ny < lo) ny = lo - Math.sqrt(lo - ny) * 3; if (ny > hi) ny = hi + Math.sqrt(ny - hi) * 3;
+    y = ny; sh.style.transform = `translateY(${y}px)`;
+    hist.push([e.clientY, performance.now()]); if (hist.length > 5) hist.shift();
+  });
+  const end = () => {
+    if (!drag) return;
+    if (drag.moved) {
+      const [a, b] = [hist[0], hist[hist.length - 1]], v = (b[0] - a[0]) / Math.max(1, b[1] - a[1]);
+      const proj = y + v * 220, ds = detents();
+      let best = 0; ds.forEach((h, i) => { if (Math.abs(ty(h) - proj) < Math.abs(ty(ds[best]) - proj)) best = i; });
+      set(best);
+      const stop = ev => { ev.stopPropagation(); ev.preventDefault(); };
+      sh.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => sh.removeEventListener('click', stop, { capture: true }), 60);
+    }
+    drag = null;
+  };
+  sh.addEventListener('pointerup', end); sh.addEventListener('pointercancel', () => { drag = null; set(cur); });
+  return { set, get cur() { return cur; } };
+}
 
-  // ---------- Tabs ----------
-  home: S => {
-    const n = night(S), m = MACH[0];
-    return {
-      tab: 'home', say: n ? t('sayHomeNight') : t('sayHomeDay'),
-      html: `<div class="top">
-        <div class="hrow">${logo(80, 'beat')}<div class="hbtn"><button class="nb" data-a="say" aria-label="${t('listenScreen')}">${icon('listen', 21, 2)}</button><button class="nb" data-a="tab" data-v="me" aria-label="${t('tabMe')}">${icon('me', 21, 2)}</button></div></div>
-        <h1 class="lt">${n ? t('goodEvening') : t('goodMorning')}</h1><p class="lead tight">${t('nearYou')}</p>
-        <div class="seg" role="tablist"><button class="${n ? 'on' : ''}" data-a="mode" data-v="night">${icon('moon', 17, 2)} ${t('night')}</button><button class="${n ? '' : 'on'}" data-a="mode" data-v="day">${icon('sun', 17, 2)} ${t('day')}</button><i class="${n ? '' : 'r'}"></i></div>
-      </div>
-      <div class="pad">${n ? `<button class="hero night" data-a="tab" data-v="map">${scene()}<div class="hx"><p>${t('heroNightP')}</p><h2>${t('heroNightH', { d: dist(m.m) })}</h2><span class="chips"><span>${icon('walk', 15, 2)} ${mins(m.walk)}</span><span>${t('heroNightC')}</span></span></div></button>`
-        : `<button class="hero day" data-a="tab" data-v="map"><div class="hx"><p>${t('heroDayP')}</p><h2>${t('heroDayH')}</h2><span class="chips"><span>${icon('clock', 15, 2)} ${t('heroDayC')}</span></span></div><div class="dayart">${art('para', 150)}</div></button>`}</div>
-      <div class="pad"><button class="voice" data-a="voice"><span class="orb">${icon('mic', 26, 2.2)}</span><span><b>${t('tellUs')}</b><small>${t('tellUsL')}</small></span></button>
-      <button class="field" data-a="push" data-v="search">${icon('search', 20, 2)}<span>${t('searchPh')}</span></button>
-      <div class="shortcuts"><button class="sc" data-a="dutyMap"><span class="scx">${icon('cross', 20, 2)}</span><b>${t('dutyTitle')}</b><small>${t('dutyNear', { d: dist(DUTY[0].m) })}</small></button><button class="sc" data-a="push" data-v="call"><span class="scv">${icon('video', 20, 2)}</span><b>${t('talkPh')}</b><small>${t('talkPhL')}</small></button></div></div>
-      <div class="pad"><h3 class="h3">${t('commonNeeds')}</h3><div class="tiles">${CATS.map(c => `<button class="tile ${c.tint}" data-a="cat" data-v="${c.id}"><span class="ta">${art(c.art, 96)}</span><b>${L(c.name)}</b><small>${t('nProducts', { n: inCat(c.id).length })}</small></button>`).join('')}</div>
-      <h3 class="h3 hrow2"><span>${n ? t('railNight') : t('railDay')}</span><button class="link" data-a="push" data-v="search">${t('seeAll')}</button></h3></div>
-      <div class="rail photos">${PHOTO_RAIL.map((k, i) => `<button class="pcard ph" data-a="product" data-v="${k}" style="--i:${i}"><span class="pimg"><img src="${PHOTO[k].small}" alt="" width="480" height="360" loading="lazy" decoding="async"></span><b>${pname(k)}</b><small>${money(P[k].price)}</small></button>`).join('')}</div>
-      <div class="pad"><p class="fine left">${t('homeFine')}</p></div>`
-    };
-  },
-  map: S => {
-    const f = S.filter || 'all', n = night(S);
-    const rowM = m => `<button class="mrow" data-a="pickM" data-v="${m.id}"><span class="mi">${heart(24)}</span><span class="rt"><b>${t('pharmacyD', { d: dist(m.m) })}${exb()}</b><small>${n ? t('closedMachineOpen') : t('openMachineWindow')}. ${mins(m.walk)}</small></span>${icon('chev', 18, 2)}</button>`;
-    const rowD = d => `<button class="mrow" data-a="pickD" data-v="${d.id}"><span class="mi duty">${icon('cross', 18, 2)}</span><span class="rt"><b>${t('dutyD', { d: dist(d.m) })}${exb()}</b><small>${t('dutyOpen')}</small></span>${icon('chev', 18, 2)}</button>`;
-    const rowP = ph => `<button class="mrow" data-a="pickP" data-v="${ph.id}"><span class="mi ph">${CROSS(14)}</span><span class="rt"><b><bdi>${ph.name}</bdi></b><small>${dist(ph.m)}, ${mins(walkMin(ph.m))}</small></span>${icon('chev', 18, 2)}</button>`;
-    const list = f === 'mach' ? `<h2 class="h2">${n ? t('machinesTonight') : t('machinesDay')}</h2>${MACH.map(rowM).join('')}`
-      : f === 'ph' ? `<h2 class="h2">${t('nearbyPh')}</h2>${PHARMA.map(rowP).join('')}<p class="fine left">${t('phDataL')}</p>`
-        : f === 'duty' ? `<h2 class="h2">${t('dutyTitle')}</h2>${DUTY.map(rowD).join('')}<p class="fine left">${t('dutyNote')}</p>`
-          : `<h2 class="h2">${n ? t('machinesTonight') : t('machinesDay')}</h2>${MACH.map(rowM).join('')}<p class="msec">${t('dutyTitle')}</p>${DUTY.map(rowD).join('')}<p class="msec">${t('nearbyPh')}</p>${PHARMA.slice(0, 4).map(rowP).join('')}<button class="link more" data-a="filter" data-v="ph">${t('seeAllPh', { n: PHARMA.length })}</button>`;
-    return {
-      tab: 'map', say: t('sayMap'),
-      html: `<div class="mapfull"><div class="cmap" id="mmap"></div>
-      <div class="mchips">${[['all', t('fAll')], ['mach', t('fMach')], ['ph', t('fPharm')], ['duty', t('fDuty')]].map(([k, nm]) => `<button class="${f === k ? 'on' : ''}" data-a="filter" data-v="${k}">${nm}</button>`).join('')}</div>
-      <div class="mctl"><button data-a="zoom" data-v="1" aria-label="${t('zoomIn')}">${icon('plus', 20, 2)}</button><button data-a="zoom" data-v="-1" aria-label="${t('zoomOut')}">${icon('minus', 20, 2)}</button><button data-a="zoom" data-v="0" aria-label="${t('recenter')}">${icon('target', 20, 2)}</button></div>
-      <p class="mcredit">${t('mapCredit')}</p></div>
-      <div class="msheet"><span class="grab"></span>${list}<p class="fine left">${t('exampleNote')}</p></div>`,
+/* ---------- Screens ---------- */
+export const SCR = {
+  /* First launch */
+  welcome: p => {
+    const i = p.i || 0, last = i === 2;
+    const art = [
+      `<div class="beam"></div><div class="glow"></div><div class="wlogo">${logoAnim(150)}</div>`,
+      `<div class="ob-art">${checksArt()}</div>`,
+      `<div class="ob-art">${machineArt(true)}</div>`
+    ][i];
+    return { cls: 'fixed', dark: true, html: `<div class="wel ${i === 0 ? 'first' : ''}">${i === 0 ? art : ''}
+      <div class="wtop">${langSeg()}</div>${i ? art : ''}
+      <div class="wb"><div class="dots">${[0, 1, 2].map(n => `<i class="${n === i ? 'on' : ''}"></i>`).join('')}</div>
+        <h1>${t(['ob1T', 'ob2T', 'ob3T'][i])}</h1><p>${t(['ob1L', 'ob2L', 'ob3L'][i])}</p>
+        <div class="btns">${last ? `<button class="btn" style="background:#fff;color:#0E1133" data-a="wdone">${t('start')}</button>`
+          : `<button class="btn" style="background:#fff;color:#0E1133" data-a="wnext" data-v="${i + 1}">${t('next')}</button><button class="btn ghost" style="color:#fff;background:rgba(255,255,255,.08)" data-a="wdone">${t('skip')}</button>`}</div></div></div>`,
       mount: el => {
-        const pins = [...(f === 'all' || f === 'ph' ? PHARMA.map((p, i) => pPh(p, { d: .2 + i * .03 })) : []), ...(f === 'all' || f === 'duty' ? DUTY.map((d, i) => pDuty(d, { d: .5 + i * .1 })) : []), ...(f === 'all' || f === 'mach' ? MACH.map((m, i) => pMach(m, { d: .3 + i * .12 })) : [])];
-        const pts = f === 'ph' ? PHARMA.slice(0, 6) : f === 'duty' ? DUTY : MACH;
-        createMap(el.querySelector('#mmap'), { pins, interactive: true, labels: true, labelList: labs(), inset: { top: 96, bottom: 40, side: 26 }, fit: [YOU, ...pts], pad: 50, maxS: .9 });
-      }
-    };
+        el.querySelector('[data-a=wnext]')?.addEventListener('click', e => { e.stopPropagation(); API.replace('welcome', { i: i + 1 }, 'push'); });
+        el.querySelector('[data-a=wdone]').addEventListener('click', e => { e.stopPropagation(); S.onb = true; save(); API.tab('home'); });
+      } };
   },
-  orders: S => {
-    const o = S.order;
-    return {
-      tab: 'orders', say: o ? t('sayPass', { n: o.door, c: o.code.split('').join(' ') }) : t('noBox'),
-      html: `<div class="top"><h1 class="lt">${t('tabBoxes')}</h1></div>
-      <div class="pad">${o ? `<button class="mini" data-a="push" data-v="pass"><span class="ring">${ringSVG(o)}<b>${o.door}</b></span><span class="rt"><b>${pname(o.pid)}</b><small>${t('door')} ${o.door}, ${t('pharmacyD', { d: dist(o.m) })}</small><small>${t('validFor')} <span class="cd" data-until="${o.until}"></span></small></span>${icon('chev', 18, 2)}</button>`
-        : `<div class="empty">${heart(46)}<b>${t('noBox')}</b><p>${t('noBoxL')}</p><button class="cta2 slim" data-a="tab" data-v="home">${t('findMedicine')}</button></div>`}
-      <h3 class="h3">${t('earlier')}</h3><div class="group">${S.hist.map(h => `<div class="row"><span class="ra sm">${art(h.pid, 46)}</span><span class="rt"><b>${pname(h.pid)}</b><small>${L(h.when)}</small></span><span class="price">${money(P[h.pid].price)}</span></div>`).join('')}</div>
-      <p class="fine left">${t('sampleHist')}</p></div>`
-    };
+
+  /* Home: the city is the canvas */
+  home: () => {
+    const n = night(), a = PLACES.a, o = activeOrder();
+    return { tab: 'home', cls: 'clear', map: 'hero', html: `
+      <div class="hero-sp"><button class="hero-go" data-a="tab" data-v="map" aria-label="${t('tapMap')}"></button>
+        <div class="hero-t"><div class="row1">${logo(92)}<button class="ib" data-a="push" data-v="search" aria-label="${t('search')}">${icon('search', 19, 2)}</button></div>
+          <p class="k">${t(n ? 'heroNightP' : 'heroDayP')}</p><h1 class="ttl">${n ? t('heroNightH', { d: dist(a.m) }) : t('heroDayH')}</h1></div></div>
+      <section class="sheet-top">
+        <div class="grab"></div>
+        ${o ? `<button class="row in" data-a="push" data-v="pass" style="padding-inline:var(--pad);border-bottom:1px solid var(--line)"><span class="ri" style="background:var(--btn);color:var(--btntx)">${icon('pass', 20)}</span><span class="rt"><b>${t('yourBox')}, ${t('door')} ${o.door}</b><span>${t(o.status === 'ready' ? 'orderReady' : 'preparing')}, ${street(o.mach)}</span></span><span class="rr">${icon('chev', 18)}</span></button>` : ''}
+        <div class="near"><div class="nt"><div class="big num">${a.walk}<small>${t('min')} ${t('walkMin')}</small></div><p>${t('nearMach', { s: street('a') })} ${tag()}</p></div>
+          <button class="btn sm" data-a="route" data-v="a">${icon('walk', 18, 2)}${t('directions')}</button></div>
+        <div class="hr"></div>
+        <div class="in" style="margin-top:30px"><h2 class="ttl m">${t('whatsWrong')}</h2><p class="p" style="margin-top:8px">${t(n ? 'whatsWrongL' : 'whatsWrongDayL')}</p></div>
+        <div class="sym">${SYM.map(s => `<button data-a="push" data-v="sym" data-x="${s.id}"><span class="si">${sv(SYMIC[s.id], 24)}</span><b>${t(s.k)}</b><em class="num">${s.p.length}</em></button>`).join('')}</div>
+        <div class="sec"><div class="sech"><h2 class="h2">${t(n ? 'railNight' : 'railDay')}</h2><button data-a="push" data-v="search">${t('seeAll')}</button></div>
+          <div class="rail">${PHOTO_RAIL.map(prodCard).join('')}</div></div>
+        <div class="sec"><div class="sech"><h2 class="h2">${t('nearYou')}</h2><button data-a="tab" data-v="map">${t('fMach')}</button></div>
+          <div class="list">${[...MACHINES, ...DUTIES].map(machRow).join('')}</div></div>
+        <div class="in sec"><p class="fine">${t('homeFine')} ${t('exampleNote')}</p></div>
+      </section>`,
+      mount: el => {
+        const ht = el.querySelector('.hero-t'), mapEl = document.getElementById('map');
+        let raf = 0;
+        el.addEventListener('scroll', () => {
+          cancelAnimationFrame(raf);
+          raf = requestAnimationFrame(() => {
+            const y = el.scrollTop;
+            mapEl.style.transform = `translateY(${-Math.min(y, 600) * 0.32}px)`;
+            if (y > 260) M.stopOrbit(); else if (y < 30 && !M.isOrbiting() && !M.getMap()?.isMoving()) M.startOrbit();
+            ht.style.opacity = Math.max(0, 1 - y / 220); ht.style.transform = `translateY(${-y * 0.15}px)`;
+          });
+        }, { passive: true });
+      },
+      unmount: () => { document.getElementById('map').style.transform = ''; } };
   },
-  me: S => ({
-    tab: 'me', say: t('tabMe'),
-    html: `<div class="top"><h1 class="lt">${t('tabMe')}</h1><p class="lead">${t('noAccount')}</p></div>
-      <div class="pad">
-      ${S.canInstall ? `<button class="install" data-a="install"><span class="ii2">${heart(30)}</span><span class="rt"><b>${t('installT')}</b><small>${t('installL')}</small></span>${icon('download', 20, 2)}</button>` : ''}
-      <h3 class="h3">${t('langVoice')}</h3><div class="group"><div class="row col"><span class="rt"><b>${t('language')}</b></span><div class="seg sm three">${[['fr', 'Français'], ['en', 'English'], ['ar', 'العربية']].map(([k, n]) => `<button class="${S.lang === k ? 'on' : ''}" data-a="setLang" data-v="${k}">${n}</button>`).join('')}</div></div>${sw('voiceOn', S.voice, t('readAloud'), t('readAloudL'))}${sw('soundOn', S.sound, t('sounds'), t('soundsL'))}</div>
-      <h3 class="h3">${t('display')}</h3><div class="group"><div class="row col"><span class="rt"><b>${t('appearance')}</b></span><div class="seg sm three">${[['light', t('light')], ['dark', t('dark')], ['auto', t('atNight')]].map(([k, n]) => `<button class="${S.theme === k ? 'on' : ''}" data-a="theme" data-v="${k}">${n}</button>`).join('')}</div></div>${sw('bigText', S.big, t('bigText'), '')}</div>
-      <h3 class="h3">${t('helpSafety')}</h3><div class="group">${row('video', t('talkPh'), t('talkPhL'), 'push', 'call')}${row('help', t('faqT'), t('faqL'), 'push', 'faq')}${row('phone', t('emergency'), t('emergencyL'))}</div>
-      <h3 class="h3">${t('privacy')}</h3><div class="group">${row('lock', t('whatWeKeep'), t('almostNothing'), 'push', 'privacy')}</div>
-      <h3 class="h3">${t('about')}</h3><div class="group">${row('info', t('replayWelcome'), '', 'restartOnb')}${row('photo', t('creditsT'), t('creditsL'), 'push', 'credits')}</div>
-      <div class="about">${logo(70)}<p>${t('aboutL')}</p></div></div>`
-  }),
 
-  credits: () => ({
-    say: t('creditsT') + '. ' + t('crPhotosL'),
-    html: `${nav({ title: t('creditsT') })}<div class="pad"><h1 class="lt">${t('creditsT')}</h1>
-      <h3 class="h3">${t('crPhotos')}</h3><p class="body">${t('crPhotosL')}</p>
-      <div class="group">${Object.entries(PHOTO).map(([k, p]) => `<a class="row cr" href="${p.url}" target="_blank" rel="noopener"><span class="crimg"><img src="${p.small}" alt="" width="480" height="360" loading="lazy" decoding="async"></span><span class="rt"><b>${pname(k)}</b><small><bdi dir="ltr">${p.by}, ${p.lic}</bdi></small><small class="crt"><bdi dir="ltr">${p.title}</bdi></small></span><span class="rc">${icon('ext', 17, 2)}</span></a>`).join('')}</div>
-      <div class="crl"><a class="link more" href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0 ${icon('ext', 14, 2)}</a><a class="link more" href="https://storage.googleapis.com/openimages/web/index.html" target="_blank" rel="noopener">Open Images ${icon('ext', 14, 2)}</a></div>
-      <h3 class="h3">${t('crMap')}</h3><p class="body">${t('crMapL')}</p>
-      <div class="crl"><a class="link more" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap ${icon('ext', 14, 2)}</a><a class="link more" href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps ${icon('ext', 14, 2)}</a></div>
-      <h3 class="h3">${t('crFont')}</h3><p class="body">${t('crFontL')}</p>
-      <h3 class="h3">${t('crArt')}</h3><p class="body">${t('crArtL')}</p>
-      <p class="fine left">${t('photoNote')}</p></div>`
-  }),
+  /* Symptom page */
+  sym: p => {
+    const s = SYM.find(x => x.id === p.x) || SYM[0];
+    return { html: `${bar(t(s.k))}
+      <div class="in reveal" style="padding-top:8px"><span class="ri" style="display:grid;place-items:center;width:56px;height:56px;border-radius:18px;background:var(--fill)">${sv(SYMIC[s.id], 28)}</span>
+        <h1 class="ttl" style="margin-top:18px">${t(s.k)}</h1><p class="lead">${t('symL')}</p></div>
+      <div class="list" style="margin-top:22px;border-top:1px solid var(--line)">${s.p.map(prodRow).join('')}</div>
+      <div class="in sec"><div class="row" style="border:0;padding:16px 18px;border-radius:20px;background:var(--fill)"><span class="rt"><b>${t('symSos')}</b><span>${t('sosL')}</span></span><a class="btn sm" href="tel:141">${t('call141')}</a></div></div>
+      <div class="in sec"><p class="fine">${t('catL')} ${t('exampleList')}</p></div>`, mount: barScroll };
+  },
 
-  // ---------- Finding a product ----------
-  search: () => ({
-    say: t('searchPh'),
-    html: `${nav({ title: t('search') })}<div class="pad"><div class="sbox">${icon('search', 20, 2)}<input id="q" type="search" placeholder="${t('searchPh2')}" autocomplete="off" aria-label="${t('searchPh2')}"><button class="smic" data-a="voice" aria-label="${t('tellUs')}">${icon('mic', 19, 2)}</button></div>
-      <div class="qchips">${['para', 'vitc', 'saline', 'thermo'].map(k => `<button data-a="product" data-v="${k}">${pname(k)}</button>`).join('')}</div><div id="res"></div></div>`,
-    mount: (el, X) => {
-      const q = el.querySelector('#q'), res = el.querySelector('#res');
+  /* Product page */
+  product: p => {
+    const k = p.k, x = P[k], ph = PHOTO[k], cat = CATS.find(c => c.id === x.cat);
+    const best = MACHINES.find(m => x.stock[MACHINES.indexOf(m)] > 0) || 'a';
+    return { html: `${bar(pname(k))}
+      <div class="phero">${ph ? `<img src="${ph.src}" alt="${esc(pname(k))}" decoding="async"><a class="credit" href="${ph.url}" target="_blank" rel="noopener">${t('photoBy', { a: `<bdi dir="ltr">${esc(ph.by)}, ${ph.lic}</bdi>` })}</a>` : `<div class="bx">${boxArt(k, 300)}</div>`}</div>
+      <div class="pbody reveal">
+        <p class="k">${cat ? L(cat.name) : ''} ${levelTag(k)}</p>
+        <h1 class="ttl" style="margin-top:8px">${pname(k)}</h1><p class="lead">${L(x.sub)}</p>
+        <div class="price"><div class="big num">${money(x.price)}</div><span>${t('publicPrice')}</span></div>
+        <div class="blk"><h3>${t('whatFor')}</h3><p>${L(x.for)}</p></div>
+        ${x.ask?.length ? `<div class="blk"><h3>${t('askFirstIf')}</h3><ul>${x.ask.map(a => `<li>${L(a)}</li>`).join('')}</ul></div>` : ''}
+        <div class="blk"><h3>${t('stockNear')}</h3><div class="stock">${MACHINES.map((m, i) => `<button class="row" data-a="place" data-v="${m}"><span class="ri">${heart(20)}</span><span class="rt"><b>${street(m)}</b><span>${PLACES[m].walk} ${t('min')} ${t('walkMin')}, ${x.stock[i] ? t('inStock', { n: x.stock[i] }) : t('outStock')}</span></span><span class="rr"><span class="bars l${stockLv(x.stock[i])}"><i></i><i></i><i></i></span></span></button>`).join('')}</div>
+          <p class="fine" style="margin-top:8px">${t('exampleList')}</p></div>
+        ${ph ? `<div class="blk"><p class="fine">${t('photoNote')}</p></div>` : ''}
+      </div>
+      <div class="cta"><button class="btn" data-a="choose" data-v="${k}" data-m="${best}">${x.lv === 'ask' ? t('withPh') : night() ? t('chooseP') : t('orderP')}<b class="num">${money(x.price)}</b></button></div>`,
+      mount: barScroll };
+  },
+
+  /* Safety questions, one per screen */
+  q: p => {
+    const qs = questions(p.k), i = p.i || 0, q = qs[i], ans = p.ans || [];
+    if (!q) return SCR.res({ kind: ans.some(a => a.startsWith('ask')) ? 'ask' : 'ok', k: p.k, why: (ans.find(a => a.startsWith('ask')) || '').slice(4) });
+    return { html: `<div class="bar"><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button><div class="prog">${qs.map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('')}</div><span style="width:42px"></span></div>
+      <div class="qwrap reveal"><p class="k">${t('qStep', { i: i + 1, n: qs.length })}, ${pname(p.k)}</p><h1 class="ttl">${t(q.t)}</h1>
+        ${q.l ? `<div class="qlist blk" style="padding:16px 18px;border:0"><p style="font-size:15.5px;color:var(--tx2)">${t(q.l)}</p></div>` : ''}
+        <div class="ans">${q.o.map(([lab, act]) => `<button data-q="${act}"><i></i>${t(lab)}</button>`).join('')}</div>
+        <p class="fine" style="margin-top:auto;padding:26px 0 24px">${t('qFoot')}</p></div>`,
+      mount: el => el.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => {
+        if (el.dataset.busy) return; el.dataset.busy = 1;
+        b.classList.add('pick'); API.haptic(10);
+        const act = b.dataset.q;
+        setTimeout(() => {
+          if (act === 'stop') API.replace('res', { kind: 'stop', k: p.k }, 'push');
+          else API.replace('q', { k: p.k, i: i + 1, ans: [...ans, act] }, 'push');
+        }, 280);
+      })) };
+  },
+
+  /* Results of the questions, and refusals */
+  res: p => {
+    const k = p.k, x = P[k] || {}, nm = k ? pname(k) : '';
+    const R = {
+      ok: { g: sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 40, 2.2), T: t('okT'), L: t('okL'), b: `<button class="btn w" data-a="checkout" data-v="${k}">${t('continuePay', { p: money(x.price || 0) })}</button>` },
+      ask: { g: icon('phone', 38, 1.8), T: t('askT'), L: `${p.why ? `<b style="color:var(--tx)">${t(p.why)}.</b> ` : ''}${t('askL')}`, b: `<button class="btn w" data-a="push" data-v="call" data-x="${k}">${t('callPh')}</button><button class="btn w ghost" data-a="place" data-v="d">${t('dutyT')}</button>` },
+      stop: { g: icon('info', 40, 1.8), T: t('stopT'), L: t('stopL'), b: `<a class="btn w" href="tel:141">${t('call141')}</a><button class="btn w ghost" data-a="place" data-v="d">${t('dutyT')}</button>`, sos: true },
+      no: { g: icon('cross', 34, 1.8), T: t('noT', { name: nm }), L: t('noL'), b: `<button class="btn w" data-a="push" data-v="call" data-x="${k}">${t('callPh')}</button><button class="btn w ghost" data-a="place" data-v="d">${t('dutyT')}</button>` },
+      yes: { g: sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 40, 2.2), T: t('phYes'), L: t('okL'), b: `<button class="btn w" data-a="checkout" data-v="${k}">${t('continuePay', { p: money(x.price || 0) })}</button>` },
+      advice: { g: crossIc(34), T: t('adviceT'), L: t('adviceL', { d: dist(PLACES.d.m) }), b: `<button class="btn w" data-a="route" data-v="d">${t('directions')}</button><a class="btn w ghost" href="${M.gmaps(PLACES.d.lat, PLACES.d.lon)}" target="_blank" rel="noopener">${t('openGmaps')}</a>` }
+    }[p.kind] || {};
+    return { html: `${bar()}<div class="res reveal"><div class="glyph">${R.g || ''}</div><h1 class="ttl">${R.T}</h1><p class="lead">${R.L}</p>
+      ${R.sos ? `<p class="p" style="margin-top:14px">${t('sosL')}</p>` : ''}<div class="grow"></div><div class="btns">${R.b || ''}</div></div>` };
+  },
+
+  /* Pharmacist call (demo: the person filming chooses the answer) */
+  call: p => ({ cls: 'fixed', dark: true, html: `<div class="call"><p class="k" style="color:rgba(255,255,255,.6)">${t('calling')}</p>
+      <div class="av">${crossIc(44)}</div><h1 class="ttl m" style="color:#fff">${t('dutyT')} ${tag()}</h1><p class="k" style="color:rgba(255,255,255,.6);margin-top:8px" data-st>${t('connecting')}</p>
+      <div class="wave" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="animation-delay:${(i * 0.07).toFixed(2)}s"></i>`).join('')}</div>
+      <div class="ce"><p class="k" style="color:rgba(255,255,255,.66);margin-bottom:12px">${t('callDemo')}</p><div class="btns">
+        <button class="btn" style="background:#fff;color:#0E1133" data-a="replace" data-v="res" data-x='${JSON.stringify({ kind: 'yes', k: p.x })}'>${t('callYes')}</button>
+        <button class="btn ghost" style="color:#fff;background:rgba(255,255,255,.1)" data-a="replace" data-v="res" data-x='${JSON.stringify({ kind: 'advice', k: p.x })}'>${t('callNo')}</button>
+        <button class="btn red" data-a="back">${t('endCall')}</button></div></div></div>`,
+    mount: el => { const s = el.querySelector('[data-st]'); let n = 0; const tmr = setInterval(() => { n++; s.textContent = `${t('connected')}, 0:${String(n).padStart(2, '0')}`; }, 1000); el._stop = () => clearInterval(tmr); },
+    unmount: el => el?._stop?.() }),
+
+  /* Wallet pass */
+  pass: () => {
+    const o = activeOrder();
+    if (!o) return SCR.orders();
+    const ready = o.status === 'ready', left = Math.max(0, o.until - Date.now());
+    return { dark: false, html: `${bar(t('passT'))}
+      <div class="in reveal" style="padding-top:4px"><p class="k">${t(ready ? 'orderReady' : 'preparing')}</p><h1 class="ttl m" style="margin-top:6px">${ready ? t('paidT', { n: o.door }) : t('prepT')}</h1></div>
+      <div class="pass-wrap" style="margin-top:22px"><div class="pass" data-tilt>
+        <div class="hd">${logo(78)}<span style="font-size:13px;opacity:.7">${t('example')}</span></div>
+        <div class="door"><span>${t('door')}</span><b class="num">${o.door}</b></div>
+        <div class="meta"><div><i>${t('passProduct')}</i>${pname(o.k)}</div><div><i>${t('passMach')}</i>${street(o.mach)}</div></div>
+        <div class="qrz"><div class="qrbox">${qrSvg('MEDV-DEMO-' + o.code, 'Q')}</div><div><div class="code num">${o.code.slice(0, 3)} ${o.code.slice(3)}</div><div class="valid">${t('validFor')} <b class="num" data-left>${fmtLeft(left)}</b></div></div></div>
+      </div></div>
+      ${ready ? '' : `<div class="list" style="margin-top:20px">${['prep1', 'prep2', 'prep3'].map((s, i) => `<div class="row" data-prep="${i}" style="opacity:${i ? .35 : 1}"><span class="ri">${i ? icon('clock', 18) : icon('check', 18, 2.2)}</span><span class="rt"><b>${t(s, { n: o.door })}</b></span></div>`).join('')}</div>`}
+      <div class="in" style="margin-top:18px"><p class="p">${t('showQR')}</p><p class="fine" style="margin-top:8px">${t('brightness')} ${t('payFine')}</p></div>
+      <div class="in btns" style="margin:22px 0 calc(26px + var(--safe-b))"><button class="btn w" data-a="push" data-v="door" ${ready ? '' : 'disabled'} data-ready>${t('imHere')}</button><button class="btn w ghost" data-a="route" data-v="${o.mach}">${icon('walk', 18, 2)}${t('directions')}</button></div>`,
+      mount: el => {
+        barScroll(el);
+        const card = el.querySelector('[data-tilt]'), lf = el.querySelector('[data-left]');
+        const tilt = (x, y) => { card.style.transform = `rotateY(${x * 10}deg) rotateX(${-y * 8}deg)`; card.style.setProperty('--sx', `${50 + x * 40}%`); };
+        card.addEventListener('pointermove', e => { const r = card.getBoundingClientRect(); tilt((e.clientX - r.left) / r.width - .5, (e.clientY - r.top) / r.height - .5); });
+        card.addEventListener('pointerleave', () => { card.style.transform = ''; });
+        const ori = e => { if (e.gamma != null) tilt(Math.max(-1, Math.min(1, e.gamma / 30)) / 2, Math.max(-1, Math.min(1, (e.beta - 40) / 30)) / 2); };
+        addEventListener('deviceorientation', ori);
+        let k = 0;
+        const tick = setInterval(() => {
+          lf.textContent = fmtLeft(Math.max(0, o.until - Date.now()));
+          if (o.status !== 'ready') {
+            k++; const st = k < 3 ? 0 : k < 6 ? 1 : 2;
+            el.querySelectorAll('[data-prep]').forEach((r, i) => { r.style.opacity = i <= st ? 1 : .35; r.querySelector('.ri').innerHTML = i < st || (st === 2 && i === 2) ? icon('check', 18, 2.2) : icon('clock', 18); });
+            if (st === 2) { o.status = 'ready'; save(); API.haptic([12, 60, 12]); API.sound('ready'); el.querySelector('[data-ready]').disabled = false; API.toast(t('prep3', { n: o.door })); }
+          }
+        }, 1000);
+        el._stop = () => { clearInterval(tick); removeEventListener('deviceorientation', ori); };
+      },
+      unmount: el => el?._stop?.() };
+  },
+
+  /* At the machine: hold to open the door */
+  door: () => {
+    const o = activeOrder() || S.orders[0];
+    if (!o) return SCR.orders();
+    return { cls: 'ink', dark: true, html: `${bar()}
+      <div class="in" style="text-align:center"><p class="k">${t('machineT')}, ${street(o.mach)}</p><h1 class="ttl m" data-h style="margin-top:6px">${t('holdOpen')}</h1><p class="p" data-l style="margin-top:8px">${t('holdL', { n: o.door })}</p></div>
+      ${machineArt(false, o.door)}
+      <button class="hold" data-hold aria-label="${t('holdOpen')}"><svg viewBox="0 0 136 136"><circle cx="68" cy="68" r="64"/></svg><span>${t('holdOpen')}</span></button>
+      <div class="in" data-after style="display:none;text-align:center;margin-top:26px"><p class="fine" data-cl></p><button class="btn w" style="margin-top:16px" data-a="replace" data-v="done">${t('doneBtn')}</button></div>`,
+      mount: el => {
+        const b = el.querySelector('[data-hold]'), c = b.querySelector('circle'), mach = el.querySelector('.machine');
+        requestAnimationFrame(() => { const me = mach.querySelector('.cell.me'), r = mach.getBoundingClientRect(), q = me.getBoundingClientRect();
+          mach.style.setProperty('--lx', `${q.left - r.left + q.width / 2 + 40}px`); mach.style.setProperty('--ly', `${q.top - r.top + q.height / 2 + 40}px`); });
+        let t0 = 0, raf = 0, done = false;
+        const DUR = 1200;
+        const loop = now => {
+          const k = Math.min(1, (now - t0) / DUR); c.style.strokeDashoffset = 402 * (1 - k);
+          if (k >= 1) return open();
+          if (Math.floor(k * 6) !== Math.floor(((now - 16 - t0) / DUR) * 6)) API.haptic(6);
+          raf = requestAnimationFrame(loop);
+        };
+        const down = e => { if (done) return; e.preventDefault(); b.classList.add('down'); t0 = performance.now(); raf = requestAnimationFrame(loop); };
+        const up = () => { if (done) return; b.classList.remove('down'); cancelAnimationFrame(raf); c.style.transition = 'stroke-dashoffset .4s'; c.style.strokeDashoffset = 402; setTimeout(() => { c.style.transition = ''; }, 420); };
+        const open = () => {
+          done = true; cancelAnimationFrame(raf); API.haptic([20, 40, 30]); API.sound('door');
+          mach.classList.add('open'); b.style.transform = 'scale(0)'; b.style.opacity = 0;
+          el.querySelector('[data-h]').textContent = t('m3T'); el.querySelector('[data-l]').textContent = t('doorOpenT', { n: o.door });
+          const af = el.querySelector('[data-after]'), cl = el.querySelector('[data-cl]'); af.style.display = ''; af.classList.add('reveal');
+          o.status = 'done'; o.doneAt = Date.now(); save();
+          let s = 20; cl.textContent = t('closesIn', { n: s });
+          el._tm = setInterval(() => { s--; cl.textContent = s > 0 ? t('closesIn', { n: s }) : t('m3L'); if (s <= 0) { clearInterval(el._tm); mach.classList.remove('open'); } }, 1000);
+        };
+        b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up);
+        b.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !done) { e.preventDefault(); open(); } });
+        b.addEventListener('contextmenu', e => e.preventDefault());
+      },
+      unmount: el => clearInterval(el?._tm) };
+  },
+
+  done: () => ({ html: `${bar()}<div class="res reveal"><div class="glyph" style="background:none">${heartBig()}</div>
+      <h1 class="ttl">${t(night() ? 'doneT' : 'doneTday')}</h1><p class="lead">${t('doneL', { n: S.orders[0]?.door || 2 })}</p>
+      <div class="sec" style="margin-top:28px"><p class="k">${t('howWasIt')}</p><div class="rate">${['rate1', 'rate2', 'rate3'].map((r, i) => `<button class="${S.rate === i ? 'on' : ''}" data-rate="${i}">${t(r)}</button>`).join('')}</div></div>
+      <div class="sec" style="margin-top:26px;padding:16px 18px;border-radius:20px;background:var(--fill)"><b>${t('worseT')}</b><p class="p" style="margin-top:4px">${t('worseL', { d: dist(PLACES.d.m) })}</p></div>
+      <div class="grow"></div><div class="btns"><button class="btn w" data-a="tab" data-v="home">${t('backHome')}</button></div></div>`,
+    mount: el => el.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', () => { S.rate = +b.dataset.rate; save(); el.querySelectorAll('[data-rate]').forEach(x => x.classList.toggle('on', x === b)); API.haptic(8); })) }),
+
+  /* Map: real streets, real pharmacies, example machines */
+  map: p => ({ tab: 'map', cls: 'clear mapscr', map: 'explore', html: `
+      <div class="mapui"><button class="msearch" data-a="push" data-v="search">${icon('search', 20, 2)}<span>${t('mSearch')}</span></button>
+        <div class="chips" role="group">${[['all', 'fAll'], ['mach', 'fMach'], ['duty', 'fDuty'], ['ph', 'fPharm']].map(([v, k]) => `<button data-f="${v}" class="${(p.f || 'all') === v ? 'on' : ''}">${t(k)}</button>`).join('')}</div>
+        <div class="fabs"><button class="fab" data-a="locate" aria-label="${t('locate')}">${icon('target', 21)}</button><button class="fab" data-a="pitch" aria-label="${t('view3d')}">3D</button><button class="fab" data-a="north" aria-label="${t('compass')}"><svg class="needle" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 15.5 12h-7z" fill="var(--red)"/><path d="M12 21 8.5 12h7z" fill="currentColor" opacity=".35"/></svg></button></div>
+        <span class="credit" data-cr>© OpenStreetMap, Overture</span></div>
+      <div class="msheet" data-sheet><div class="mh"><div class="grab"></div></div><div class="mb"></div></div>`,
+    mount: (el) => mapScreen(el, p), unmount: el => el?._unmount?.() }),
+
+  /* Orders */
+  orders: () => {
+    const o = activeOrder(), past = S.orders.filter(x => x !== o);
+    return { tab: 'orders', html: `<div class="in reveal" style="padding-top:26px"><p class="k">${t('meL')}</p><h1 class="ttl">${t('tabBoxes')}</h1></div>
+      ${o ? `<div class="sec"><div class="sech"><h2 class="h2">${t('activeT')}</h2></div><div class="pass-wrap"><button class="pass" style="width:100%;text-align:start;animation:none" data-a="push" data-v="pass">
+        <div class="hd">${logo(70)}<span style="font-size:13px;opacity:.7">${t(o.status === 'ready' ? 'orderReady' : 'preparing')}</span></div>
+        <div class="door"><span>${t('door')}</span><b class="num">${o.door}</b></div><div class="meta"><div><i>${t('passProduct')}</i>${pname(o.k)}</div><div><i>${t('passMach')}</i>${street(o.mach)}</div></div></button></div></div>`
+      : `<div class="empty reveal">${boxArt('para', 180)}<h2 class="h2">${t('noBox')}</h2><p class="p" style="margin-top:6px">${t('noBoxL')}</p><button class="btn" style="margin-top:20px" data-a="tab" data-v="home">${t('findMedicine')}</button></div>`}
+      <div class="sec"><div class="sech"><h2 class="h2">${t('historyT')}</h2></div><div class="list">
+        ${past.map(x => `<div class="row"><span class="th">${thumb(x.k)}</span><span class="rt"><b>${pname(x.k)}</b><span>${new Date(x.at).toLocaleDateString(lang === 'ar' ? 'ar-MA' : lang)}, ${street(x.mach)}</span></span><span class="rr num">${money(P[x.k].price)}</span></div>`).join('')}
+        ${[['vitc', 'b', 3], ['plaster', 'a', 12]].map(([k, m, d]) => `<div class="row"><span class="th">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${new Date(Date.now() - d * 864e5).toLocaleDateString(lang === 'ar' ? 'ar-MA' : lang, { day: 'numeric', month: 'long' })}, ${street(m)}</span></span><span class="rr num">${money(P[k].price)}</span></div>`).join('')}
+      </div><div class="in"><p class="fine">${t('sampleHist')}</p></div></div>` };
+  },
+
+  /* Profile and settings */
+  me: () => ({ tab: 'me', html: `<div class="in reveal" style="padding-top:26px"><p class="k">${t('meL')}</p><h1 class="ttl">${t('meT')}</h1></div>
+      <div class="sec in"><h2 class="k" style="margin-bottom:10px">${t('language')}</h2>${langSeg()}</div>
+      <div class="sec in"><h2 class="k" style="margin-bottom:10px">${t('appearance')}</h2>${seg('theme', [['light', t('light')], ['dark', t('dark')], ['auto', t('atNight')]], S.theme)}</div>
+      <div class="sec in"><h2 class="k" style="margin-bottom:10px">${t('scenario')}</h2>${seg('scen', [['night', t('night')], ['day', t('day')]], S.scen)}<p class="fine" style="margin-top:10px">${t('scenarioL')}</p></div>
+      <div class="sec list" style="border-top:1px solid var(--line)">
+        <button class="row" data-tg="sound"><span class="rt"><b>${t('sounds')}</b><span>${t('soundsL')}</span></span><span class="tgl ${S.sound ? 'on' : ''}"></span></button>
+        <button class="row" data-tg="haptic"><span class="rt"><b>${t('haptics')}</b><span>${t('hapticsL')}</span></span><span class="tgl ${S.haptic ? 'on' : ''}"></span></button>
+      </div>
+      <div class="sec list" style="border-top:1px solid var(--line)">
+        ${[['help', 'faqT', 'faqL', 'faq'], ['shield', 'privacy', 'privL', 'privacy'], ['photo', 'creditsT', 'creditsL', 'credits'], ['info', 'about', 'aboutS', 'about']].map(([ic, a, b, v]) => `<button class="row" data-a="push" data-v="${v}"><span class="ri">${icon(ic, 20)}</span><span class="rt"><b>${t(a)}</b><span>${t(b)}</span></span><span class="rr">${icon('chev', 18)}</span></button>`).join('')}
+        <a class="row" href="tel:141"><span class="ri">${icon('phone', 20)}</span><span class="rt"><b>${t('emergency')}</b><span>${t('emergencyL')}</span></span><span class="rr">${icon('chev', 18)}</span></a>
+        <button class="row" data-a="install" hidden><span class="ri">${icon('download', 20)}</span><span class="rt"><b>${t('installT')}</b><span>${t('installL')}</span></span></button>
+        <button class="row" data-a="replay"><span class="ri">${icon('door', 20)}</span><span class="rt"><b>${t('replayWelcome')}</b></span></button>
+        <button class="row" data-a="reset"><span class="ri">${icon('close', 20)}</span><span class="rt"><b>${t('resetDemo')}</b></span></button>
+      </div>
+      <div class="in sec"><p class="fine">${t('aboutL')}</p></div>`,
+    mount: el => {
+      el.querySelectorAll('[data-tg]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.tg; S[k] = !S[k]; save(); b.querySelector('.tgl').classList.toggle('on', S[k]); API.haptic(8); }));
+      const ins = el.querySelector('[data-a=install]'); if (API.canInstall()) ins.hidden = false;
+    } }),
+
+  /* Search */
+  search: p => ({ html: `<div class="bar" style="position:sticky"><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button>
+        <label class="srch">${icon('search', 18, 2)}<input type="search" enterkeyhint="search" placeholder="${t('searchPh2')}" value="${esc(p.q || '')}" aria-label="${t('search')}"></label>
+        <button class="ib" data-voice aria-label="${t('voiceSearch')}">${icon('mic', 19)}</button></div>
+      <div data-res></div>`,
+    mount: el => {
+      const inp = el.querySelector('input'), out = el.querySelector('[data-res]');
       const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
       const draw = () => {
-        const v = norm(q.value.trim());
-        const list = Object.keys(P).filter(k => { const p = P[k]; return !v ? p.lv !== 'no' : (p.name.some(n => norm(n).includes(v)) || norm(p.keys).split(' ').some(w => w.startsWith(v))); });
-        res.innerHTML = `<h3 class="h3">${v ? t('results') : t('inMachines')}</h3><div class="group">${list.map(k => `<button class="row" data-a="product" data-v="${k}"><span class="ra sm">${art(k, 46)}</span><span class="rt"><b>${pname(k)}</b><small>${P[k].sub ? L(P[k].sub) : t('notInMachine')}</small></span>${cap(P[k].lv)}</button>`).join('') ||
-          `${row('', t('notInList'), t('notInListL'))}${row('video', t('talkPh'), t('talkPhL'), 'push', 'call')}`}</div>`;
+        const q = norm(inp.value.trim());
+        if (!q) {
+          out.innerHTML = `<div class="sec" style="margin-top:14px"><div class="sech"><h2 class="h2">${t('inMachines')}</h2></div><div class="list">${Object.keys(P).filter(k => P[k].lv !== 'no').map(prodRow).join('')}</div></div>
+            <div class="sec"><div class="sech"><h2 class="h2">${t('notInMachine')}</h2></div><div class="list">${['ibu', 'antibio', 'codeine'].map(k => `<button class="row" data-a="push" data-v="res" data-x='${JSON.stringify({ kind: 'no', k })}'><span class="ri">${icon('cross', 18)}</span><span class="rt"><b>${pname(k)}</b><span>${t('notInListL')}</span></span><span class="rr">${icon('chev', 18)}</span></button>`).join('')}</div></div>`;
+          return;
+        }
+        const syms = SYM.filter(s => norm(t(s.k)).includes(q));
+        const prods = Object.keys(P).filter(k => norm(pname(k) + ' ' + (P[k].keys || '') + ' ' + L(P[k].sub || '')).includes(q));
+        const ok = prods.filter(k => P[k].lv !== 'no'), no = prods.filter(k => P[k].lv === 'no');
+        out.innerHTML = (syms.length ? `<div class="list" style="margin-top:8px">${syms.map(s => `<button class="row" data-a="push" data-v="sym" data-x="${s.id}"><span class="ri">${sv(SYMIC[s.id], 20)}</span><span class="rt"><b>${t(s.k)}</b></span><span class="rr">${icon('chev', 18)}</span></button>`).join('')}</div>` : '')
+          + (ok.length ? `<div class="sec" style="margin-top:18px"><div class="sech"><h2 class="h2">${t('results')}</h2></div><div class="list">${ok.map(prodRow).join('')}</div></div>` : '')
+          + (no.length ? `<div class="sec" style="margin-top:18px"><div class="list">${no.map(k => `<button class="row" data-a="push" data-v="res" data-x='${JSON.stringify({ kind: 'no', k })}'><span class="ri">${icon('cross', 18)}</span><span class="rt"><b>${pname(k)}</b><span>${t('notInList')}</span></span></button>`).join('')}</div></div>` : '')
+          || `<div class="empty"><p class="p">${t('noResult')}</p></div>`;
       };
-      q.addEventListener('input', draw); draw(); X.later(() => q.focus({ preventScroll: true }), 480);
-    }
-  }),
-  cat: (S, p) => {
-    const c = CATS.find(c => c.id === p.v), list = inCat(p.v);
-    return {
-      say: L(c.name),
-      html: `${nav({ title: L(c.name) })}<div class="pad"><div class="cathero ${c.tint}">${art(c.art, 150, 'fl')}</div><h1 class="lt">${L(c.name)}</h1><p class="lead">${t('catL')}</p></div>
-      <div class="pad"><div class="group">${list.map(k => `<button class="row big" data-a="product" data-v="${k}"><span class="ra">${art(k, 64)}</span><span class="rt"><b>${pname(k)}</b><small>${L(P[k].sub)}</small><small class="pp">${money(P[k].price)}</small></span>${cap(P[k].lv)}</button>`).join('')}</div></div>`
-    };
-  },
-  product: (S, p) => {
-    const k = p.v, d = P[k];
-    if (d.lv === 'no') return SCR.no(S, p);
-    const cta = d.lv === 'ask' ? `<button class="cta" data-a="push" data-v="call">${icon('video', 20, 2)} ${t('talkPh')}</button>`
-      : d.kind === 'care' ? `<button class="cta" data-a="choose" data-v="${k}">${night(S) ? t('chooseMachine') : t('choosePharmacy')}</button>`
-        : `<button class="cta" data-a="startQ" data-v="${k}">${t('checkRight')}</button>`;
-    return {
-      say: pname(k) + '. ' + L(d.for),
-      html: `${nav({ clear: true, title: pname(k) })}${photoHero(k)}
-      <div class="pad"><div class="ptitle">${cap(d.lv)}<h1 class="lt">${pname(k)}</h1><p class="lead">${L(d.sub)}</p></div>
-      <div class="pricebar"><div><b>${money(d.price)}</b><small>${t('publicPrice')}</small></div><div><b>${t('nMachines', { n: d.stock.filter(x => x > 0).length })}</b><small>${night(S) ? t('haveTonight') : t('haveNow')}</small></div></div>
-      <h3 class="h3">${t('whatFor')}</h3><p class="body">${L(d.for)}</p>
-      <button class="listenrow" data-a="say" data-v="dose">${icon('listen', 22, 2)}<span><b>${t('howTake')}</b><small>${t('howTakeL')}</small></span></button>
-      ${d.ask.length ? `<h3 class="h3">${d.lv === 'ask' ? t('beforeBuy') : t('askFirstIf')}</h3><ul class="list">${d.ask.map(a => `<li>${L(a)}</li>`).join('')}</ul>` : ''}
-      <h3 class="h3">${t('stockNear')}</h3><div class="group">${MACH.map((m, i) => `<div class="row"><span class="mi sm">${heart(18)}</span><span class="rt"><b>${t('pharmacyD', { d: dist(m.m) })}</b><small>${mins(m.walk)}</small></span><span class="stock${d.stock[i] ? '' : ' out'}">${d.stock[i] ? t('inStock', { n: d.stock[i] }) : t('outStock')}</span></div>`).join('')}</div>
-      <p class="fine left">${t('exampleList')}${PHOTO[k] ? ' ' + t('photoNote') : ''}</p></div>
-      <div class="grow"></div><div class="foot">${cta}</div>`
-    };
-  },
+      inp.addEventListener('input', draw); draw();
+      setTimeout(() => inp.focus({ preventScroll: true }), 420);
+      el.querySelector('[data-voice]').addEventListener('click', () => {
+        API.toast(t('listening'));
+        setTimeout(() => { inp.value = L(['fièvre', 'fever', 'حمى']); draw(); API.toast(t('heard') + ' ' + inp.value); }, 1500);
+      });
+    } }),
 
-  // ---------- Safety questions and answers ----------
-  q: (S, p) => {
-    const all = questions(p.pid), q = all[p.i];
-    return {
-      say: t(q.t) + ' ' + (q.l ? t(q.l) : '') + ' ' + q.o.map(o => t(o[0])).join('. '),
-      html: `${nav({ title: pname(p.pid) })}<div class="pad"><div class="prog"><i style="--p:${(p.i + 1) / all.length};--p0:${p.i / all.length}"></i></div>
-      <p class="qn">${t('qOf', { i: p.i + 1, n: all.length })}</p><h1 class="lt">${t(q.t)}</h1>${q.l ? `<p class="lead">${t(q.l)}</p>` : ''}</div>
-      <div class="pad answers">${q.o.map((o, i) => `<button class="ans" data-a="answer" data-v="${o[1]}" style="animation-delay:${.12 + i * .06}s"><span>${t(o[0])}</span><i class="tick">${icon('check', 16, 2.6)}</i></button>`).join('')}</div>
-      <div class="grow"></div><div class="pad qfoot"><button class="micbtn" data-a="voiceAnswer" aria-label="${t('answerVoice')}">${icon('mic', 22, 2)}</button><p>${t('qFoot')}</p></div>`
-    };
-  },
-  ok: (S, p) => ({
-    say: t('okT'),
-    html: `${nav()}<div class="pad center"><div class="okmark" id="okm"><svg class="ck" viewBox="0 0 80 80"><circle cx="40" cy="40" r="36"/><path d="M24 41l11 11 22-24"/></svg></div>
-      <h1 class="lt">${t('okT')}</h1><p class="lead">${t('okL')}</p></div>
-      <div class="pad"><div class="group"><div class="row big"><span class="ra">${art(p.pid, 64)}</span><span class="rt"><b>${pname(p.pid)}</b><small>${L(P[p.pid].sub)}</small></span><span class="price">${money(P[p.pid].price)}</span></div></div></div>
-      <div class="grow"></div><div class="foot"><button class="cta" data-a="choose" data-v="${p.pid}">${night(S) ? t('chooseMachine') : t('choosePharmacy')}</button></div>`,
-    mount: (el, X) => X.later(() => { X.burst(el.querySelector('#okm')); X.chime(); }, 700)
-  }),
-  ask: (S, p) => ({
-    say: t('askT'),
-    html: `${nav()}<div class="pad">${cap('ask')}<h1 class="lt">${t('askT')}</h1><p class="lead">${p.why ? t(p.why) + '. ' : ''}${t('askL')}</p></div>
-      <div class="pad"><div class="callcard"><span class="cav">${heart(30)}<i class="live"></i></span><div><b>${t('pharmacistOnCall')}</b><small>${t('answersFast')}</small></div></div></div>
-      <div class="grow"></div><div class="foot"><button class="cta" data-a="push" data-v="call">${icon('video', 20, 2)} ${t('callPh')}</button><button class="cta2" data-a="home">${t('notNow')}</button></div>`
-  }),
-  stop: () => ({
-    say: t('stopT') + ' ' + t('sos141'),
-    html: `${nav({ close: true })}<div class="pad"><h1 class="lt">${t('stopT')}</h1><p class="lead">${t('stopL')}</p></div>
-      <div class="pad"><div class="sos"><b dir="ltr">141</b><span>${t('sosL')}</span></div>
-      <div class="group">${row('cross', t('dutyD', { d: dist(DUTY[0].m) }), t('dutyOpen'), 'dutyMap')}</div></div>
-      <div class="grow"></div><div class="foot"><button class="cta2" data-a="home">${t('backHome')}</button></div>`
-  }),
-  no: (S, p) => ({
-    say: t('noT', { n: pname(p.v) }),
-    html: `${nav()}<div class="pad"><div class="nohero">${art(p.v, 150)}</div>${cap('no')}<h1 class="lt">${t('noT', { n: pname(p.v) })}</h1><p class="lead">${t('noL')}</p></div>
-      <div class="pad"><div class="group">${row('cross', t('dutyD', { d: dist(DUTY[0].m) }), t('dutyOpen'), 'dutyMap')}${row('video', t('talkPh'), t('talkPhL'), 'push', 'call')}</div></div>`
-  }),
-  call: () => ({
-    dark: true, say: t('calling'),
-    html: `<div class="callscr"><div class="cbg"></div>
-      <div class="ctop"><p id="cst">${t('connecting')}</p><h1>${t('pharmacistOnCall')}</h1></div>
-      <div class="cavatar">${heart(72, 'pulse')}</div>
-      <div class="self"><span>${t('you')}</span></div>
-      <div class="cdemo" id="cdemo"><p>${t('callDemo')}</p><button class="cta" data-a="callYes">${t('callYes')}</button><button class="cta2 light" data-a="callNo">${t('callNo')}</button></div>
-      <div class="cbar"><button aria-label="${t('mute')}">${icon('micoff', 24, 2)}</button><button class="end" data-a="back" aria-label="${t('endCall')}">${icon('phone', 26, 2)}</button><button aria-label="${t('camera')}">${icon('video', 24, 2)}</button></div></div>`,
-    mount: (el, X) => {
-      let s = 0;
-      X.later(() => {
-        el.querySelector('#cst').textContent = t('connected') + ' 00:00'; el.querySelector('#cdemo').classList.add('on');
-        X.every(() => { s++; const c = el.querySelector('#cst'); if (c) c.textContent = t('connected') + ' 00:' + String(s % 60).padStart(2, '0'); }, 1000);
-      }, 1800);
-    }
-  }),
-  advice: S => ({
-    say: t('adviceT'),
-    html: `${nav({ close: true })}<div class="pad"><h1 class="lt">${t('adviceT')}</h1><p class="lead">${t('adviceL', { d: dist(DUTY[0].m) })}</p></div>
-      <div class="locart small"><div class="cmap" id="amap"></div></div><div class="grow"></div>
-      <div class="foot"><button class="cta" data-a="walkTo" data-v="d">${icon('walk', 19, 2)} ${t('directions')}</button><button class="cta2" data-a="home">${t('backHome')}</button></div>`,
-    mount: el => createMap(el.querySelector('#amap'), { pins: DUTY.map((d, i) => pDuty(d, { a: null, d: .3 + i * .1 })), labels: true, labelList: labs(), fit: [YOU, DUTY[0]], pad: 50 })
-  }),
+  credits: () => ({ html: `${bar(t('creditsT'))}<div class="in reveal"><h1 class="ttl">${t('creditsT')}</h1>
+      <div class="blk"><h3>${t('crPhotos')}</h3><p class="p">${t('crPhotosL')}</p>
+        ${Object.entries(PHOTO).map(([k, x]) => `<a class="crow" href="${x.url}" target="_blank" rel="noopener"><img src="${x.small}" alt=""><span><b>${pname(k)}</b><span><bdi dir="ltr">${esc(x.by)}, ${esc(x.title)}, ${x.lic}</bdi></span></span></a>`).join('')}
+        <p class="fine" style="margin-top:10px"><a class="link" href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, <a class="link" href="https://storage.googleapis.com/openimages/web/index.html" target="_blank" rel="noopener">Open Images</a></p></div>
+      <div class="blk"><h3>${t('crMap')}</h3><p class="p">${t('crMapL')} ${t('bldNote')}</p>
+        <p class="fine" style="margin-top:8px"><a class="link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a class="link" href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a></p></div>
+      <div class="blk"><h3>${t('crEngine')}</h3><p class="p">${t('crEngineL')}</p></div>
+      <div class="blk"><h3>${t('crFont')}</h3><p class="p">${t('crFontL')}</p></div>
+      <div class="blk"><h3>${t('crArt')}</h3><p class="p">${t('crArtL')}</p></div></div>`, mount: barScroll }),
 
-  // ---------- Machine, payment, door ----------
-  choose: (S, p) => ({
-    say: night(S) ? t('chooseMachine') : t('choosePharmacy'),
-    html: `${nav({ title: night(S) ? t('chooseMachine') : t('choosePharmacy') })}<div class="mapmid"><div class="cmap" id="cmap"></div></div>
-      <div class="pad">${MACH.map((m, i) => { const st = P[p.v].stock[i]; return `<button class="mrow card${S.sel === m.id ? ' on' : ''}${st ? '' : ' off'}" ${st ? `data-a="pickM" data-v="${m.id}"` : 'disabled'}><span class="mi">${heart(24)}</span><span class="rt"><b>${t('pharmacyD', { d: dist(m.m) })}${exb()}</b><small>${mins(m.walk)}. ${st ? t('inStock', { n: st }) : t('outStock')}</small></span><span class="radio${S.sel === m.id ? ' on' : ''}"></span></button>`; }).join('')}</div>
-      <div class="grow"></div><div class="foot"><button class="cta" data-a="pay">${t('continuePay', { p: money(P[p.v].price) })}</button></div>`,
-    mount: el => createMap(el.querySelector('#cmap'), { pins: MACH.map((m, i) => pMach(m, { on: S.sel === m.id, off: !P[p.v].stock[i], d: .15 + i * .1 })), interactive: true, labels: true, labelList: labs(), inset: { top: 104 }, fit: [YOU, ...MACH], pad: 44 })
-  }),
-  pass: S => {
-    const o = S.order;
-    if (!o) return SCR.orders(S);
-    const day = o.mode === 'day';
-    return {
-      say: t('sayPass', { n: o.door, c: o.code.split('').join(' ') }),
-      html: `${nav({ close: true, title: t('yourBox') })}<div class="pad"><div class="ticket"><div class="tk-h">${heart(30)}<span><b>${pname(o.pid)}</b><small>${t('pharmacyD', { d: dist(o.m) })}</small></span></div>
-        <div class="tk-door"><small>${t('door')}</small><b>${o.door}</b></div>
-        ${day ? `<div class="prep">${['prep1', 'prep2', 'prep3'].map((k, i) => `<div class="ps${i === 0 || o.ready ? ' done' : ''}"><i></i><span>${t(k, { n: o.door })}</span></div>`).join('')}</div>` : ''}
-        <div class="tk-cut"></div><div class="tk-qr"><div class="qrw">${qr(o.door * 31)}<span class="shine"></span></div><p class="code" dir="ltr">${o.code.slice(0, 3)} ${o.code.slice(3)}</p>
-        <div class="tk-row"><span>${t('validFor')} <b class="cd" data-until="${o.until}"></b></span><button class="copy" data-a="copyCode">${icon('copy', 16, 2)} ${t('copy')}</button></div></div></div>
-        <p class="fine">${t('brightness')}</p></div>
-      <div class="grow"></div><div class="foot two"><button class="cta2" data-a="walkTo" data-v="${o.mid}">${icon('walk', 19, 2)} ${t('directions')}</button><button class="cta" id="atm" data-a="push" data-v="machine" ${day && !o.ready ? 'disabled' : ''}>${day && !o.ready ? t('preparing') : (day ? t('collect') : t('atMachine'))}</button></div>`,
-      mount: (el, X) => {
-        if (!day || o.ready) return;
-        const ps = el.querySelectorAll('.ps');
-        X.later(() => ps[1].classList.add('done'), 1600);
-        X.later(() => { ps[2].classList.add('done'); o.ready = true; const b = el.querySelector('#atm'); b.disabled = false; b.textContent = t('collect'); X.notify(t('readyT', { n: o.door }), t('readyL')); X.chime(); X.save(); }, 3600);
-      }
-    };
-  },
-  walk: (S, p) => {
-    const id = PLACE[p.v] ? p.v : 'a', target = PLACE[id], isDuty = !!DUTY.find(d => d.id === id);
-    const steps = target.steps, total = steps.reduce((x, st) => x + st.m, 0) || 1;
-    const sname = st => L([st.fr, st.fr, st.ar || st.fr]) || t('theStreet');
-    const stepT = (st, i) => i === 0 ? t('walkStart', { d: dist(st.m), s: sname(st) }) : t(st.t === 'L' ? 'walkL' : st.t === 'R' ? 'walkR' : 'walkS', { s: sname(st) });
-    const place = { lat: target.lat, lon: target.lon };
-    return {
-      say: t('walkSay', { d: dist(target.m), m: mins(target.walk) }),
-      html: `${nav({ title: t('directions') })}<div class="walkmap"><div class="cmap" id="wmap"></div><p class="mcredit">${t('mapCredit')}</p></div>
-      <div class="pad wtxt"><div class="wstep"><span class="wi" id="wi">${icon('walk', 22, 2)}</span><div><h2 class="h2" id="wt">${stepT(steps[0], 0)}</h2><p class="lead" id="ws">${dist(target.m)}, ${mins(target.walk)}</p></div></div>
-      <div class="wbar"><i id="wb"></i></div><p class="fine left wsrc">${isDuty ? t('exampleNote') : t('routeNote')}</p></div>
-      <div class="grow"></div><div class="foot two">${gmBtn(place, 'cta2', t('gmapsShort'))}${S.order && !isDuty ? `<button class="cta" data-a="arrive">${t('arrived')}</button>` : `<button class="cta" data-a="back">${t('close')}</button>`}</div>`,
-      mount: (el, X) => {
-        const $ = s2 => el.querySelector(s2);
-        const map = createMap($('#wmap'), { route: target.route, walker: true, youCls: 'dim', pins: [isDuty ? pDuty(target, { a: null }) : pMach(target, { a: null, on: true })], interactive: true, labels: true, labelList: labs(), inset: { top: 104, bottom: 8 }, fit: [YOU, target], pad: 54, maxS: 1.4 });
-        const bounds = steps.reduce((acc, st) => (acc.push((acc.at(-1) || 0) + st.m / total), acc), []);
-        let cur = 0;
-        X.later(() => map.walk(9000, () => {
-          $('#wt').textContent = isDuty ? t('walk3d') : t('walk3'); $('#ws').textContent = isDuty ? t('dutyOpen') : t('walk3L');
-          $('#wi').classList.add('ok'); X.chime();
-        }, e => {
-          $('#wb').style.width = (e * 100) + '%';
-          const i = bounds.findIndex(bd => e < bd - .001);
-          if (i > 0 && i !== cur) { cur = i; $('#wt').textContent = stepT(steps[i], i); $('#ws').textContent = t('thenD', { d: dist(steps[i].m) }); $('#wi').classList.remove('bump'); void $('#wi').offsetWidth; $('#wi').classList.add('bump'); }
-        }), 900);
-      }
-    };
-  },
-  machine: S => {
-    const o = S.order, d = o.door - 1;
-    return {
-      dark: true, say: t('machineSay'),
-      html: `${nav({ title: t('atMachineT') })}<div class="mscene ${o.mode === 'day' ? 'dayt' : ''}"><div class="mglow"></div>
-        <div class="mach"><div class="mtop">${heart(22)}</div><div class="mscr" id="ms"><b>${t('scrHold')}</b><small>${t('scrOr')}</small></div>
-        <div class="doors">${Array.from({ length: 24 }, (_, i) => `<div class="cell">${i === d ? `<span class="pbox">${art(o.pid, 44)}</span>` : ''}<div class="door${i === d ? ' mine' : ''}" ${i === d ? 'id="dm"' : ''}><em>${i + 1}</em></div></div>`).join('')}</div>
-        <div class="mfoot"><span class="qrsticker">${icon('scan', 14, 2)}</span><span class="mline"></span><span class="callb"></span></div></div></div>
-      <div class="pad mtxt"><h2 class="h2" id="mt">${t('m1T')}</h2><p class="lead" id="mx">${t('m1L', { c: o.code.slice(0, 3) + ' ' + o.code.slice(3), n: o.door })}</p></div>
-      <div class="grow"></div><div class="foot" id="mf"><button class="cta" data-a="push" data-v="scan">${icon('scan', 20, 2)} ${t('scanMachine')}</button><button class="cta2" id="show">${t('showCode')}</button></div>`,
-      mount: (el, X) => {
-        const $ = s => el.querySelector(s);
-        const open = how => {
-          $('#mf').innerHTML = `<button class="cta" disabled><span class="spin"></span></button>`;
-          $('#ms').innerHTML = `<b>${how}</b><small dir="ltr">${o.code.slice(0, 3)} ${o.code.slice(3)}</small>`;
-          X.later(() => { $('#ms').innerHTML = `<b>${t('door')} ${o.door}</b><small>${t('codeOk')}</small>`; $('#dm').classList.add('lit'); $('#mt').textContent = t('m2T', { n: o.door }); $('#mx').textContent = t('m2L'); X.notify(t('codeOk'), t('m2T', { n: o.door })); }, 900);
-          X.later(() => { $('#dm').classList.add('open'); $('.pbox').classList.add('out'); $('#mt').textContent = t('m3T'); $('#mx').textContent = t('m3L'); X.chime(true); X.burst($('.mach'), 18); }, 1800);
-          X.later(() => { $('#mf').innerHTML = `<div class="two"><button class="cta2" data-a="push" data-v="help">${t('wrong')}</button><button class="cta" data-a="took">${t('gotIt')}</button></div>`; }, 3000);
-        };
-        $('#show').onclick = () => open(t('reading'));
-        if (S.scanned) { S.scanned = false; X.later(() => open(t('machineFound')), 450); }
-      }
-    };
-  },
-  scan: () => ({
-    dark: true, say: t('scanSay'),
-    html: `<div class="scanscr"><div class="camfeed">${scene('cam', false, 'xMidYMid', '222 84 88 118')}<div class="sticker">${qr(99)}</div></div>
-      ${nav({ title: t('scanMachine') })}
-      <div class="vf"><i></i><i></i><i></i><i></i><span class="laser"></span></div>
-      <p class="scantxt" id="st">${t('scanAim')}</p></div>`,
-    mount: (el, X) => {
-      X.later(() => { el.querySelector('.vf').classList.add('ok'); el.querySelector('#st').textContent = t('machineFound'); X.chime(); }, 2200);
-      X.later(() => X.scanDone(), 3000);
-    }
-  }),
-  help: () => ({
-    say: t('helpT'),
-    html: `${nav()}<div class="pad"><h1 class="lt">${t('helpT')}</h1><p class="lead">${t('helpL')}</p></div>
-      <div class="pad"><div class="group">${['h1', 'h2', 'h3'].map(k => `<button class="row" data-a="helpSent"><span class="rt"><b>${t(k)}</b></span>${icon('chev', 18, 2)}</button>`).join('')}${row('video', t('talkPh'), t('talkPhL'), 'push', 'call')}</div></div>`
-  }),
-  done: S => {
-    const o = S.order;
-    return {
-      say: t('doneSay'),
-      html: `${nav({ close: true })}<div class="pad center"><div class="okmark big">${heart(92, 'beat2')}</div><h1 class="lt">${o?.mode === 'day' ? t('doneTday') : t('doneT')}</h1><p class="lead">${t('doneL', { n: o?.door ?? '' })}</p></div>
-      <div class="pad"><button class="listenrow strong" data-a="say" data-v="dose">${icon('listen', 22, 2)}<span><b>${t('howTake')}</b><small>${t('howTakeL')}</small></span></button>
-      <div class="group">${row('phone', t('worseT'), t('worseL', { d: dist(DUTY[0].m) }))}</div>
-      <h3 class="h3">${t('howWasIt')}</h3><div class="seg sm wide">${['rate1', 'rate2', 'rate3'].map(k => `<button data-a="rate" data-v="${k}">${t(k)}</button>`).join('')}</div>
-      <div class="receipt"><div><span>${o ? pname(o.pid) : ''}</span><span>${o ? money(P[o.pid].price) : ''}</span></div><div><span>${t('soldBy')}</span><span>${o ? t('pharmacyD', { d: dist(o.m) }) : ''}</span></div><div><span>${t('paidWith')}</span><span>${o?.method === 'gpay' ? 'Google Pay' : t('cardEnding')}</span></div></div></div>
-      <div class="grow"></div><div class="foot"><button class="cta" data-a="finish">${t('backHome')}</button></div>`,
-      mount: (el, X) => X.later(() => X.burst(el.querySelector('.okmark'), 22), 300)
-    };
-  },
-  faq: () => ({
-    say: t('faqT'),
-    html: `${nav({ title: t('faqT') })}<div class="pad"><h1 class="lt">${t('faqT')}</h1></div>
-      <div class="pad faq">${[1, 2, 3, 4, 5].map(i => `<details${i === 1 ? ' open' : ''}><summary><span>${t('f' + i + 'q')}</span>${icon('chev', 18, 2)}</summary><p>${t('f' + i + 'a')}</p></details>`).join('')}</div>`
-  }),
-  privacy: () => ({
-    say: t('whatWeKeep'),
-    html: `${nav({ title: t('privacy') })}<div class="pad"><h1 class="lt">${t('whatWeKeep')}</h1><p class="lead">${t('privL')}</p>
-      <ul class="list">${[1, 2, 3, 4, 5].map(i => `<li>${t('priv' + i)}</li>`).join('')}</ul></div>`
-  })
+  faq: () => ({ html: `${bar(t('faqT'))}<div class="in reveal"><h1 class="ttl">${t('faqT')}</h1>${[1, 2, 3, 4, 5].map(i => `<div class="blk"><h3 style="font-size:17px;color:var(--tx);font-weight:600">${t('f' + i + 'q')}</h3><p class="p">${t('f' + i + 'a')}</p></div>`).join('')}</div>`, mount: barScroll }),
+  privacy: () => ({ html: `${bar(t('privacy'))}<div class="in reveal"><h1 class="ttl">${t('privacy')}</h1><p class="lead">${t('privL')}</p><div class="blk"><ul>${[1, 2, 3, 4, 5].map(i => `<li>${t('priv' + i)}</li>`).join('')}</ul></div></div>`, mount: barScroll }),
+  about: () => ({ html: `${bar(t('about'))}<div class="in reveal" style="padding-top:10px">${logo(140)}<h1 class="ttl" style="margin-top:24px">${t('ob1T')}</h1><p class="lead">${t('aboutL')}</p><p class="fine" style="margin-top:20px">${t('wnote')}</p></div>`, mount: barScroll })
 };
 
-// Ring that empties as the 30 minutes pass.
-export const ringSVG = o => `<svg viewBox="0 0 44 44" class="cdr"><circle cx="22" cy="22" r="19"/><circle cx="22" cy="22" r="19" class="cdp" data-until="${o.until}" pathLength="100"/></svg>`;
+/* ---------- Checkout (sheet over the page) ---------- */
+export function checkout(k, mach) {
+  const x = P[k];
+  let m = mach && x.stock[MACHINES.indexOf(mach)] > 0 ? mach : MACHINES.find((id, i) => x.stock[i] > 0) || 'a', pay = 'card';
+  const html = () => `<div class="grab" style="margin-top:2px"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 6px"><h2 class="h2">${t('payT')}</h2><button class="ib" data-close style="width:34px;height:34px;background:var(--fill2);box-shadow:none" aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
+    <div class="co-row"><span class="th" style="width:52px;height:52px;border-radius:14px;overflow:hidden;background:#fff;display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--line)">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${L(x.sub)}</span></span></div>
+    <button class="co-row" data-mach style="width:100%"><span class="lbl">${t('pMachine')}</span><span class="rt"><b>${street(m)}</b><span>${PLACES[m].walk} ${t('min')} ${t('walkMin')}, ${t('example').toLowerCase()}</span></span>${icon('chev', 18)}</button>
+    <button class="co-row" data-pay style="width:100%"><span class="lbl">${t('pMethod')}</span><span class="cardmini"></span><span class="rt"><b>${pay === 'card' ? t('bankCard') : t('gpayL')}</b><span>${pay === 'card' ? t('cardEnding') : 'Google Pay'}</span></span>${icon('chev', 18)}</button>
+    <div class="co-tot"><span class="k">${t('total')}</span><span class="big num">${money(x.price)}</span></div>
+    <button class="btn w" data-go>${t('pay', { p: money(x.price) })}</button>
+    <p class="fine" style="margin-top:12px;text-align:center">${t('payFine')}</p>`;
+  API.modal(html(), card => {
+    const wire = () => {
+      card.querySelector('[data-close]').onclick = () => API.closeModal();
+      card.querySelector('[data-mach]').onclick = () => { const av = MACHINES.filter((id, i) => x.stock[i] > 0); m = av[(av.indexOf(m) + 1) % av.length]; card.innerHTML = html(); wire(); API.haptic(6); };
+      card.querySelector('[data-pay]').onclick = () => { pay = pay === 'card' ? 'phone' : 'card'; card.innerHTML = html(); wire(); API.haptic(6); };
+      card.querySelector('[data-go]').onclick = e => {
+        const b = e.currentTarget; b.innerHTML = `<span class="sp"></span>${t('paying')}`; b.disabled = true; API.haptic(10);
+        setTimeout(() => {
+          card.innerHTML = `<div class="payok"><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><circle cx="50" cy="50" r="44"/><path d="m31 51 13 13 26-28"/></svg><h2 class="h2" style="margin-top:16px">${t('paidOk')}</h2><p class="p num" style="margin-top:4px">${money(x.price)}</p></div>`;
+          API.haptic([14, 70, 20]); API.sound('pay');
+          const code = Array.from({ length: 6 }, () => 'ACDEFHJKMNPRTUVWXY34679'[Math.floor(Math.random() * 23)]).join('');
+          const door = [2, 5, 7, 11, 14][Math.floor(Math.random() * 5)];
+          S.orders.unshift({ k, mach: m, door, code, at: Date.now(), until: Date.now() + 30 * 60000, status: night() ? 'ready' : 'prep' });
+          S.orders = S.orders.slice(0, 6); save();
+          setTimeout(() => { API.closeModal(true); API.go('pass', {}, 'up'); }, 1300);
+        }, 1150);
+      };
+    };
+    wire();
+  });
+}
 
-// Bottom sheets
-export const SHEETS = {
-  pay: S => {
-    const p = P[S.pid], m = machOf(S);
-    return `<span class="grab"></span><div class="shh">${logo(64)}<button class="nb" data-a="closeSheet" aria-label="${t('close')}">${icon('close', 20, 2.2)}</button></div>
-    <div class="paycard"><span class="chip"></span><span class="pcn" dir="ltr">•••• •••• •••• 4242</span><span class="pcb">${heart(30)}</span><span class="pcs"></span></div>
-    <div class="group"><div class="row"><span class="ra sm">${art(S.pid, 46)}</span><span class="rt"><b>${pname(S.pid)}</b><small>${t('pharmacyD', { d: dist(m.m) })}</small></span><span class="price">${money(p.price)}</span></div></div>
-    <h3 class="h3">${t('payWith')}</h3><div class="group">
-      <button class="row" data-a="method" data-v="card"><span class="ri">${icon('card', 20)}</span><span class="rt"><b>${t('bankCard')}</b><small>${t('cardEnding')}</small></span><span class="radio${S.method !== 'gpay' ? ' on' : ''}" data-m="card"></span></button>
-      <button class="row" data-a="method" data-v="gpay"><span class="ri gp">G</span><span class="rt"><b>Google Pay</b><small>${t('gpayL')}</small></span><span class="radio${S.method === 'gpay' ? ' on' : ''}" data-m="gpay"></span></button></div>
-    <div class="total"><span>${t('total')}</span><b>${money(p.price)}</b></div>
-    <button class="cta" id="payb" data-a="doPay">${icon('lock', 18, 2)} ${t('pay', { p: money(p.price) })}</button>
-    <p class="fine">${t('payFine')}</p>`;
-  },
-  pharm: (S, id) => {
-    const m = MACH.find(x => x.id === id), i = MACH.indexOf(m), n = night(S);
-    return `<span class="grab"></span><div class="shh"><div class="phd"><span class="mi">${heart(26)}</span><span class="rt"><b>${t('pharmacyD', { d: dist(m.m) })}</b><small>${mins(m.walk)}</small></span></div><button class="nb" data-a="closeSheet" aria-label="${t('close')}">${icon('close', 20, 2.2)}</button></div>
-    <div class="badges"><span class="badge ${n ? 'night' : 'open'}">${n ? t('closedMachineOpen') : t('openMachineWindow')}</span><span class="badge">${t('cooled')}</span><span class="badge">${t('cashless')}</span>${exb()}</div>
-    <h3 class="h3">${t('inThisMachine')}</h3><div class="shelf">${['para', 'saline', 'vitc', 'thermo', 'plaster', 'magne'].map(k => `<button class="shelfi${P[k].stock[i] ? '' : ' off'}" data-a="product" data-v="${k}">${art(k, 64)}<small>${P[k].stock[i] ? P[k].stock[i] : t('outShort')}</small></button>`).join('')}</div>
-    <div class="two" style="margin-top:18px"><button class="cta2" data-a="walkTo" data-v="${m.id}">${icon('walk', 19, 2)} ${t('directions')}</button><button class="cta" data-a="push" data-v="search">${t('buyHere')}</button></div>
-    <div class="gmrow">${gmBtn({ lat: m.lat, lon: m.lon }, 'link')}</div><p class="fine">${t('exampleNote')}</p>`;
-  },
-  duty: (S, id) => {
-    const d = DUTY.find(x => x.id === id);
-    return `<span class="grab"></span><div class="shh"><div class="phd"><span class="mi duty">${icon('cross', 18, 2)}</span><span class="rt"><b>${t('dutyD', { d: dist(d.m) })}</b><small>${mins(d.walk)}</small></span></div><button class="nb" data-a="closeSheet" aria-label="${t('close')}">${icon('close', 20, 2.2)}</button></div>
-    <div class="badges"><span class="badge open">${t('dutyOpen')}</span>${exb()}</div>
-    <p class="lead" style="margin-top:14px">${t('dutySheetL')}</p>
-    <div class="two"><button class="cta2" data-a="walkTo" data-v="${d.id}">${icon('walk', 19, 2)} ${t('directions')}</button>${gmBtn({ lat: d.lat, lon: d.lon }, 'cta', t('gmapsShort'))}</div>
-    <p class="fine">${t('dutyNote')}</p>`;
-  },
-  ph: (S, id) => {
-    const ph = PHARMA.find(x => x.id === id);
-    return `<span class="grab"></span><div class="shh"><div class="phd"><span class="mi ph">${CROSS(16)}</span><span class="rt"><b><bdi>${ph.name}</bdi></b><small>${dist(ph.m)}, ${mins(walkMin(ph.m))}</small></span></div><button class="nb" data-a="closeSheet" aria-label="${t('close')}">${icon('close', 20, 2.2)}</button></div>
-    ${ph.addr ? `<p class="addr">${icon('pin', 16, 2)} <bdi>${ph.addr}</bdi></p>` : ''}
-    <div class="badges"><span class="badge">${t('pharmacy')}</span><span class="badge">${t('openData')}</span></div>
-    <p class="lead" style="margin-top:12px">${t('phSheetL')}</p>
-    ${gmBtn(ph, 'cta', t('goGmaps'))}
-    <p class="fine">${t('phDataL')}</p>`;
-  },
-  voice: () => `<div class="vbox"><button class="nb vclose" data-a="closeSheet" aria-label="${t('close')}">${icon('close', 20, 2.2)}</button>
-    <p class="vhint" id="vh">${t('listening')}</p><div class="vorb"><i></i><i></i><i></i></div>
-    <p class="vtext" id="vt"></p><div id="vres"></div><p class="vfine">${t('voiceFine')}</p></div>`
-};
+/* ---------- Map screen controller ---------- */
+function mapScreen(el, p) {
+  const sh = el.querySelector('[data-sheet]'), mb = sh.querySelector('.mb'), ui = el.querySelector('.mapui');
+  const H = () => el.clientHeight;
+  let view = { v: 'list', f: p.f || 'all' }, run = null, lastPad = { top: 120, bottom: 176, left: 0, right: 0 };
+  const tabsEl = document.getElementById('tabs'), CLEAR = 92;
+  const peekTo = (sel, extra = 0) => { let r = mb.querySelector(sel); if (!r) return 0; let y = r.offsetHeight; while (r && r !== sh) { y += r.offsetTop; r = r.offsetParent; } return r ? Math.round(y + extra) : 0; };
+  const DET = {
+    list: () => [Math.max(230, peekTo('.list .row', CLEAR + 4)), Math.round(H() * 0.52), sh.offsetHeight],
+    place: () => [Math.max(200, peekTo('.btns', 18)), Math.round(H() * 0.6), sh.offsetHeight],
+    route: () => [Math.max(200, peekTo('.btns', 18)), Math.round(H() * 0.52), sh.offsetHeight],
+    nav: () => [Math.max(132, peekTo('.navbot', 22))] };
+  const sheet = makeSheet(sh, () => DET[view.v](), (i, h) => {
+    lastPad = { top: view.v === 'nav' ? 150 : 120, bottom: Math.round(Math.min(h, H() * 0.6)), left: 0, right: 0 }; M.pad(lastPad, 400);
+    el.querySelector('.fabs').style.opacity = h > H() * 0.62 ? 0 : 1;
+    el.querySelector('[data-cr]').style.bottom = `${Math.min(h, H() * 0.62) + 10}px`;
+  });
+  const show = (v, snap = 1) => {
+    if (['nav', 'arrived'].includes(view.v) && v.v !== 'nav') { M.stopNav(); run = null; el.querySelector('.navtop')?.remove(); el.querySelector('.sim')?.remove(); ui.querySelector('.msearch').style.display = ''; ui.querySelector('.chips').style.display = ''; }
+    view = v; mb.innerHTML = `<div class="mv">${VIEWS[v.v](v)}</div>`; mb.scrollTop = 0;
+    const focus = v.v !== 'list'; tabsEl?.classList.toggle('hide', focus); sh.classList.toggle('solo', focus);
+    p.place = v.v === 'place' ? v.id : undefined; p.route = v.v === 'route' ? v.id : undefined; p.ph = v.v === 'ph' ? v.id : undefined; if (v.v === 'list') p.f = v.f;
+    sheet.set(Math.min(snap, DET[v.v]().length - 1));
+    M.select(v.id && !PHARMA.find(x => x.id === v.id) ? v.id : null);
+  };
+  const VIEWS = {
+    list: v => {
+      const f = v.f, ph = PHARMA.slice(0, 8);
+      return `<div class="in"><h2 class="h2">${t('nearbyT')}</h2></div><div class="list" style="margin-top:6px">
+        ${f === 'all' || f === 'mach' ? MACHINES.map(machRow).join('') : ''}${f === 'all' || f === 'duty' ? DUTIES.map(machRow).join('') : ''}
+        ${f === 'all' || f === 'ph' ? ph.map(x => `<button class="row" data-ph="${x.id}"><span class="ri">${crossIc(16)}</span><span class="rt"><b>${esc(x.name)}</b><span>${t('realPh')}, ${t('notPartner').toLowerCase()}</span></span><span class="tm"><b class="num" style="font-size:17px">${dist(x.m)}</b></span></button>`).join('') : ''}</div>
+        <div class="in" style="margin-top:14px"><p class="fine">${t('exampleNote')} ${t('phDataL')}</p></div>`;
+    },
+    place: v => {
+      const id = v.id, x = PLACES[id], duty = isDuty(id), gm = M.gmaps(x.lat, x.lon);
+      const prods = Object.keys(P).filter(k => P[k].stock && P[k].stock[MACHINES.indexOf(id)] > 0);
+      return `<div class="in"><div class="pl-h"><div style="min-width:0"><p class="k">${tag()}</p><h2 class="ttl m" style="margin-top:8px">${t(duty ? 'dutyT' : 'machineT')}</h2><p class="p" style="margin-top:4px">${street(id)}</p></div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
+        <div class="stats"><div><b class="num">${x.walk} ${t('min')}</b><span>${t('walkMin')}</span></div><div><b class="num">${dist(x.m)}</b><span>${t('distL')}</span></div><div><b>${t('openNow')}</b><span>${duty ? t('night') : night() ? t('open24') : t('day')}</span></div></div>
+        <div class="btns two" style="margin-top:18px"><button class="btn" data-route="${id}">${icon('walk', 18, 2)}${t('directions')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div>
+        ${duty ? `<p class="p" style="margin-top:22px">${t('dutyOpen')}. ${t('dutySheetL')}</p><p class="fine" style="margin-top:12px">${t('dutyNote')}</p>`
+        : `<div style="margin-top:26px"><p class="k">${t('inThisMachine')}</p><div class="thumbs" style="margin-top:12px">${prods.map(k => `<button data-a="product" data-v="${k}"><span class="tb">${thumb(k)}</span>${pname(k)}</button>`).join('')}</div></div>
+           <div class="list" style="margin:14px 0 0">${[['lock', 'inPharmacy'], ['clock', 'cooled'], ['card', 'cashless']].map(([ic, k]) => `<div class="row" style="min-height:52px"><span class="ri" style="background:none">${icon(ic, 20)}</span><span class="rt"><b style="font-size:15.5px">${t(k)}</b></span></div>`).join('')}</div>
+           <p class="fine">${t('exampleNote')}</p>`}</div>`;
+    },
+    ph: v => {
+      const x = PHARMA.find(q => q.id === v.id);
+      return `<div class="in"><div class="pl-h"><div style="min-width:0"><p class="k">${t('realPh')}</p><h2 class="ttl m" style="margin-top:6px">${esc(x.name)}</h2>${x.addr ? `<p class="p" style="margin-top:4px"><bdi>${esc(x.addr)}</bdi></p>` : ''}</div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
+        <div class="stats" style="grid-template-columns:1fr 1fr"><div><b class="num">${dist(x.m)}</b><span>${t('distL')}</span></div><div><b>${t('openData')}</b><span>${t('notPartner')}</span></div></div>
+        <div class="btns" style="margin-top:18px"><a class="btn" href="${M.gmaps(x.lat, x.lon)}" target="_blank" rel="noopener">${t('openGmaps')}${icon('ext', 16)}</a></div>
+        <p class="p" style="margin-top:18px">${t('phSheetL')}</p><p class="fine" style="margin-top:10px">${t('phDataL')}</p></div>`;
+    },
+    route: v => {
+      const id = v.id, x = PLACES[id], duty = isDuty(id), gm = M.gmaps(x.lat, x.lon);
+      return `<div class="in"><div class="pl-h"><div><p class="k">${t(duty ? 'dutyT' : 'machineT')}, ${street(id)}</p><div class="big num" style="margin-top:8px">${x.walk}<small>${t('min')} ${t('walkMin')}</small></div><p class="p" style="margin-top:6px">${dist(x.m)}, ${t('arriveAt', { t: eta(x.walk) })}</p></div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
+        <div class="btns two" style="margin-top:18px"><button class="btn" data-nav="${id}">${t('startWalk')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div>
+        <p class="k" style="margin-top:26px">${t('stepsT')}</p><div class="steps">${stepRows(id)}</div><p class="fine" style="margin-top:10px">${t('routeNote')}</p></div>`;
+    },
+    nav: v => `<div class="in navbot"><div><div class="big num" data-nl>${PLACES[v.id].walk}<small>${t('min')}</small></div><p class="p" data-nd>${dist(PLACES[v.id].m)}</p></div><button class="btn sm red" data-endnav>${t('endNav')}</button></div>`,
+    arrived: v => {
+      const o = activeOrder(), mine = o && o.mach === v.id && !isDuty(v.id);
+      return `<div class="in"><p class="k">${t('machineT')}, ${street(v.id)}</p><h2 class="ttl m" style="margin-top:6px">${t('arrivedT')}</h2><p class="p" style="margin-top:6px">${t(isDuty(v.id) ? 'dutyOpen' : 'arrivedL')}</p>
+        <div class="btns" style="margin-top:18px">${mine ? `<button class="btn w" data-a="push" data-v="door">${t('openMyDoor')}</button>` : isDuty(v.id) ? '' : `<button class="btn w" data-place="${v.id}">${t('seeProducts')}</button>`}<button class="btn w ghost" data-close>${t('close')}</button></div></div>`;
+    }
+  };
+  DET.ph = DET.place; DET.arrived = () => [Math.max(220, peekTo('.btns', 22))];
+  const openPlace = (kind, id) => {
+    API.haptic(6);
+    if (kind === 'pharmacy') { const x = PHARMA.find(q => q.id === id); show({ v: 'ph', id }, 0); M.camera({ center: [x.lon, x.lat], zoom: 17, pitch: 56 }, { duration: 1100, padding: lastPad }); return; }
+    M.clearRoute(); show({ v: 'place', id }, 1); M.camera(M.CAM.place(id), { duration: 1200, padding: lastPad });
+  };
+  const openRoute = id => {
+    show({ v: 'route', id }, 1); M.select(id);
+    M.fitRoute(id, lastPad); M.showRoute(id, { delay: 500 });
+  };
+  const startNav = id => {
+    API.haptic(12); show({ v: 'nav', id }, 0);
+    ui.querySelector('.msearch').style.display = 'none'; ui.querySelector('.chips').style.display = 'none';
+    const top = document.createElement('div'); top.className = 'navtop'; top.innerHTML = `<div class="ar">${sv(TURN.go, 30, 2)}</div><div><b class="num" data-d></b><span data-s></span></div>`; ui.appendChild(top);
+    const sim = document.createElement('span'); sim.className = 'sim'; sim.textContent = t('simWalk'); ui.appendChild(sim);
+    const x = PLACES[id]; let last = -2;
+    run = M.startNav(id, st => {
+      if (st.step !== last) {
+        last = st.step; const s = st.step === -1 ? null : x.steps[st.step];
+        top.querySelector('.ar').innerHTML = sv(s ? TURN[s.t || 'S'] || TURN.S : TURN.end, 30, 2.2);
+        top.querySelector('[data-s]').textContent = s ? stepText(s, id, true) : t(isDuty(id) ? 'stepArriveDuty' : 'stepArrive');
+        API.haptic(8);
+      }
+      top.querySelector('[data-d]').textContent = dist(Math.max(0, Math.round(st.toNext / 10) * 10));
+      const nl = mb.querySelector('[data-nl]'), nd = mb.querySelector('[data-nd]');
+      if (nl) nl.innerHTML = `${Math.max(1, Math.ceil(st.left / 75))}<small>${t('min')}</small>`;
+      if (nd) nd.textContent = t('navLeft', { d: dist(Math.round(st.left / 10) * 10) });
+      if (st.done) {
+        top.querySelector('.ar').innerHTML = sv(TURN.end, 30, 2.2); top.querySelector('[data-s]').textContent = t('arrivedT'); top.querySelector('[data-d]').textContent = '';
+        API.haptic([20, 50, 20]); API.sound('ready');
+        setTimeout(() => { run = null; view = { v: 'arrived', id }; mb.innerHTML = `<div class="mv">${VIEWS.arrived(view)}</div>`; sheet.set(0); }, 600);
+      }
+    });
+  };
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button, a'); if (!b) return;
+    if (b.dataset.f) { el.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b)); show({ v: 'list', f: b.dataset.f }, 1); API.haptic(6); M.camera(M.CAM.explore(), { duration: 900 }); return; }
+    if (b.dataset.ph) return openPlace('pharmacy', b.dataset.ph);
+    if (b.dataset.route) return openRoute(b.dataset.route);
+    if (b.dataset.nav) return startNav(b.dataset.nav);
+    if (b.dataset.place) return openPlace('machine', b.dataset.place);
+    if (b.dataset.endnav !== undefined) { M.stopNav(); M.clearRoute(); show({ v: 'list', f: 'all' }, 0); M.camera(M.CAM.explore(), { duration: 1000 }); return; }
+    if (b.dataset.close !== undefined) { M.clearRoute(); M.stopNav(); show({ v: 'list', f: view.f || 'all' }, 0); M.camera(M.CAM.explore(), { duration: 1000 }); return; }
+    const a = b.dataset.a;
+    if (a === 'place' && !e.defaultPrevented) { e.stopPropagation(); return openPlace(isDuty(b.dataset.v) ? 'duty' : 'machine', b.dataset.v); }
+    if (a === 'locate') { M.camera(M.CAM.you(), { duration: 1000 }); API.toast(t('outOfArea')); }
+    if (a === 'pitch') { const m = M.getMap(); if (m) m.easeTo({ pitch: m.getPitch() > 20 ? 0 : 58, duration: 700 }); b.textContent = m && m.getPitch() > 20 ? '3D' : '2D'; }
+    if (a === 'north') M.getMap()?.easeTo({ bearing: 0, duration: 600 });
+  });
+  API.onMapPick = pk => { if (view.v === 'nav') return; openPlace(pk.kind, pk.id); };
+  API.onRotate = b => { const n = el.querySelector('.needle'); if (n) n.style.transform = `rotate(${-b}deg)`; };
+  requestAnimationFrame(() => {
+    if (p.route && PLACES[p.route]) openRoute(p.route);
+    else if (p.place && PLACES[p.place]) openPlace(isDuty(p.place) ? 'duty' : 'machine', p.place);
+    else if (p.ph && PHARMA.find(x => x.id === p.ph)) openPlace('pharmacy', p.ph);
+    else { show({ v: 'list', f: p.f || 'all' }, 0); }
+  });
+  el._unmount = () => { M.stopNav(); M.clearRoute(); M.select(null); API.onMapPick = null; };
+}
+function stepText(s, id, short) {
+  const raw = s ? (lang === 'ar' ? (s.ar || s.fr) : (s.fr || s.ar)) || '' : '', nm = esc(raw);
+  if (!s.t) return raw ? t('walkStart', { d: dist(s.m), s: nm }) : t('walkStart0', { d: dist(s.m) });
+  const k = { L: 'walkL', R: 'walkR', S: 'walkS', SL: 'slightL', SR: 'slightR', U: 'uTurn' }[s.t] || 'walkS';
+  return raw ? t(k, { s: nm }) : t(k + '0');
+}
+function stepRows(id) {
+  const x = PLACES[id];
+  return x.steps.map(s => `<div class="row"><span class="ri">${sv(TURN[s.t || 'go'] || TURN.S, 22, 2)}</span><span class="rt"><b style="font-size:15.5px">${stepText(s, id)}</b></span><span class="rr num">${dist(s.m)}</span></div>`).join('')
+    + `<div class="row"><span class="ri">${sv(TURN.end, 22, 2)}</span><span class="rt"><b style="font-size:15.5px">${t(isDuty(id) ? 'stepArriveDuty' : 'stepArrive')}</b></span></div>`;
+}
+
+/* ---------- Small pieces ---------- */
+function barScroll(el) {
+  const b = el.querySelector('[data-bar]'); if (!b) return;
+  el.addEventListener('scroll', () => b.classList.toggle('solid', el.scrollTop > 40), { passive: true });
+}
+const fmtLeft = ms => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+export function langSeg() { return seg('lang', [['fr', 'Français'], ['en', 'English'], ['ar', 'العربية']], S.lang); }
+function seg(key, opts, val) {
+  const i = Math.max(0, opts.findIndex(o => o[0] === val));
+  return `<div class="seg" data-seg="${key}" style="--n:${opts.length}">${opts.map(([v, l]) => `<button data-a="set" data-k="${key}" data-v="${v}" class="${v === val ? 'on' : ''}">${l}</button>`).join('')}<i style="width:calc((100% - 6px) / ${opts.length});inset-inline-start:calc(3px + (100% - 6px) / ${opts.length} * ${i})"></i></div>`;
+}
+function logoAnim(w) {
+  return logo(w).replace('class="lg-l"', 'class="lg-l wl-l"').replace('<g class="lg-h">', '<g class="lg-h wl-h">');
+}
+function heartBig() { return `<svg width="84" height="60" viewBox="-51.5 -68 103.01 71" aria-hidden="true" class="hb">${heartPaths()}</svg>`; }
+function checksArt() {
+  const rows = ['qWho', 'qDanger', 'qPreg'].map((k, i) => `<div style="display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.06);animation:up .7s ${0.25 + i * 0.25}s var(--out) both"><span style="display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#fff;color:#0E1133">${icon('check', 16, 2.6)}</span><span style="font-size:14.5px;color:rgba(255,255,255,.85);text-align:start">${t(k)}</span></div>`).join('');
+  return `<div style="width:300px;display:grid;gap:10px">${rows}</div>`;
+}
+export function machineArt(small, door = 2) {
+  const cells = Array.from({ length: 24 }, (_, i) => `<div class="cell ${i + 1 === door ? 'me' : ''}"><div class="lt"></div><div class="bx"></div><div class="dr">${i + 1}</div></div>`).join('');
+  return `<div class="machine ${small ? 'demo' : ''}" style="${small ? 'transform:scale(.78);margin-top:0' : ''}"><div class="mtop">${logo(64)}<span class="scrn">${t('door')} ${door}</span></div><div class="grid24">${cells}</div><div class="spill"></div></div>`;
+}

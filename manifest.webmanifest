@@ -9,8 +9,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F4F5FA",
-  "theme_color": "#F4F5FA",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
   "categories": [
     "health",
     "medical"
@@ -74,7 +74,7 @@
       "sizes": "1080x2340",
       "type": "image/webp",
       "form_factor": "narrow",
-      "label": "La carte des machines et des pharmacies"
+      "label": "La carte de Casablanca et le chemin à pied"
     },
     {
       "src": "screens/3-product.webp",

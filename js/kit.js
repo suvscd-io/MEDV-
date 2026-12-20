@@ -1,7 +1,8 @@
 // MEDV app kit: icons, product drawings, map, demo catalogue.
 // Every product, price, distance and level here is an example, to confirm with a pharmacist.
 import { L } from './i18n.js';
-import { PLACE } from './map.js';
+import { MAPD } from './mapdata.js';
+const PLACE = MAPD.places;
 
 const IC = {
   home: '<path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/>',
