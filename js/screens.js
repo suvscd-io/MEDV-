@@ -300,13 +300,13 @@ export const SCR = {
   },
 
   /* Pharmacist call (demo: the person filming chooses the answer) */
-  call: p => ({ cls: 'fixed', dark: true, html: `<div class="call"><p class="k" style="color:rgba(255,255,255,.6)">${t('calling')}</p>
+  call: p => ({ cls: 'fixed', dark: true, bar: '#171C4D', html: `<div class="call"><p class="k" style="color:rgba(255,255,255,.6)">${t('calling')}</p>
       <div class="av">${crossIc(44)}</div><h1 class="ttl m" style="color:#fff">${t('dutyT')} ${tag()}</h1><p class="k" style="color:rgba(255,255,255,.6);margin-top:8px" data-st>${t('connecting')}</p>
       <div class="wave" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="animation-delay:${(i * 0.07).toFixed(2)}s"></i>`).join('')}</div>
       <div class="ce"><p class="k" style="color:rgba(255,255,255,.66);margin-bottom:12px">${t('callDemo')}</p><div class="btns">
         <button class="btn" style="background:#fff;color:#0E1133" data-a="replace" data-v="res" data-x='${JSON.stringify({ kind: 'yes', k: p.x })}'>${t('callYes')}</button>
         <button class="btn ghost" style="color:#fff;background:rgba(255,255,255,.1)" data-a="replace" data-v="res" data-x='${JSON.stringify({ kind: 'advice', k: p.x })}'>${t('callNo')}</button>
-        <button class="btn red" data-a="back">${t('endCall')}</button></div></div></div>`,
+        <button class="btn ghost" style="color:rgba(255,255,255,.72);background:transparent" data-a="back">${t('endCall')}</button></div></div></div>`,
     mount: el => { const s = el.querySelector('[data-st]'); let n = 0; const tmr = setInterval(() => { n++; s.textContent = `${t('connected')}, 0:${String(n).padStart(2, '0')}`; }, 1000); el._stop = () => clearInterval(tmr); },
     unmount: el => el?._stop?.() }),
 
@@ -668,7 +668,7 @@ function mapScreen(el, p) {
         ${M.isLive() ? `<button class="link simlink" data-sim="${id}">${t('simulate')}</button>` : ''}
         <p class="k" style="margin-top:26px">${t('stepsT')}</p><div class="steps">${stepRows(id)}</div><p class="fine" style="margin-top:10px">${t('routeNote')}</p></div>`;
     },
-    nav: v => `<div class="in navbot"><div><div class="big num" data-nl>${PLACES[v.id].walk}<small>${t('min')}</small></div><p class="p" data-nd>${dist(PLACES[v.id].m)}</p></div><button class="btn sm red" data-endnav>${t('endNav')}</button></div>`,
+    nav: v => `<div class="in navbot"><div><div class="big num" data-nl>${PLACES[v.id].walk}<small>${t('min')}</small></div><p class="p" data-nd>${dist(PLACES[v.id].m)}</p></div><button class="btn sm" data-endnav>${t('endNav')}</button></div>`,
     arrived: v => {
       const o = activeOrder(), mine = o && o.mach === v.id && !isDuty(v.id);
       return `<div class="in"><p class="k">${t('machineT')}, ${street(v.id)}</p><h2 class="ttl m" style="margin-top:6px">${t('arrivedT')}</h2><p class="p" style="margin-top:6px">${t(isDuty(v.id) ? 'dutyOpen' : 'arrivedL')}</p>

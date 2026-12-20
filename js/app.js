@@ -1,4 +1,4 @@
-// MEDV app v4: shell, navigation, transitions, map modes, settings, desktop presentation.
+// MEDV app v5: shell, navigation, transitions, launch, map modes, settings, desktop presentation.
 import { S, save, resetState, night, activeOrder, API } from './state.js';
 import { setLang, t, isRTL, dist } from './i18n.js';
 import * as M from './map.js';
@@ -49,8 +49,13 @@ API.closeModal = instant => {
 function applyTheme() {
   const dark = S.theme === 'dark' || (S.theme === 'auto' && night());
   app.dataset.theme = dark ? 'dark' : 'light'; html.classList.toggle('dk', dark);
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#07081A' : '#FFFFFF');
-  M.setTheme(dark ? 'dark' : 'light');
+  syncBar(); M.setTheme(dark ? 'dark' : 'light');
+}
+// The phone's own status bar takes the colour of the top of the screen (dark screens stay dark in the light theme)
+function syncBar() {
+  const def = curDef || {}, dark = app.dataset.theme === 'dark';
+  const c = def.dark ? (def.bar || (/\bink\b/.test(def.cls || '') ? '#0B0D24' : '#07081A')) : dark ? '#07081A' : '#FFFFFF';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', c);
 }
 function applyLang() {
   setLang(S.lang); html.lang = S.lang; html.dir = isRTL() ? 'rtl' : 'ltr';
@@ -111,7 +116,7 @@ function swap(def, keepScroll) {
   stackEl.replaceChildren(el); curEl = el; curDef = def;
   tabsEl.classList.toggle('hide', !def.tab); setTab(def.tab);
   app.classList.toggle('v-home', def.map === 'hero'); app.classList.toggle('v-map', def.map === 'explore');
-  $('.status')?.classList.toggle('on-dark', !!def.dark || app.dataset.theme === 'dark');
+  $('.status')?.classList.toggle('on-dark', !!def.dark || app.dataset.theme === 'dark'); syncBar();
   mapMode(def.map);
   try { def.mount?.(el); } catch (e) { console.error(e); }
   if (keepScroll && y) el.scrollTop = y;
@@ -229,6 +234,7 @@ function journey(j) {
     S.orders.unshift({ k: 'para', mach: 'a', lane: 'A1', code: 'K7F29Q', pin: '482913', pay: paid ? 'app' : 'cash', paid, email: '', paper: true, at: Date.now(), until: Date.now() + 30 * 60000, status: 'ready' }); save();
   };
   const J = {
+    launch: () => [{ id: 'home' }],
     welcome: () => { S.onb = false; return [{ id: 'welcome', p: {} }]; },
     night: () => { S.scen = 'night'; return [{ id: 'home' }, { id: 'product', p: { k: 'para' } }]; },
     day: () => { S.scen = 'day'; return [{ id: 'home' }]; },
@@ -242,17 +248,46 @@ function journey(j) {
   if (!J[j]) return;
   S.onb = true; stack = J[j](); save(); applyTheme(); clock(); renderTabs();
   render('tab');
+  if (j === 'launch') launch(true);
 }
 function renderIntro() {
   const el = $('#intro'); if (!el) return;
   const dark = app.dataset.theme === 'dark';
   el.innerHTML = `${logo(124)}<h1>${t('ob1T')}</h1><p>${t('introP')}</p>
     <div class="lsw" role="group" aria-label="Language">${[['fr', 'Français'], ['en', 'English'], ['ar', 'العربية']].map(([v, l]) => `<button data-a="set" data-k="lang" data-v="${v}" class="${S.lang === v ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div class="jl">${[['welcome', 'j1'], ['night', 'j2'], ['day', 'j3'], ['map', 'j8'], ['child', 'j4'], ['danger', 'j5'], ['no', 'j6'], ['door', 'j7'], ['cash', 'j9']].map(([v, k]) => `<button data-a="journey" data-v="${v}"><span>${t(k)}</span><i></i></button>`).join('')}</div>
+    <div class="jl">${[['launch', 'j0'], ['welcome', 'j1'], ['night', 'j2'], ['day', 'j3'], ['map', 'j8'], ['child', 'j4'], ['danger', 'j5'], ['no', 'j6'], ['door', 'j7'], ['cash', 'j9']].map(([v, k]) => `<button data-a="journey" data-v="${v}"><span>${t(k)}</span><i></i></button>`).join('')}</div>
     <div class="ctr"><button data-a="video">${t('videoMode')}</button><button data-a="dk">${t(dark ? 'lightBtn' : 'darkBtn')}</button></div>
     ${INSTALL_URL ? `<div class="iqr"><div class="qrbox">${qrSvg(INSTALL_URL, 'M')}</div><p>${t('scanInstall')}<br><span style="opacity:.6;direction:ltr;unicode-bidi:isolate">${INSTALL_URL.replace(/^https:\/\/|\/$/g, '')}</span></p></div>` : ''}
     <p class="wnote">${t('wnote')}</p>`;
   $('#vexit').textContent = t('exitVideo');
+}
+
+/* ---------- Launch ----------
+   The two halves of the MEDV heart come together and beat once, the letters come out from behind it,
+   then the app opens in a circle from the heart. About 2 seconds, a tap skips it.
+   Not on the very first start (the welcome screen has its own logo animation), not in automated tests
+   (?launch=1 forces it, ?launch=0 turns it off). Reduced motion: the logo shows still, then the app. */
+function launch(force) {
+  const el = $('#launch'); if (!el) return;
+  const q = new URLSearchParams(location.search).get('launch');
+  if (!force && (q === '0' || (navigator.webdriver && q !== '1') || stack[0]?.id === 'welcome')) { el.className = 'launch gone'; return; }
+  const still = reduced();
+  el.className = 'launch'; el.innerHTML = logo(176); void el.offsetWidth; el.classList.add(still ? 'still' : 'play');
+  let done = false;
+  const out = () => {
+    if (done) return; done = true; clearTimeout(tm);
+    const h = el.querySelector('.lg-h')?.getBoundingClientRect(), r = el.getBoundingClientRect();
+    if (h && h.width) {
+      const x = h.left + h.width / 2 - r.left, y = h.top + h.height / 2 - r.top;
+      el.style.setProperty('--ix', `${x}px`); el.style.setProperty('--iy', `${y}px`);
+      el.style.setProperty('--iend', `${Math.ceil(Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y))) + 2}px`);
+    }
+    el.classList.add('out'); if (!still) app.classList.add('opening');
+    setTimeout(() => { el.className = 'launch gone'; el.innerHTML = ''; }, still ? 60 : 680);
+    setTimeout(() => app.classList.remove('opening'), 900);
+  };
+  const tm = setTimeout(out, still ? 700 : 1700);
+  el.onclick = out;
 }
 
 /* ---------- Start ---------- */
@@ -279,7 +314,7 @@ function start() {
   else if (window.__mlErr) sketchNow();
   else { window.__mlReady = mapNow; window.__mlFail = sketchNow; setTimeout(() => { if (!window.maplibregl) sketchNow(); }, 15000); }
   applyTheme(); renderTabs(); renderIntro(); clock(); setInterval(clock, 20000);
-  render(null);
+  render(null); launch();
   addEventListener('resize', () => { app.classList.toggle('desk', innerWidth >= 900); M.resize(); });
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
   if ('serviceWorker' in navigator && topWin && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});

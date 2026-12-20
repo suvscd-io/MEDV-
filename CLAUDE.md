@@ -27,10 +27,13 @@ node tools/test/offline.mjs http://localhost:8000/ test-shots/   # service worke
 node tools/test/fallback.mjs http://localhost:8000/ test-shots/  # WebGL switched off: the flat street sketch must show
 node tools/test/phones.mjs http://localhost:8000/ test-shots/    # 360x780 and 412x915, FR and AR, notch and gesture bar: 44 px targets, cut text, overflow
 node tools/test/back.mjs http://localhost:8000/                  # Android back button: closes one thing at a time, leaves only from home
+node tools/test/launch.mjs http://localhost:8000/ test-shots/   # launch animation: exact frames, goes away by itself, tap skips, reduced motion
 node tools/test/i18n-check.mjs                                   # texts in 3 languages, banned words, emojis
 ```
 
-Useful links for checks: `?map=sketch` forces the flat fallback map, `?lite=1` forces the light map for slow phones, `?lite=0` turns it off.
+Useful links for checks: `?map=sketch` forces the flat fallback map, `?lite=1` forces the light map for slow phones, `?lite=0` turns it off,
+`?launch=1` plays the launch animation in automated tests (it is skipped there otherwise), `?launch=0` turns it off.
+Install screenshots (`screens/*.webp`): `node tools/install_shots.mjs http://localhost:8000/`, then `python3 tools/build_sw.py`.
 
 Look at the screenshots yourself after visual changes (open the PNG files). Do not add `test-shots/` to git.
 Under 900 px wide the app fills the screen like a phone; from 900 px a phone frame shows with a journey panel beside it.
@@ -50,7 +53,7 @@ app, MEDV sends nothing), or printed by the machine. All of it is a demo and say
 
 Design
 - Font Readex Pro (self-hosted in `fonts/`). Colours: ink `#0E1133`, red `#FF4658`, pink `#FFA6AC`; on dark backgrounds use `#FF5566` and `#FFB9BE`. Light theme by default, dark theme available.
-- Red is the brand accent, never a warning or error colour.
+- Red is the brand accent, never a warning or error colour (and never for end or cancel buttons: those are ink or quiet).
 - Logo: only the existing MEDV logo (`logo()` in `js/kit.js`). Never redraw, recolour or replace it.
 - The bar is a premium, "studio-made" app that does not look like a template or like AI made it: type first, big clear titles, ink primary buttons, few grey cards, real photos, spring motion and page transitions. Respect `prefers-reduced-motion`.
 - No emojis. No "revolutionary", "seamless", "AI-powered", no exclamation marks, no middle dots between words, no small-capital labels.
@@ -99,6 +102,11 @@ Process
 | `vendor/` | MapLibre GL JS 5.24.1, mapbox-gl-rtl-text 0.3.0 (Arabic labels), qrcode-generator 1.4.4. Licences in `vendor/LICENSES.txt` |
 | `manifest.webmanifest`, `sw.js`, `icons/`, `screens/` | Install: manifest, offline service worker (generated), icons, install screenshots (1080 x 2340) |
 
+Launch (`launch()` in `js/app.js`, `.launch` in `css/app.css`): at each start, the two halves of the real logo heart come together and beat once,
+the heart slides into its place while "med" opens beside it, then the app opens in a circle from the heart (about 2 s, a tap skips it).
+Not on the very first start (the welcome screen animates the logo), still logo with reduced motion. The desktop panel replays it ("Opening the app").
+Screens with `dark: true` keep the phone's status bar dark (`syncBar`), `bar` sets its exact colour.
+
 Map modes (set by each screen's `map` field): `hero` on Home (route to the nearest machine, slow orbit), `explore` on the Map tab, none elsewhere (map hidden).
 The map tab hides the tab bar while a place, route or walk is open. The Arabic home camera is mirrored so the machine sits away from the title.
 The map list ends with the position card (use my position, or back to the example) and the town buttons (whole region and the 8 towns).
@@ -118,13 +126,13 @@ All scripts are in `tools/map5` and read Overture Maps release 2026-12-16.0 from
 ## State on 20 December 2026 (version 5, in progress)
 
 Done and tested in headless Chrome (French, English, Arabic, light, dark, desktop, offline, no errors):
-welcome slides; home with live 3D map hero; symptom index; product pages with MEDV pack pictures, official prices and a simple leaflet from the official one; pharmacist questions with
+launch animation of the logo; welcome slides; home with live 3D map hero; symptom index; product pages with MEDV pack pictures, official prices and a simple leaflet from the official one; pharmacist questions with
 stop and ask results; checkout with three ways to pay and three ways to get the leaflet; wallet-style pass with a real QR code and PIN;
 at the machine: scan, pay by card or cash, the lift brings the box down; done screen with the leaflet and rating;
 map of the whole Casablanca-Settat region (8 towns in full detail) with 129 real pharmacies and 33 example places, place sheets,
 the person's real position if they agree (live dot, accuracy, compass), walking routes computed on the phone, live or simulated walk with rerouting, arrival,
 Google Maps hand-off; boxes and history; profile (language, theme, day or night scenario, sounds, vibration, reset);
-FAQ, privacy, credits; desktop presentation panel with 9 journeys and video mode; install and offline.
+FAQ, privacy, credits; desktop presentation panel with 10 journeys and video mode; install (version 5 screenshots) and offline.
 
 Not tested on a real Android phone yet.
 
