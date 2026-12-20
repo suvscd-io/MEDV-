@@ -118,13 +118,14 @@ function render(dir, keepScroll) {
     html.classList.add('vt-' + dir);
     try {
       const tr = document.startViewTransition(() => swap(def));
+      tr.ready.catch(() => {}); // a second tap can skip the first transition: that is fine
       tr.finished.finally(() => { html.classList.remove('vt-' + dir); document.querySelectorAll('[style*="view-transition-name"]').forEach(e => { if (!e.closest('.phero')) e.style.viewTransitionName = ''; }); });
     } catch (e) { html.classList.remove('vt-' + dir); swap(def); }
   } else { swap(def, keepScroll); if (dir) curEl.classList.add('enter'); }
 }
 API.go = (id, p = {}, dir = 'push') => { stack.push({ id, p }); render(dir); };
 API.replace = (id, p = {}, dir = 'push') => { stack[stack.length - 1] = { id, p }; render(dir); };
-const popPage = () => { const leaving = stack.pop(); render(['pass', 'door'].includes(leaving.id) ? 'down' : 'pop'); };
+const popPage = () => { const leaving = stack.pop(); render(['pass', 'machine', 'door'].includes(leaving.id) ? 'down' : 'pop'); };
 API.back = () => { if (stack.length > 1) popPage(); else API.tab('home'); };
 API.tab = (id, p = {}) => { stack = [{ id, p }]; render('tab'); };
 API.rerender = () => render(null, true);
@@ -196,7 +197,7 @@ document.addEventListener('click', e => {
   const a = b.dataset.a, v = b.dataset.v, x = b.dataset.x;
   switch (a) {
     case 'tab': API.haptic(6); if (curDef?.tab === v && stack.length === 1) { curEl?.scrollTo({ top: 0, behavior: 'smooth' }); return; } API.tab(v); break;
-    case 'push': API.go(v, parseX(x), ['pass', 'door'].includes(v) ? 'up' : 'push'); break;
+    case 'push': API.go(v, parseX(x), ['pass', 'machine', 'door'].includes(v) ? 'up' : 'push'); break;
     case 'replace': API.replace(v, parseX(x)); break;
     case 'back': API.back(); break;
     case 'product': openProduct(v, b); break;
@@ -216,7 +217,11 @@ document.addEventListener('click', e => {
 
 /* ---------- Desktop presentation ---------- */
 function journey(j) {
-  const ensureOrder = () => { if (!activeOrder()) { S.orders.unshift({ k: 'para', mach: 'a', door: 2, code: 'K7F29Q', at: Date.now(), until: Date.now() + 30 * 60000, status: 'ready' }); save(); } };
+  // A box for the filmed journeys: paid in the app, or reserved to pay cash at the machine
+  const order = (paid) => {
+    S.orders = S.orders.filter(o => o.status === 'done' || o.until <= Date.now());
+    S.orders.unshift({ k: 'para', mach: 'a', lane: 'A1', code: 'K7F29Q', pin: '482913', pay: paid ? 'app' : 'cash', paid, email: '', paper: true, at: Date.now(), until: Date.now() + 30 * 60000, status: 'ready' }); save();
+  };
   const J = {
     welcome: () => { S.onb = false; return [{ id: 'welcome', p: {} }]; },
     night: () => { S.scen = 'night'; return [{ id: 'home' }, { id: 'product', p: { k: 'para' } }]; },
@@ -224,7 +229,8 @@ function journey(j) {
     child: () => [{ id: 'home' }, { id: 'q', p: { k: 'para', i: 0, ans: [] } }],
     danger: () => [{ id: 'home' }, { id: 'q', p: { k: 'para', i: 1, ans: ['next'] } }],
     no: () => [{ id: 'home' }, { id: 'res', p: { kind: 'no', k: 'ibu' } }],
-    door: () => { ensureOrder(); S.orders[0].status = 'ready'; S.orders[0].until = Date.now() + 30 * 60000; return [{ id: 'home' }, { id: 'pass' }, { id: 'door' }]; },
+    door: () => { order(true); return [{ id: 'home' }, { id: 'pass' }, { id: 'machine' }]; },
+    cash: () => { order(false); return [{ id: 'home' }, { id: 'pass' }, { id: 'machine' }]; },
     map: () => [{ id: 'map', p: { route: 'a' } }]
   };
   if (!J[j]) return;
@@ -236,7 +242,7 @@ function renderIntro() {
   const dark = app.dataset.theme === 'dark';
   el.innerHTML = `${logo(124)}<h1>${t('ob1T')}</h1><p>${t('introP')}</p>
     <div class="lsw" role="group" aria-label="Language">${[['fr', 'Français'], ['en', 'English'], ['ar', 'العربية']].map(([v, l]) => `<button data-a="set" data-k="lang" data-v="${v}" class="${S.lang === v ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div class="jl">${[['welcome', 'j1'], ['night', 'j2'], ['day', 'j3'], ['map', 'j8'], ['child', 'j4'], ['danger', 'j5'], ['no', 'j6'], ['door', 'j7']].map(([v, k]) => `<button data-a="journey" data-v="${v}"><span>${t(k)}</span><i></i></button>`).join('')}</div>
+    <div class="jl">${[['welcome', 'j1'], ['night', 'j2'], ['day', 'j3'], ['map', 'j8'], ['child', 'j4'], ['danger', 'j5'], ['no', 'j6'], ['door', 'j7'], ['cash', 'j9']].map(([v, k]) => `<button data-a="journey" data-v="${v}"><span>${t(k)}</span><i></i></button>`).join('')}</div>
     <div class="ctr"><button data-a="video">${t('videoMode')}</button><button data-a="dk">${t(dark ? 'lightBtn' : 'darkBtn')}</button></div>
     ${INSTALL_URL ? `<div class="iqr"><div class="qrbox">${qrSvg(INSTALL_URL, 'M')}</div><p>${t('scanInstall')}<br><span style="opacity:.6;direction:ltr;unicode-bidi:isolate">${INSTALL_URL.replace(/^https:\/\/|\/$/g, '')}</span></p></div>` : ''}
     <p class="wnote">${t('wnote')}</p>`;

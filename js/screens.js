@@ -1,7 +1,7 @@
 // MEDV screens (v4). Each screen returns { html, cls, tab, map, mount }.
 // Honesty rules: machines and duty pharmacies are examples on real streets; real pharmacies come from open data and are not partners.
 import { t, L, lang, money, dist } from './i18n.js';
-import { icon, logo, heart, heartPaths, P, CATS, questions, pname } from './kit.js';
+import { icon, logo, heart, heartPaths, P, CATS, questions, pname, LANES, laneName, laneOf } from './kit.js';
 import { PHOTO, PHOTO_RAIL } from './photos.js';
 import * as M from './map.js';
 import { S, save, night, activeOrder, API } from './state.js';
@@ -69,7 +69,17 @@ const machRow = id => {
   const p = PLACES[id], duty = isDuty(id);
   return `<button class="row" data-a="place" data-v="${id}"><span class="ri">${duty ? crossIc(18) : heart(22)}</span><span class="rt"><b>${t(duty ? 'dutyT' : 'machineT')} ${tag()}</b><span>${street(id)}</span></span><span class="tm"><b class="num">${p.walk}</b><span>${t('min')}</span></span></button>`;
 };
-const stockLv = n => n >= 5 ? 3 : n >= 2 ? 2 : n > 0 ? 1 : 0;
+const stockLv = n => n >= 8 ? 3 : n >= 3 ? 2 : n > 0 ? 1 : 0;
+// Boxes left in a machine: the example stock, minus boxes held for someone (30 minutes) or already taken
+export const stockOf = (k, m) => {
+  const base = P[k]?.stock?.[MACHINES.indexOf(m)] || 0, now = Date.now();
+  return Math.max(0, base - S.orders.filter(o => o.k === k && o.mach === m && (o.status === 'done' || o.until > now)).length);
+};
+const byWalk = ids => [...ids].sort((a, b) => PLACES[a].walk - PLACES[b].walk);
+const bestMach = k => byWalk(MACHINES).find(m => stockOf(k, m) > 0);
+const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = ms => new Promise(r => setTimeout(r, RM() ? Math.min(ms, 80) : ms));
+const pinFmt = p => `${String(p).slice(0, 3)} ${String(p).slice(3)}`;
 
 /* ---------- QR codes (real, encoded with qrcode-generator, MIT) ---------- */
 export function qrSvg(text, ecc = 'M') {
@@ -136,7 +146,7 @@ export const SCR = {
     const art = [
       `<div class="beam"></div><div class="glow"></div><div class="wlogo">${logoAnim(150)}</div>`,
       `<div class="ob-art">${checksArt()}</div>`,
-      `<div class="ob-art">${machineArt(true)}</div>`
+      `<div class="ob-art">${machineArt({ mach: 'a', lane: 'A1', small: true })}</div>`
     ][i];
     return { cls: 'fixed', dark: true, html: `<div class="wel ${i === 0 ? 'first' : ''}">${i === 0 ? art : ''}
       <div class="wtop">${langSeg()}</div>${i ? art : ''}
@@ -147,6 +157,8 @@ export const SCR = {
       mount: el => {
         el.querySelector('[data-a=wnext]')?.addEventListener('click', e => { e.stopPropagation(); API.replace('welcome', { i: i + 1 }, 'push'); });
         el.querySelector('[data-a=wdone]').addEventListener('click', e => { e.stopPropagation(); S.onb = true; save(); API.tab('home'); });
+        const vm = el.querySelector('.vm');
+        if (vm && !RM()) (async () => { await wait(900); while (vm.isConnected) { await vmDeliver(vm); await wait(2600); if (!vm.isConnected) break; vmReset(vm); await wait(1400); } })();
       } };
   },
 
@@ -159,7 +171,7 @@ export const SCR = {
           <p class="k">${t(n ? 'heroNightP' : 'heroDayP')}</p><h1 class="ttl">${n ? t('heroNightH', { d: dist(a.m) }) : t('heroDayH')}</h1></div></div>
       <section class="sheet-top">
         <div class="grab"></div>
-        ${o ? `<button class="row in" data-a="push" data-v="pass" style="padding-inline:var(--pad);border-bottom:1px solid var(--line)"><span class="ri" style="background:var(--btn);color:var(--btntx)">${icon('pass', 20)}</span><span class="rt"><b>${t('yourBox')}, ${t('door')} ${o.door}</b><span>${t(o.status === 'ready' ? 'orderReady' : 'preparing')}, ${street(o.mach)}</span></span><span class="rr">${icon('chev', 18)}</span></button>` : ''}
+        ${o ? `<button class="row in" data-a="push" data-v="pass" style="padding-inline:var(--pad);border-bottom:1px solid var(--line)"><span class="ri" style="background:var(--btn);color:var(--btntx)">${icon('pass', 20)}</span><span class="rt"><b>${t('yourBox')}, ${pname(o.k)}</b><span>${t(o.status !== 'ready' ? 'preparing' : o.paid ? 'orderReady' : 'heldShort')}, ${street(o.mach)}</span></span><span class="rr">${icon('chev', 18)}</span></button>` : ''}
         <div class="near"><div class="nt"><div class="big num">${a.walk}<small>${t('min')} ${t('walkMin')}</small></div><p>${t('nearMach', { s: street('a') })} ${tag()}</p></div>
           <button class="btn sm" data-a="route" data-v="a">${icon('walk', 18, 2)}${t('directions')}</button></div>
         <div class="hr"></div>
@@ -201,7 +213,7 @@ export const SCR = {
   /* Product page */
   product: p => {
     const k = p.k, x = P[k], ph = PHOTO[k], cat = CATS.find(c => c.id === x.cat);
-    const best = MACHINES.find(m => x.stock[MACHINES.indexOf(m)] > 0) || 'a';
+    const ms = byWalk(MACHINES), best = bestMach(k) || ms[0];
     return { html: `${bar(pname(k))}
       <div class="phero">${ph ? `<img src="${ph.src}" alt="${esc(pname(k))}" decoding="async"><a class="credit" href="${ph.url}" target="_blank" rel="noopener">${t('photoBy', { a: `<bdi dir="ltr">${esc(ph.by)}, ${ph.lic}</bdi>` })}</a>` : `<div class="bx">${boxArt(k, 300)}</div>`}</div>
       <div class="pbody reveal">
@@ -210,7 +222,7 @@ export const SCR = {
         <div class="price"><div class="big num">${money(x.price)}</div><span>${t('publicPrice')}</span></div>
         <div class="blk"><h3>${t('whatFor')}</h3><p>${L(x.for)}</p></div>
         ${x.ask?.length ? `<div class="blk"><h3>${t('askFirstIf')}</h3><ul>${x.ask.map(a => `<li>${L(a)}</li>`).join('')}</ul></div>` : ''}
-        <div class="blk"><h3>${t('stockNear')}</h3><div class="stock">${MACHINES.map((m, i) => `<button class="row" data-a="place" data-v="${m}"><span class="ri">${heart(20)}</span><span class="rt"><b>${street(m)}</b><span>${PLACES[m].walk} ${t('min')} ${t('walkMin')}, ${x.stock[i] ? t('inStock', { n: x.stock[i] }) : t('outStock')}</span></span><span class="rr"><span class="bars l${stockLv(x.stock[i])}"><i></i><i></i><i></i></span></span></button>`).join('')}</div>
+        <div class="blk"><h3>${t('stockNear')}</h3><div class="stock">${ms.map(m => { const n = stockOf(k, m); return `<button class="row" data-a="place" data-v="${m}"><span class="ri">${heart(20)}</span><span class="rt"><b>${street(m)}</b><span>${PLACES[m].walk} ${t('min')} ${t('walkMin')}, ${n ? t('inStock', { n }) : t('outStock')}</span></span><span class="rr"><span class="bars l${stockLv(n)}"><i></i><i></i><i></i></span></span></button>`; }).join('')}</div>
           <p class="fine" style="margin-top:8px">${t('exampleList')}</p></div>
         ${ph ? `<div class="blk"><p class="fine">${t('photoNote')}</p></div>` : ''}
       </div>
@@ -265,22 +277,26 @@ export const SCR = {
     mount: el => { const s = el.querySelector('[data-st]'); let n = 0; const tmr = setInterval(() => { n++; s.textContent = `${t('connected')}, 0:${String(n).padStart(2, '0')}`; }, 1000); el._stop = () => clearInterval(tmr); },
     unmount: el => el?._stop?.() }),
 
-  /* Wallet pass */
+  /* Wallet pass: PIN and QR code for the machine */
   pass: () => {
     const o = activeOrder();
     if (!o) return SCR.orders();
-    const ready = o.status === 'ready', left = Math.max(0, o.until - Date.now());
+    const ready = o.status === 'ready', left = Math.max(0, o.until - Date.now()), x = P[o.k];
+    const lf = [t('lfApp'), o.email ? t('lfMail') : '', o.paper ? t('lfPaper') : ''].filter(Boolean).join(', ');
     return { dark: false, html: `${bar(t('passT'))}
-      <div class="in reveal" style="padding-top:4px"><p class="k">${t(ready ? 'orderReady' : 'preparing')}</p><h1 class="ttl m" style="margin-top:6px">${ready ? t('paidT', { n: o.door }) : t('prepT')}</h1></div>
+      <div class="in reveal" style="padding-top:4px"><p class="k">${t(!ready ? 'preparing' : o.paid ? 'orderReady' : 'heldShort')}</p><h1 class="ttl m" style="margin-top:6px">${!ready ? t('prepT') : t(o.paid ? 'paidT' : 'heldT')}</h1></div>
       <div class="pass-wrap" style="margin-top:22px"><div class="pass" data-tilt>
         <div class="hd">${logo(78)}<span style="font-size:13px;opacity:.7">${t('example')}</span></div>
-        <div class="door"><span>${t('door')}</span><b class="num">${o.door}</b></div>
+        <div class="pin"><span>${t('pinL')}</span><b class="num" dir="ltr">${pinFmt(o.pin)}</b></div>
         <div class="meta"><div><i>${t('passProduct')}</i>${pname(o.k)}</div><div><i>${t('passMach')}</i>${street(o.mach)}</div></div>
-        <div class="qrz"><div class="qrbox">${qrSvg('MEDV-DEMO-' + o.code, 'Q')}</div><div><div class="code num">${o.code.slice(0, 3)} ${o.code.slice(3)}</div><div class="valid">${t('validFor')} <b class="num" data-left>${fmtLeft(left)}</b></div></div></div>
+        <div class="qrz"><div class="qrbox">${qrSvg('MEDV-DEMO-' + o.code, 'Q')}</div><div><div class="code num">${money(x.price)}</div><div class="valid">${t(o.paid ? 'paidShort' : 'toPayShort')}</div><div class="valid">${t(o.paid ? 'validFor' : 'heldFor')} <b class="num" data-left>${fmtLeft(left)}</b></div></div></div>
       </div></div>
-      ${ready ? '' : `<div class="list" style="margin-top:20px">${['prep1', 'prep2', 'prep3'].map((s, i) => `<div class="row" data-prep="${i}" style="opacity:${i ? .35 : 1}"><span class="ri">${i ? icon('clock', 18) : icon('check', 18, 2.2)}</span><span class="rt"><b>${t(s, { n: o.door })}</b></span></div>`).join('')}</div>`}
+      ${ready ? '' : `<div class="list" style="margin-top:20px">${['prep1', 'prep2', 'prep3'].map((s, i) => `<div class="row" data-prep="${i}" style="opacity:${i ? .35 : 1}"><span class="ri">${i ? icon('clock', 18) : icon('check', 18, 2.2)}</span><span class="rt"><b>${t(s)}</b></span></div>`).join('')}</div>`}
+      <div class="list" style="margin-top:18px;border-top:1px solid var(--line)">
+        ${o.paid ? '' : `<div class="row"><span class="ri">${icon(o.pay === 'cash' ? 'cash' : 'card', 20)}</span><span class="rt"><b>${t(o.pay === 'cash' ? 'payAtCash' : 'payAtCard')}</b><span>${t('vmPayL', { p: money(x.price) })}</span></span></div>`}
+        <div class="row"><span class="ri">${icon('text', 20)}</span><span class="rt"><b>${t('leafletH')}</b><span>${lf}</span></span></div></div>
       <div class="in" style="margin-top:18px"><p class="p">${t('showQR')}</p><p class="fine" style="margin-top:8px">${t('brightness')} ${t('payFine')}</p></div>
-      <div class="in btns" style="margin:22px 0 calc(26px + var(--safe-b))"><button class="btn w" data-a="push" data-v="door" ${ready ? '' : 'disabled'} data-ready>${t('imHere')}</button><button class="btn w ghost" data-a="route" data-v="${o.mach}">${icon('walk', 18, 2)}${t('directions')}</button></div>`,
+      <div class="in btns" style="margin:22px 0 calc(26px + var(--safe-b))"><button class="btn w" data-a="push" data-v="machine" ${ready ? '' : 'disabled'} data-ready>${t('imHere')}</button><button class="btn w ghost" data-a="route" data-v="${o.mach}">${icon('walk', 18, 2)}${t('directions')}</button></div>`,
       mount: el => {
         barScroll(el);
         const card = el.querySelector('[data-tilt]'), lf = el.querySelector('[data-left]');
@@ -295,7 +311,7 @@ export const SCR = {
           if (o.status !== 'ready') {
             k++; const st = k < 3 ? 0 : k < 6 ? 1 : 2;
             el.querySelectorAll('[data-prep]').forEach((r, i) => { r.style.opacity = i <= st ? 1 : .35; r.querySelector('.ri').innerHTML = i < st || (st === 2 && i === 2) ? icon('check', 18, 2.2) : icon('clock', 18); });
-            if (st === 2) { o.status = 'ready'; save(); API.haptic([12, 60, 12]); API.sound('ready'); el.querySelector('[data-ready]').disabled = false; API.toast(t('prep3', { n: o.door })); }
+            if (st === 2) { o.status = 'ready'; save(); API.haptic([12, 60, 12]); API.sound('ready'); el.querySelector('[data-ready]').disabled = false; API.toast(t('prep3')); }
           }
         }, 1000);
         el._stop = () => { clearInterval(tick); removeEventListener('deviceorientation', ori); };
@@ -303,58 +319,65 @@ export const SCR = {
       unmount: el => el?._stop?.() };
   },
 
-  /* At the machine: hold to open the door */
-  door: () => {
+  /* At the machine: scan the code, pay if needed, the lift brings the box down */
+  machine: () => {
     const o = activeOrder() || S.orders[0];
     if (!o) return SCR.orders();
+    const x = P[o.k], price = money(x.price), lane = o.lane || laneOf(o.k);
+    const note = [20, 50, 100, 200].find(n => n >= x.price) || 200, noteS = money(note).replace(/[.,]00/, '');
     return { cls: 'ink fixed', dark: true, html: `<div class="dscr">${bar()}
-      <div class="in dhead"><p class="k">${t('machineT')}, ${street(o.mach)}</p><h1 class="ttl m" data-h>${t('holdOpen')}</h1><p class="p" data-l>${t('holdL', { n: o.door })}</p></div>
-      <div class="dstage"><div class="aura" aria-hidden="true"></div>${machineArt(false, o.door)}</div>
+      <div class="in dhead"><p class="k">${t('machineT')}, ${street(o.mach)} ${tag()}</p><h1 class="ttl m" data-h>${t('vmScanT')}</h1><p class="p" data-l>${t('vmScanL')}</p></div>
+      <div class="dstage"><div class="aura" aria-hidden="true"></div>${machineArt({ mach: o.mach, lane, k: o.k })}</div>
       <div class="dfoot">
-        <button class="hold" data-hold aria-label="${t('holdOpen')}"><svg viewBox="0 0 136 136" aria-hidden="true"><circle cx="68" cy="68" r="64"/></svg><span>${t('holdOpen')}</span></button>
-        <div class="after" data-after hidden><div class="cdrow" role="timer"><svg class="cd" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16"/><circle class="tp" cx="20" cy="20" r="16" pathLength="100"/></svg><p class="p" data-cl></p></div>
-          <button class="btn w" data-a="replace" data-v="done">${t('doneBtn')}</button></div>
+        <div class="mst" data-st="scan"><div class="mpass"><span class="qrbox">${qrSvg('MEDV-DEMO-' + o.code, 'Q')}</span><span class="mt"><i>${t('pinL')}</i><b class="num" dir="ltr">${pinFmt(o.pin)}</b></span></div><button class="btn w" data-scan>${t('vmScanBtn')}</button></div>
+        <div class="mst" data-st="pay" hidden><div class="btns two"><button class="btn" data-pay="card">${icon('nfc', 20, 2)}${t('vmByCard')}</button><button class="btn ghost" data-pay="cash">${icon('cash', 20)}${t('vmByCash')}</button></div><p class="fine">${t('payFine')}</p></div>
+        <div class="mst" data-st="lift" hidden><div class="lsteps">${[t('codeOk'), t('vmS2'), t('vmS3')].map((s, i) => `<div class="ls" data-i="${i}"><i></i><span>${s}</span></div>`).join('')}</div></div>
+        <div class="mst" data-st="take" hidden><button class="btn w" data-a="replace" data-v="done">${t('gotIt')}</button><button class="link" data-help>${t('wrong')}</button></div>
       </div></div>`,
       mount: el => {
-        const b = el.querySelector('[data-hold]'), c = b.querySelector('circle'), mach = el.querySelector('.machine'), scr = el.querySelector('.dscr');
-        const light = () => { const me = mach.querySelector('.cell.me'), r = mach.getBoundingClientRect(), q = me.getBoundingClientRect(), z = r.width / mach.offsetWidth || 1;
-          mach.style.setProperty('--lx', `${(q.left - r.left + q.width / 2) / z + 40}px`); mach.style.setProperty('--ly', `${(q.top - r.top + q.height / 2) / z + 40}px`); };
-        requestAnimationFrame(light);
-        let t0 = 0, raf = 0, done = false;
-        const DUR = 1200;
-        // while the finger stays down, the door light comes on and the door eases ajar
-        const loop = now => {
-          const k = Math.min(1, (now - t0) / DUR); c.style.strokeDashoffset = 402 * (1 - k); mach.style.setProperty('--k', k.toFixed(3));
-          if (k >= 1) return open();
-          if (Math.floor(k * 6) !== Math.floor(((now - 16 - t0) / DUR) * 6)) API.haptic(6);
-          raf = requestAnimationFrame(loop);
-        };
-        const down = e => { if (done) return; e.preventDefault(); b.classList.add('down'); mach.classList.add('holding'); t0 = performance.now(); raf = requestAnimationFrame(loop); };
-        const up = () => { if (done) return; b.classList.remove('down'); mach.classList.remove('holding'); mach.style.setProperty('--k', 0); cancelAnimationFrame(raf); c.style.transition = 'stroke-dashoffset .4s'; c.style.strokeDashoffset = 402; setTimeout(() => { c.style.transition = ''; }, 420); };
+        const vm = el.querySelector('.vm'), scr = el.querySelector('.dscr');
         const swapText = (sel, txt) => { const n = el.querySelector(sel); n.textContent = txt; n.classList.remove('swap'); void n.offsetWidth; n.classList.add('swap'); };
-        const open = () => {
-          done = true; cancelAnimationFrame(raf); API.haptic([20, 40, 30]); API.sound('door');
-          mach.classList.remove('holding'); mach.classList.add('open'); scr.classList.add('opened'); b.classList.add('gone'); b.disabled = true;
-          swapText('[data-h]', t('m3T')); swapText('[data-l]', t('doorOpenT', { n: o.door }));
-          const af = el.querySelector('[data-after]'), cl = el.querySelector('[data-cl]'); af.hidden = false;
+        const stage = st => el.querySelectorAll('[data-st]').forEach(n => { n.hidden = n.dataset.st !== st; });
+        const head = (h, l) => { if (h) swapText('[data-h]', h); if (l) swapText('[data-l]', l); };
+        const live = { on: true };
+        const deliver = async () => {
+          stage('lift'); head(t('vmLiftT'), t('vmLiftL', { l: lane }));
+          const steps = el.querySelectorAll('.ls');
+          const mark = i => steps.forEach((n, j) => { n.classList.toggle('on', j === i); n.classList.toggle('done', j < i); });
+          mark(0); await wait(500); mark(1);
+          await vmDeliver(vm, { paper: o.paper, onDown: () => mark(2) });
+          if (!live.on) return;
+          steps.forEach(n => { n.classList.remove('on'); n.classList.add('done'); });
           o.status = 'done'; o.doneAt = Date.now(); save();
-          let s = 20; cl.textContent = t('closesIn', { n: s });
-          el._tm = setInterval(() => {
-            s--; if (s > 0) { cl.textContent = t('closesIn', { n: s }); return; }
-            // the door has closed: the header says so and the countdown steps aside
-            clearInterval(el._tm); mach.classList.remove('open'); scr.classList.remove('opened'); scr.classList.add('shut');
-            swapText('[data-h]', t('doorShutT', { n: o.door })); swapText('[data-l]', t('doorShutL')); el.querySelector('.cdrow').classList.add('gone'); API.haptic(10);
-          }, 1000);
+          API.haptic([20, 40, 30]); API.sound('door'); scr.classList.add('opened');
+          await wait(500); head(t('m3T'), t(o.paper ? 'vmTakePaperL' : 'vmTakeL')); stage('take');
         };
-        b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up);
-        b.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !done) { e.preventDefault(); open(); } });
-        b.addEventListener('contextmenu', e => e.preventDefault());
+        el.querySelector('[data-scan]').addEventListener('click', async e => {
+          const b = e.currentTarget; if (b.disabled) return; b.disabled = true; API.haptic(10);
+          vmScreen(vm, 'scan'); vm.classList.add('scan'); swapText('[data-l]', t('vmReadingL'));
+          await wait(1500); if (!live.on) return;
+          vm.classList.remove('scan'); vmScreen(vm, 'ok'); API.haptic([12, 50, 12]); API.sound('ready');
+          if (o.paid) return deliver();
+          stage('pay'); head(t('vmPayT'), t('vmPayL', { p: price })); vmScreen(vm, 'pay');
+        });
+        el.querySelectorAll('[data-pay]').forEach(b => b.addEventListener('click', async () => {
+          const card = b.dataset.pay === 'card';
+          el.querySelectorAll('[data-pay]').forEach(x => { x.disabled = true; }); API.haptic(8);
+          vm.classList.add(card ? 'card' : 'cash'); swapText('[data-l]', card ? t('vmCardL') : t('vmCashL', { n: noteS }));
+          await wait(2000); if (!live.on) return;
+          vm.classList.remove('card', 'cash'); o.paid = true; o.pay = card ? 'card' : 'cash'; save(); vmScreen(vm, 'ok');
+          swapText('[data-l]', card ? t('paidOk') : t('vmChange', { p: money(note - x.price) })); API.haptic([12, 50, 12]); API.sound('pay');
+          await wait(1300); if (live.on) deliver();
+        }));
+        el.querySelector('[data-help]').addEventListener('click', () => helpSheet());
+        el._stop = () => { live.on = false; };
       },
-      unmount: el => clearInterval(el?._tm) };
+      unmount: el => el?._stop?.() };
   },
+  door: () => SCR.machine(),
 
   done: () => ({ html: `${bar()}<div class="res reveal"><div class="glyph" style="background:none">${heartBig()}</div>
-      <h1 class="ttl">${t(night() ? 'doneT' : 'doneTday')}</h1><p class="lead">${t('doneL', { n: S.orders[0]?.door || 2 })}</p>
+      <h1 class="ttl">${t(night() ? 'doneT' : 'doneTday')}</h1><p class="lead">${t('doneL')}</p>${S.orders[0] ? leafletBlock(S.orders[0]) : ''}
       <div class="sec" style="margin-top:28px"><p class="k">${t('howWasIt')}</p><div class="rate">${['rate1', 'rate2', 'rate3'].map((r, i) => `<button class="${S.rate === i ? 'on' : ''}" data-rate="${i}">${t(r)}</button>`).join('')}</div></div>
       <div class="sec" style="margin-top:26px;padding:16px 18px;border-radius:20px;background:var(--fill)"><b>${t('worseT')}</b><p class="p" style="margin-top:4px">${t('worseL', { d: dist(PLACES.d.m) })}</p></div>
       <div class="grow"></div><div class="btns"><button class="btn w" data-a="tab" data-v="home">${t('backHome')}</button></div></div>`,
@@ -374,8 +397,8 @@ export const SCR = {
     const o = activeOrder(), past = S.orders.filter(x => x !== o);
     return { tab: 'orders', html: `<div class="in reveal" style="padding-top:26px"><p class="k">${t('meL')}</p><h1 class="ttl">${t('tabBoxes')}</h1></div>
       ${o ? `<div class="sec"><div class="sech"><h2 class="h2">${t('activeT')}</h2></div><div class="pass-wrap"><button class="pass" style="width:100%;text-align:start;animation:none" data-a="push" data-v="pass">
-        <div class="hd">${logo(70)}<span style="font-size:13px;opacity:.7">${t(o.status === 'ready' ? 'orderReady' : 'preparing')}</span></div>
-        <div class="door"><span>${t('door')}</span><b class="num">${o.door}</b></div><div class="meta"><div><i>${t('passProduct')}</i>${pname(o.k)}</div><div><i>${t('passMach')}</i>${street(o.mach)}</div></div></button></div></div>`
+        <div class="hd">${logo(70)}<span style="font-size:13px;opacity:.7">${t(o.status !== 'ready' ? 'preparing' : o.paid ? 'orderReady' : 'heldShort')}</span></div>
+        <div class="pin"><span>${t('pinL')}</span><b class="num" dir="ltr">${pinFmt(o.pin)}</b></div><div class="meta"><div><i>${t('passProduct')}</i>${pname(o.k)}</div><div><i>${t('passMach')}</i>${street(o.mach)}</div></div></button></div></div>`
       : `<div class="empty reveal">${boxArt('para', 180)}<h2 class="h2">${t('noBox')}</h2><p class="p" style="margin-top:6px">${t('noBoxL')}</p><button class="btn" style="margin-top:20px" data-a="tab" data-v="home">${t('findMedicine')}</button></div>`}
       <div class="sec"><div class="sech"><h2 class="h2">${t('historyT')}</h2></div><div class="list">
         ${past.map(x => `<div class="row"><span class="th">${thumb(x.k)}</span><span class="rt"><b>${pname(x.k)}</b><span>${new Date(x.at).toLocaleDateString(lang === 'ar' ? 'ar-MA' : lang)}, ${street(x.mach)}</span></span><span class="rr num">${money(P[x.k].price)}</span></div>`).join('')}
@@ -451,31 +474,52 @@ export const SCR = {
   about: () => ({ html: `${bar(t('about'))}<div class="in reveal" style="padding-top:10px">${logo(140)}<h1 class="ttl" style="margin-top:24px">${t('ob1T')}</h1><p class="lead">${t('aboutL')}</p><p class="fine" style="margin-top:20px">${t('wnote')}</p></div>`, mount: barScroll })
 };
 
-/* ---------- Checkout (sheet over the page) ---------- */
+/* ---------- Checkout (sheet over the page): machine, three ways to pay, three ways to get the leaflet ---------- */
+const OKSVG = '<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><circle cx="50" cy="50" r="44"/><path d="m31 51 13 13 26-28"/></svg>';
 export function checkout(k, mach) {
   const x = P[k];
-  let m = mach && x.stock[MACHINES.indexOf(mach)] > 0 ? mach : MACHINES.find((id, i) => x.stock[i] > 0) || 'a', pay = 'card';
+  if (!bestMach(k)) { API.toast(t('outEverywhere')); return; }
+  let m = mach && stockOf(k, mach) > 0 ? mach : bestMach(k), pay = ['app', 'card', 'cash'].includes(S.pay) ? S.pay : 'app';
+  let mail = !!S.lfMail, paper = S.lfPaper !== false, email = S.email || '';
+  const ok = () => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+  const avail = () => byWalk(MACHINES).filter(id => stockOf(k, id) > 0);
+  const opt = (v, ic, a, b) => `<button class="opt${pay === v ? ' on' : ''}" data-pay="${v}" role="radio" aria-checked="${pay === v}"><span class="oi">${ic}</span><span class="rt"><b>${a}</b><span>${b}</span></span><i class="rd" aria-hidden="true"></i></button>`;
+  const chip = (key, on, label, locked) => `<button class="lfc${on ? ' on' : ''}" data-lf="${key}" role="checkbox" aria-checked="${on}"${locked ? ' aria-disabled="true"' : ''}><span class="cbx">${tick(13)}</span>${label}</button>`;
   const html = () => `<div class="grab" style="margin-top:2px"></div>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 6px"><h2 class="h2">${t('payT')}</h2><button class="ib" data-close style="width:34px;height:34px;background:var(--fill2);box-shadow:none" aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
-    <div class="co-row"><span class="th" style="width:52px;height:52px;border-radius:14px;overflow:hidden;background:#fff;display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--line)">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${L(x.sub)}</span></span></div>
-    <button class="co-row" data-mach style="width:100%"><span class="lbl">${t('pMachine')}</span><span class="rt"><b>${street(m)}</b><span>${PLACES[m].walk} ${t('min')} ${t('walkMin')}, ${t('example').toLowerCase()}</span></span>${icon('chev', 18)}</button>
-    <button class="co-row" data-pay style="width:100%"><span class="lbl">${t('pMethod')}</span><span class="cardmini"></span><span class="rt"><b>${pay === 'card' ? t('bankCard') : t('gpayL')}</b><span>${pay === 'card' ? t('cardEnding') : 'Google Pay'}</span></span>${icon('chev', 18)}</button>
-    <div class="co-tot"><span class="k">${t('total')}</span><span class="big num">${money(x.price)}</span></div>
-    <button class="btn w" data-go>${t('pay', { p: money(x.price) })}</button>
-    <p class="fine" style="margin-top:12px;text-align:center">${t('payFine')}</p>`;
+    <div class="co-hd"><h2 class="h2">${t('orderT')}</h2><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
+    <div class="co-row"><span class="th co-th">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${L(x.sub)}</span></span><b class="num co-pr">${money(x.price)}</b></div>
+    <button class="co-row" data-mach style="width:100%"><span class="ri">${heart(20)}</span><span class="rt"><b>${street(m)}</b><span>${PLACES[m].walk} ${t('min')} ${t('walkMin')}, ${t('inStock', { n: stockOf(k, m) })}</span></span>${avail().length > 1 ? `<span class="co-ch">${t('changeMach')}</span>` : ''}</button>
+    <p class="k co-k">${t('payH')}</p>
+    <div class="opts" role="radiogroup" aria-label="${t('payH')}">${opt('app', '<span class="cardmini"></span>', t('payInApp'), t('cardEnding'))}${opt('card', icon('nfc', 22, 1.9), t('payAtCard'), t('payAtCardL'))}${opt('cash', icon('cash', 22), t('payAtCash'), t('payAtCashL'))}</div>
+    <p class="k co-k">${t('leafletH')}</p>
+    <div class="lfcs" role="group" aria-label="${t('leafletH')}">${chip('app', true, t('lfApp'), true)}${chip('mail', mail, t('lfMail'))}${chip('paper', paper, t('lfPaper'))}</div>
+    ${mail ? `<label class="co-mail${email && !ok() ? ' bad' : ''}">${icon('mail', 19)}<input type="email" inputmode="email" autocomplete="email" placeholder="${t('emailPh')}" value="${esc(email)}" aria-label="${t('emailPh')}"></label><p class="fine co-mn" data-mn>${email && !ok() ? t('emailBad') : t('emailNote')}</p>` : `<p class="fine co-mn">${t('lfHint')}</p>`}
+    <div class="co-foot"><div class="co-tot"><span class="k">${t('total')}</span><span class="big num">${money(x.price)}</span></div>
+      <button class="btn w" data-go>${pay === 'app' ? t('pay', { p: money(x.price) }) : t('reserveBtn')}</button>
+      <p class="fine" style="margin-top:10px;text-align:center">${pay === 'app' ? t('payFine') : t('reserveFine')}</p></div>`;
   API.modal(html(), card => {
+    const redraw = () => { const y = card.scrollTop; card.innerHTML = html(); wire(); card.scrollTop = y; };
     const wire = () => {
       card.querySelector('[data-close]').onclick = () => API.closeModal();
-      card.querySelector('[data-mach]').onclick = () => { const av = MACHINES.filter((id, i) => x.stock[i] > 0); m = av[(av.indexOf(m) + 1) % av.length]; card.innerHTML = html(); wire(); API.haptic(6); };
-      card.querySelector('[data-pay]').onclick = () => { pay = pay === 'card' ? 'phone' : 'card'; card.innerHTML = html(); wire(); API.haptic(6); };
+      card.querySelector('[data-mach]').onclick = () => { const av = avail(); if (av.length < 2) return; m = av[(av.indexOf(m) + 1) % av.length]; redraw(); API.haptic(6); };
+      card.querySelectorAll('[data-pay]').forEach(b => { b.onclick = () => { pay = b.dataset.pay; redraw(); API.haptic(6); }; });
+      card.querySelectorAll('[data-lf]').forEach(b => { b.onclick = () => {
+        const f = b.dataset.lf; if (f === 'app') return;
+        if (f === 'mail') mail = !mail; else paper = !paper;
+        redraw(); API.haptic(6); if (f === 'mail' && mail && !email) setTimeout(() => card.querySelector('input')?.focus(), 80);
+      }; });
+      const inp = card.querySelector('input');
+      if (inp) inp.oninput = () => { email = inp.value; const bad = !!email && !ok(); card.querySelector('.co-mail').classList.toggle('bad', bad); card.querySelector('[data-mn]').textContent = bad ? t('emailBad') : t('emailNote'); };
       card.querySelector('[data-go]').onclick = e => {
-        const b = e.currentTarget; b.innerHTML = `<span class="sp"></span>${t('paying')}`; b.disabled = true; API.haptic(10);
+        if (mail && !ok()) { card.querySelector('.co-mail')?.classList.add('bad'); card.querySelector('[data-mn]').textContent = t('emailBad'); card.querySelector('input')?.focus(); API.haptic([10, 40, 10]); return; }
+        S.pay = pay; S.lfMail = mail; S.lfPaper = paper; if (mail) S.email = email.trim(); save();
+        const b = e.currentTarget, app = pay === 'app'; b.innerHTML = `<span class="sp"></span>${t(app ? 'paying' : 'reserving')}`; b.disabled = true; API.haptic(10);
         setTimeout(() => {
-          card.innerHTML = `<div class="payok"><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><circle cx="50" cy="50" r="44"/><path d="m31 51 13 13 26-28"/></svg><h2 class="h2" style="margin-top:16px">${t('paidOk')}</h2><p class="p num" style="margin-top:4px">${money(x.price)}</p></div>`;
+          card.innerHTML = `<div class="payok">${OKSVG}<h2 class="h2" style="margin-top:16px">${t(app ? 'paidOk' : 'reservedOk')}</h2><p class="p num" style="margin-top:4px">${app ? money(x.price) : t(pay === 'cash' ? 'payAtCash' : 'payAtCard')}</p></div>`;
           API.haptic([14, 70, 20]); API.sound('pay');
           const code = Array.from({ length: 6 }, () => 'ACDEFHJKMNPRTUVWXY34679'[Math.floor(Math.random() * 23)]).join('');
-          const door = [2, 5, 7, 11, 14][Math.floor(Math.random() * 5)];
-          S.orders.unshift({ k, mach: m, door, code, at: Date.now(), until: Date.now() + 30 * 60000, status: night() ? 'ready' : 'prep' });
+          const pin = String(100000 + Math.floor(Math.random() * 900000));
+          S.orders.unshift({ k, mach: m, lane: laneOf(k), code, pin, pay, paid: app, email: mail ? S.email : '', paper, at: Date.now(), until: Date.now() + 30 * 60000, status: night() ? 'ready' : 'prep' });
           S.orders = S.orders.slice(0, 6); save();
           setTimeout(() => { API.closeModal(true); API.go('pass', {}, 'up'); }, 1300);
         }, 1150);
@@ -483,6 +527,31 @@ export function checkout(k, mach) {
     };
     wire();
   });
+}
+
+/* ---------- When something goes wrong at the machine ---------- */
+function helpSheet() {
+  API.modal(`<div class="grab" style="margin-top:2px"></div><div class="co-hd"><h2 class="h2">${t('helpT')}</h2><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
+    <p class="p" style="margin:2px 0 14px">${t('helpL')}</p>
+    <div class="opts" role="radiogroup">${['h1', 'h2', 'h3'].map((h, i) => `<button class="opt${i ? '' : ' on'}" data-h="${h}" role="radio" aria-checked="${!i}"><span class="rt"><b>${t(h)}</b></span><i class="rd" aria-hidden="true"></i></button>`).join('')}</div>
+    <button class="btn w" data-send style="margin-top:18px">${t('helpSend')}</button><p class="fine" style="margin-top:10px;text-align:center">${t('payFine')}</p>`, card => {
+    card.querySelector('[data-close]').onclick = () => API.closeModal();
+    card.querySelectorAll('[data-h]').forEach(b => { b.onclick = () => { card.querySelectorAll('[data-h]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); API.haptic(6); }; });
+    card.querySelector('[data-send]').onclick = () => { card.innerHTML = `<div class="payok">${OKSVG}<h2 class="h2" style="margin-top:16px">${t('helpSentT')}</h2><p class="p" style="margin-top:6px">${t('helpSentL')}</p></div>`; API.haptic([12, 50, 12]); setTimeout(() => API.closeModal(), 2400); };
+  });
+}
+
+/* ---------- The leaflet: in the app, by email (the person's own email app), printed by the machine ---------- */
+function leafletText(k) {
+  const x = P[k];
+  return [t('mailIntro'), '', pname(k), L(x.sub), '', t('whatFor'), L(x.for), ...(x.ask?.length ? ['', t('askFirstIf'), ...x.ask.map(a => `- ${L(a)}`)] : []), '', t('payFine')].join('\n');
+}
+const mailtoLeaflet = o => `mailto:${String(o.email).replace(/[^\w.@+-]/g, '')}?subject=${encodeURIComponent(t('mailSubject', { n: pname(o.k) }))}&body=${encodeURIComponent(leafletText(o.k))}`;
+function leafletBlock(o) {
+  return `<div class="sec lfbox"><p class="k">${t('yourLeaflet')}</p><div class="list">
+    <button class="row" data-a="product" data-v="${o.k}"><span class="ri">${icon('text', 20)}</span><span class="rt"><b>${t('readLeaflet')}</b><span>${t('lfAppL')}</span></span><span class="rr">${icon('chev', 18)}</span></button>
+    ${o.email ? `<a class="row" href="${mailtoLeaflet(o)}"><span class="ri">${icon('mail', 20)}</span><span class="rt"><b>${t('mailLeaflet', { e: `<bdi>${esc(o.email)}</bdi>` })}</b><span>${t('mailLeafletL')}</span></span><span class="rr">${icon('ext', 16)}</span></a>` : ''}
+    ${o.paper && o.status === 'done' ? `<div class="row"><span class="ri">${icon('print', 20)}</span><span class="rt"><b>${t('paperDone')}</b><span>${t('paperDoneL')}</span></span></div>` : ''}</div></div>`;
 }
 
 /* ---------- Map screen controller ---------- */
@@ -521,12 +590,12 @@ function mapScreen(el, p) {
     },
     place: v => {
       const id = v.id, x = PLACES[id], duty = isDuty(id), gm = M.gmaps(x.lat, x.lon);
-      const prods = Object.keys(P).filter(k => P[k].stock && P[k].stock[MACHINES.indexOf(id)] > 0);
+      const prods = Object.keys(P).filter(k => P[k].stock && stockOf(k, id) > 0);
       return `<div class="in"><div class="pl-h"><div style="min-width:0"><p class="k">${tag()}</p><h2 class="ttl m" style="margin-top:8px">${t(duty ? 'dutyT' : 'machineT')}</h2><p class="p" style="margin-top:4px">${street(id)}</p></div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
         <div class="stats"><div><b class="num">${x.walk} ${t('min')}</b><span>${t('walkMin')}</span></div><div><b class="num">${dist(x.m)}</b><span>${t('distL')}</span></div><div><b>${t('openNow')}</b><span>${duty ? t('night') : night() ? t('open24') : t('day')}</span></div></div>
         <div class="btns two" style="margin-top:18px"><button class="btn" data-route="${id}">${icon('walk', 18, 2)}${t('directions')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div>
         ${duty ? `<p class="p" style="margin-top:22px">${t('dutyOpen')}. ${t('dutySheetL')}</p><p class="fine" style="margin-top:12px">${t('dutyNote')}</p>`
-        : `<div style="margin-top:26px"><p class="k">${t('inThisMachine')}</p><div class="thumbs" style="margin-top:12px">${prods.map(k => `<button data-a="product" data-v="${k}"><span class="tb">${thumb(k)}</span>${pname(k)}</button>`).join('')}</div></div>
+        : `<div style="margin-top:26px"><p class="k">${t('inThisMachine')}</p><div class="thumbs" style="margin-top:12px">${prods.map(k => `<button data-a="product" data-v="${k}"><span class="tb">${thumb(k)}</span>${pname(k)}<em class="num">${t('inStock', { n: stockOf(k, id) })}</em></button>`).join('')}</div></div>
            <div class="list" style="margin:14px 0 0">${[['lock', 'inPharmacy'], ['clock', 'cooled'], ['card', 'cashless']].map(([ic, k]) => `<div class="row" style="min-height:52px"><span class="ri" style="background:none">${icon(ic, 20)}</span><span class="rt"><b style="font-size:15.5px">${t(k)}</b></span></div>`).join('')}</div>
            <p class="fine">${t('exampleNote')}</p>`}</div>`;
     },
@@ -547,7 +616,7 @@ function mapScreen(el, p) {
     arrived: v => {
       const o = activeOrder(), mine = o && o.mach === v.id && !isDuty(v.id);
       return `<div class="in"><p class="k">${t('machineT')}, ${street(v.id)}</p><h2 class="ttl m" style="margin-top:6px">${t('arrivedT')}</h2><p class="p" style="margin-top:6px">${t(isDuty(v.id) ? 'dutyOpen' : 'arrivedL')}</p>
-        <div class="btns" style="margin-top:18px">${mine ? `<button class="btn w" data-a="push" data-v="door">${t('openMyDoor')}</button>` : isDuty(v.id) ? '' : `<button class="btn w" data-place="${v.id}">${t('seeProducts')}</button>`}<button class="btn w ghost" data-close>${t('close')}</button></div></div>`;
+        <div class="btns" style="margin-top:18px">${mine ? `<button class="btn w" data-a="push" data-v="machine">${t('openMyDoor')}</button>` : isDuty(v.id) ? '' : `<button class="btn w" data-place="${v.id}">${t('seeProducts')}</button>`}<button class="btn w ghost" data-close>${t('close')}</button></div></div>`;
     }
   };
   DET.ph = DET.place; DET.arrived = () => [Math.max(220, peekTo('.btns', 22))];
@@ -631,12 +700,12 @@ function stepRows(id) {
 /* ---------- "You can take it": a seal, what was checked, and the box waiting in the machine ---------- */
 const tick = (s = 16) => `<svg class="tk" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1"/></svg>`;
 function okView(k, p) {
-  const x = P[k], qs = questions(k), m = MACHINES.find((id, i) => x.stock[i] > 0) || 'a';
+  const x = P[k], qs = questions(k), m = bestMach(k) || 'a';
   const rows = p.kind === 'yes' ? [] : qs.map((q, i) => p.picked?.[i] ? [t(p.picked[i]), t(q.t)] : [t(q.t), '']);
   return `<div class="seal" aria-hidden="true"><i></i><i></i><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="40"/><path d="m27 43 10 10 20-21" pathLength="1"/></svg></div>
     <h1 class="ttl">${p.kind === 'yes' ? t('phYes') : t('okT')}</h1><p class="lead">${t('okL')}</p>
     ${rows.length ? `<p class="k ckh">${t('yourAnswers')}</p><div class="checks">${rows.map(([a, b], i) => `<div class="ck" style="--i:${i}"><span class="cm">${tick(15)}</span><span class="ct"><b>${a}</b>${b ? `<span>${b}</span>` : ''}</span></div>`).join('')}</div>` : ''}
-    <div class="okbox" style="--i:${rows.length}"><span class="th">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${heart(15)} ${t('machineT')}, ${street(m)}, ${PLACES[m].walk} ${t('min')} ${t('walkMin')}</span></span><b class="num pr">${money(x.price)}</b></div>`;
+    <div class="okbox" style="--i:${rows.length}"><span class="th">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${heart(15)} ${t('machineT')}, ${street(m)}, ${PLACES[m].walk} ${t('min')} ${t('walkMin')}, ${t('inStock', { n: stockOf(k, m) })}</span></span><b class="num pr">${money(x.price)}</b></div>`;
 }
 
 /* ---------- Small pieces ---------- */
@@ -658,7 +727,46 @@ function checksArt() {
   const rows = ['qWho', 'qDanger', 'qPreg'].map((k, i) => `<div style="display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.06);animation:up .7s ${0.25 + i * 0.25}s var(--out) both"><span style="display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#fff;color:#0E1133">${icon('check', 16, 2.6)}</span><span style="font-size:14.5px;color:rgba(255,255,255,.85);text-align:start">${t(k)}</span></div>`).join('');
   return `<div style="width:300px;display:grid;gap:10px">${rows}</div>`;
 }
-export function machineArt(small, door = 2) {
-  const cells = Array.from({ length: 24 }, (_, i) => `<div class="cell ${i + 1 === door ? 'me' : ''}"><div class="lt"></div><div class="bx"></div><div class="dr">${i + 1}</div></div>`).join('');
-  return `<div class="machine ${small ? 'demo' : ''}" style="${small ? 'transform:scale(.78);margin-top:0' : ''}"><div class="mtop">${logo(64)}<span class="scrn">${t('door')} ${door}</span></div><div class="grid24">${cells}</div><div class="spill"></div></div>`;
+/* ---------- The MEDV machine (example): glass front, spiral lanes with many boxes each, a lift, a tray ---------- */
+const PKSHAPE = { saline: 'bt', gel: 'bt', antisep: 'bt', magne: 'jr', multi: 'jr', aloe: 'jr', vitc: 'tb', sun: 'tb' };
+const pk = (k, d) => `<b class="pk ${PKSHAPE[k] || ''}" style="--c:${CATC[P[k].cat]};--d:${d}"></b>`;
+const VMSCR = { idle: () => heart(30), scan: () => icon('scan', 26, 1.8), pay: () => icon('card', 26, 1.8), ok: () => icon('check', 28, 2.4) };
+export function machineArt(o = {}) {
+  const m = o.mach || 'a', li = LANES.findIndex((x, i) => laneName(i) === o.lane), k = o.k || LANES[Math.max(0, li)];
+  const lanes = LANES.map((p, i) => {
+    const nm = laneName(i);
+    return `<span class="ln${nm === o.lane ? ' me' : ''}" data-l="${nm}"><span class="cl"></span>${stockOf(p, m) ? [2, 1, 0].map(d => pk(p, d)).join('') : ''}<span class="lb">${nm}</span></span>`;
+  }).join('');
+  return `<div class="vm${o.small ? ' sm' : ''}" aria-hidden="true"><div class="vm-in">
+    <div class="vm-hd">${logo(80)}</div>
+    <div class="vm-bd"><div class="vm-gl"><div class="vm-sh">${lanes}</div><div class="vm-lift"><span class="vm-pick">${pk(k, 0)}</span></div><div class="vm-ref"></div></div>
+      <div class="vm-sd"><div class="vm-scr" data-scr>${VMSCR.idle()}</div><div class="vm-scan"><i></i></div><div class="vm-nfc">${icon('nfc', 22, 1.8)}</div><div class="vm-cash"><i></i></div><div class="vm-prt"><i></i></div></div></div>
+    <div class="vm-tray"><span class="vm-got">${pk(k, 0)}</span><span class="vm-flap"></span></div></div></div>`;
+}
+function vmScreen(vm, st) { const s = vm.querySelector('[data-scr]'); if (!s) return; s.innerHTML = VMSCR[st](); s.classList.remove('swap'); void s.offsetWidth; s.classList.add('swap'); }
+// The lift rises to the lane, the spiral turns, the front box falls onto the lift, the boxes behind move forward,
+// the lift comes down and the box lands in the lit tray (and the leaflet prints, if asked)
+export async function vmDeliver(vm, { paper = false, onDown } = {}) {
+  const gl = vm.querySelector('.vm-gl'), lift = vm.querySelector('.vm-lift'), ln = vm.querySelector('.ln.me') || vm.querySelector('.ln'), pick = vm.querySelector('.vm-pick');
+  const z = gl.getBoundingClientRect().width / gl.offsetWidth || 1, lr = lift.getBoundingClientRect(), r = ln.getBoundingClientRect();
+  vm.classList.add('target');
+  pick.style.left = `${(r.left + r.width / 2 - lr.left) / z}px`;
+  lift.style.setProperty('--ly', `${(r.bottom - lr.top) / z}px`);
+  await wait(1350);
+  const boxes = [...ln.querySelectorAll('.pk')], front = boxes.find(b => b.style.getPropertyValue('--d') === '0');
+  front?.classList.add('gone'); vm.classList.add('got');
+  boxes.filter(b => b !== front).forEach(b => b.style.setProperty('--d', +b.style.getPropertyValue('--d') - 1));
+  await wait(700);
+  onDown?.(); lift.style.setProperty('--ly', '0px');
+  await wait(1400);
+  vm.classList.add('drop'); await wait(360);
+  vm.classList.remove('target'); vm.classList.add('out'); if (paper) vm.classList.add('print');
+  await wait(800);
+}
+export function vmReset(vm) {
+  vm.classList.add('still');
+  vm.classList.remove('got', 'drop', 'out', 'print', 'target');
+  vm.querySelectorAll('.ln.me .pk').forEach((b, i) => { b.classList.remove('gone'); b.style.setProperty('--d', 2 - i); });
+  vm.querySelector('.vm-lift')?.style.setProperty('--ly', '0px');
+  void vm.offsetWidth; requestAnimationFrame(() => vm.classList.remove('still'));
 }

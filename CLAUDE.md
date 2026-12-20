@@ -5,7 +5,7 @@ Read this file and README.md before changing anything.
 ## What this is
 
 A clickable demo of the MEDV customer app, made for the Hult Prize videos and pitch deck.
-MEDV puts a small medicine machine (24 small doors) inside partner pharmacies in Casablanca, so simple
+MEDV puts a medicine vending machine inside partner pharmacies in Casablanca, so simple
 non-prescription medicines can still be bought at night when the pharmacy is closed. The pharmacy owns the stock
 and the sale; MEDV rents the machine and the app.
 
@@ -21,7 +21,7 @@ It is a demo: no real payment, no real machine, no partner pharmacy, no real sal
 python3 -m http.server 8000          # from the repository root, then open http://localhost:8000/
 python3 tools/build_sw.py            # after EVERY change: rewrites sw.js (offline file list + version). Commit sw.js too.
 npm i --no-save puppeteer-core       # once, for the tests (needs Google Chrome; set CHROME=/path/to/chrome if not found)
-node tools/test/journey.mjs http://localhost:8000/ test-shots/   # full journey FR, dark, Arabic: 29 screenshots, exit 1 on errors
+node tools/test/journey.mjs http://localhost:8000/ test-shots/   # full journey FR, dark, Arabic: 30 screenshots, exit 1 on errors
 node tools/test/desktop.mjs http://localhost:8000/ test-shots/   # desktop panel and phone frame
 node tools/test/offline.mjs http://localhost:8000/ test-shots/   # service worker and offline map
 node tools/test/fallback.mjs http://localhost:8000/ test-shots/  # WebGL switched off: the flat street sketch must show
@@ -34,6 +34,17 @@ Useful links for checks: `?map=sketch` forces the flat fallback map, `?lite=1` f
 
 Look at the screenshots yourself after visual changes (open the PNG files). Do not add `test-shots/` to git.
 Under 900 px wide the app fills the screen like a phone; from 900 px a phone frame shows with a journey panel beside it.
+
+## The machine (version 5)
+
+The team works with a vending machine with a lift, not a cabinet of doors (no "door" anywhere in the app).
+Glass front, 6 shelves of 5 spiral lanes (`LANES` in `js/kit.js`). Each lane holds many boxes of the same product,
+so many people can buy the same medicine one after another. A lift brings one box down to the lit tray at the bottom.
+Beside the glass: a screen, a QR reader, a contactless card reader, a slot for notes and coins, a slot that prints the leaflet.
+The app shows the boxes left in each machine (`stockOf` in `js/screens.js`: example stock minus boxes held or taken).
+Three ways to pay: in the app (then a QR code and a 6-digit PIN), by card at the machine, or in cash at the machine
+(the box is held 30 minutes). Three ways to get the leaflet: always in the app, by email (opens the person's own email
+app, MEDV sends nothing), or printed by the machine. All of it is a demo and says so.
 
 ## Rules that must not be broken
 
@@ -90,14 +101,15 @@ then `prep.py`, then tippecanoe:
 then `pack.py medv.mbtiles map/t`, `routes.py <overture_dir> js/mapdata.js`, and `python3 tools/map4/sketch.py` (fallback street sketch).
 `tools/map` is the older version 3 map. `tools/build_preview.py` only builds the claude.ai preview copy: ignore it.
 
-## State on 20 December 2026 (version 4)
+## State on 20 December 2026 (version 5, in progress)
 
 Done and tested in headless Chrome (French, English, Arabic, light, dark, desktop, offline, no errors):
 welcome slides; home with live 3D map hero; symptom index; product pages with real photos; pharmacist questions with
-stop and ask results; demo checkout; wallet-style pass with a real QR code; hold-to-open door; done screen with rating;
+stop and ask results; checkout with three ways to pay and three ways to get the leaflet; wallet-style pass with a real QR code and PIN;
+at the machine: scan, pay by card or cash, the lift brings the box down; done screen with the leaflet and rating;
 map tab with real pharmacies, example machines, place sheets, walking route with steps, walking simulation, arrival,
 Google Maps hand-off; boxes and history; profile (language, theme, day or night scenario, sounds, vibration, reset);
-FAQ, privacy, credits; desktop presentation panel with 8 journeys and video mode; install and offline.
+FAQ, privacy, credits; desktop presentation panel with 9 journeys and video mode; install and offline.
 
 Not tested on a real Android phone yet.
 
