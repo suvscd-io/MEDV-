@@ -25,6 +25,8 @@ node tools/test/journey.mjs http://localhost:8000/ test-shots/   # full journey 
 node tools/test/desktop.mjs http://localhost:8000/ test-shots/   # desktop panel and phone frame
 node tools/test/offline.mjs http://localhost:8000/ test-shots/   # service worker and offline map
 node tools/test/fallback.mjs http://localhost:8000/ test-shots/  # WebGL switched off: the flat street sketch must show
+node tools/test/phones.mjs http://localhost:8000/ test-shots/    # 360x780 and 412x915, FR and AR, notch and gesture bar: 44 px targets, cut text, overflow
+node tools/test/back.mjs http://localhost:8000/                  # Android back button: closes one thing at a time, leaves only from home
 node tools/test/i18n-check.mjs                                   # texts in 3 languages, banned words, emojis
 ```
 
