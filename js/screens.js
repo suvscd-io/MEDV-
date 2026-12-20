@@ -8,9 +8,16 @@ import * as M from './map.js';
 import { S, save, night, activeOrder, API } from './state.js';
 import qrcode from '../vendor/qrcode.js';
 
-const { PLACES, PHARMA, MACHINES, DUTIES } = M;
+const { PLACES, PHARMA, MACHINES, DUTIES, TOWNS } = M;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const street = id => { const s = PLACES[id].street; return esc(lang === 'ar' ? (s.ar || s.fr) : (s.fr || s.ar)) || t('theStreet'); };
+// The district or town of a place (from open data), shown after the street
+const area = id => { const a = PLACES[id].area, v = a && (lang === 'ar' ? (a.ar || a.fr) : (a.fr || a.ar)); return v ? esc(v) : ''; };
+const where = id => { const s = street(id), a = area(id); return a && !s.includes(a) ? `${s}, ${a}` : s; };
+const line = id => dist(Math.round(PLACES[id].line / 100) * 100);
+// "6 min walk", or the distance when it is too far to walk
+const walkTxt = id => PLACES[id].far ? line(id) : `${PLACES[id].walk} ${t('min')} ${t('walkMin')}`;
+const duty1 = () => M.nearest(DUTIES, 1)[0];
 const isDuty = id => DUTIES.includes(id);
 const hhmm = d => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-MA' : lang === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }).format(d);
 const eta = min => hhmm(new Date(Date.now() + min * 60000));
@@ -56,16 +63,23 @@ const prodRow = k => `<button class="row" data-a="product" data-v="${k}"><span c
 const prodCard = k => `<button class="pc" data-a="product" data-v="${k}"><span class="pf">${thumb(k)}</span><b>${pname(k)}</b><span class="num">${money(P[k].price)}</span></button>`;
 const machRow = id => {
   const p = PLACES[id], duty = isDuty(id);
-  return `<button class="row" data-a="place" data-v="${id}"><span class="ri">${duty ? crossIc(18) : heart(22)}</span><span class="rt"><b>${t(duty ? 'dutyT' : 'machineT')} ${tag()}</b><span>${street(id)}</span></span><span class="tm"><b class="num">${p.walk}</b><span>${t('min')}</span></span></button>`;
+  const tm = p.far ? `<span class="tm"><b class="num" style="font-size:17px">${line(id)}</b></span>` : `<span class="tm"><b class="num">${p.walk}</b><span>${t('min')}</span></span>`;
+  return `<button class="row" data-a="place" data-v="${id}"><span class="ri">${duty ? crossIc(18) : heart(22)}</span><span class="rt"><b>${t(duty ? 'dutyT' : 'machineT')} ${tag()}</b><span>${where(id)}</span></span>${tm}</button>`;
 };
 const stockLv = n => n >= 8 ? 3 : n >= 3 ? 2 : n > 0 ? 1 : 0;
 // Boxes left in a machine: the example stock, minus boxes held for someone (30 minutes) or already taken
+// Machines a, b, c have the stock written in the catalogue; the other example machines get a fixed made-up stock from their name.
+const seed = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+const baseStock = (k, m) => {
+  const arr = P[k]?.stock, i = MACHINES.indexOf(m); if (!arr || i < 0) return 0;
+  if (i < arr.length) return arr[i];
+  const h = seed(k + ':' + m) % 100; return h < 14 ? 0 : 1 + (h % 12);
+};
 export const stockOf = (k, m) => {
-  const base = P[k]?.stock?.[MACHINES.indexOf(m)] || 0, now = Date.now();
+  const base = baseStock(k, m), now = Date.now();
   return Math.max(0, base - S.orders.filter(o => o.k === k && o.mach === m && (o.status === 'done' || o.until > now)).length);
 };
-const byWalk = ids => [...ids].sort((a, b) => PLACES[a].walk - PLACES[b].walk);
-const bestMach = k => byWalk(MACHINES).find(m => stockOf(k, m) > 0);
+const bestMach = k => M.nearest(MACHINES).find(m => stockOf(k, m) > 0);
 const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, RM() ? Math.min(ms, 80) : ms));
 const pinFmt = p => `${String(p).slice(0, 3)} ${String(p).slice(3)}`;
@@ -153,23 +167,23 @@ export const SCR = {
 
   /* Home: the city is the canvas */
   home: () => {
-    const n = night(), a = PLACES.a, o = activeOrder();
+    const n = night(), hid = M.heroId(), a = PLACES[hid], o = activeOrder();
     return { tab: 'home', cls: 'clear', map: 'hero', html: `
       <div class="hero-sp"><button class="hero-go" data-a="tab" data-v="map" aria-label="${t('tapMap')}"></button>
         <div class="hero-t"><div class="row1">${logo(92)}<button class="ib" data-a="push" data-v="search" aria-label="${t('search')}">${icon('search', 19, 2)}</button></div>
-          <p class="k">${t(n ? 'heroNightP' : 'heroDayP')}</p><h1 class="ttl">${n ? t('heroNightH', { d: dist(a.m) }) : t('heroDayH')}</h1></div></div>
+          <p class="k">${t(n ? 'heroNightP' : 'heroDayP')}</p><h1 class="ttl">${n ? t('heroNightH', { d: a.far ? line(hid) : dist(a.m) }) : t('heroDayH')}</h1></div></div>
       <section class="sheet-top">
         <div class="grab"></div>
         ${o ? `<button class="row in" data-a="push" data-v="pass" style="padding-inline:var(--pad);border-bottom:1px solid var(--line)"><span class="ri" style="background:var(--btn);color:var(--btntx)">${icon('pass', 20)}</span><span class="rt"><b>${t('yourBox')}, ${pname(o.k)}</b><span>${t(o.status !== 'ready' ? 'preparing' : o.paid ? 'orderReady' : 'heldShort')}, ${street(o.mach)}</span></span><span class="rr">${icon('chev', 18)}</span></button>` : ''}
-        <div class="near"><div class="nt"><div class="big num">${a.walk}<small>${t('min')} ${t('walkMin')}</small></div><p>${t('nearMach', { s: street('a') })} ${tag()}</p></div>
-          <button class="btn sm" data-a="route" data-v="a">${icon('walk', 18, 2)}${t('directions')}</button></div>
+        <div class="near"><div class="nt"><div class="big num">${a.far ? line(hid) : `${a.walk}<small>${t('min')} ${t('walkMin')}</small>`}</div><p>${t('nearMach', { s: where(hid) })} ${tag()}</p></div>
+          <button class="btn sm" data-a="route" data-v="${hid}">${icon('walk', 18, 2)}${t('directions')}</button></div>
         <div class="hr"></div>
         <div class="in" style="margin-top:30px"><h2 class="ttl m">${t('whatsWrong')}</h2><p class="p" style="margin-top:8px">${t(n ? 'whatsWrongL' : 'whatsWrongDayL')}</p></div>
         <div class="sym">${SYM.map(s => `<button data-a="push" data-v="sym" data-x="${s.id}"><span class="si">${sv(SYMIC[s.id], 24)}</span><b>${t(s.k)}</b><em class="num">${s.p.length}</em></button>`).join('')}</div>
         <div class="sec"><div class="sech"><h2 class="h2">${t(n ? 'railNight' : 'railDay')}</h2><button data-a="push" data-v="search">${t('seeAll')}</button></div>
           <div class="rail">${RAIL.map(prodCard).join('')}</div></div>
         <div class="sec"><div class="sech"><h2 class="h2">${t('nearYou')}</h2><button data-a="tab" data-v="map">${t('fMach')}</button></div>
-          <div class="list">${[...MACHINES, ...DUTIES].map(machRow).join('')}</div></div>
+          <div class="list">${[...M.nearest(MACHINES, 3), ...M.nearest(DUTIES, 2)].map(machRow).join('')}</div></div>
         <div class="in sec"><p class="fine">${t('homeFine')} ${t('exampleNote')}</p></div>
       </section>`,
       mount: el => {
@@ -202,7 +216,7 @@ export const SCR = {
   /* Product page */
   product: p => {
     const k = p.k, x = P[k], lf = LEAF[k] || {}, cat = CATS.find(c => c.id === x.cat);
-    const ms = byWalk(MACHINES), best = bestMach(k) || ms[0];
+    const best = bestMach(k), ms = [...new Set([...M.nearest(MACHINES, 3), ...(best ? [best] : [])])];
     return { html: `${bar(pname(k))}
       <div class="phero" style="--tint:${packTint(k)}"><div class="bx">${pack(k, 300)}</div></div>
       <div class="pbody reveal">
@@ -212,7 +226,7 @@ export const SCR = {
         <div class="blk"><h3>${t('whatFor')}</h3><p>${L(x.for)}</p>${doseCard(lf)}
           <button class="row lfopen" data-a="push" data-v="leaflet" data-x='${JSON.stringify({ k })}'><span class="ri">${icon('text', 20)}</span><span class="rt"><b>${t('readFull')}</b><span>${lf.gen ? t('readFullGen') : t('readFullMed', { d: lf.date })}</span></span><span class="rr">${icon('chev', 18)}</span></button></div>
         ${x.ask?.length ? `<div class="blk"><h3>${t('askFirstIf')}</h3><ul>${x.ask.map(a => `<li>${L(a)}</li>`).join('')}</ul></div>` : ''}
-        <div class="blk"><h3>${t('stockNear')}</h3><div class="stock">${ms.map(m => { const n = stockOf(k, m); return `<button class="row" data-a="place" data-v="${m}"><span class="ri">${heart(20)}</span><span class="rt"><b>${street(m)}</b><span>${PLACES[m].walk} ${t('min')} ${t('walkMin')}, ${n ? t('inStock', { n }) : t('outStock')}</span></span><span class="rr"><span class="bars l${stockLv(n)}"><i></i><i></i><i></i></span></span></button>`; }).join('')}</div>
+        <div class="blk"><h3>${t('stockNear')}</h3><div class="stock">${ms.map(m => { const n = stockOf(k, m); return `<button class="row" data-a="place" data-v="${m}"><span class="ri">${heart(20)}</span><span class="rt"><b>${where(m)}</b><span>${walkTxt(m)}, ${n ? t('inStock', { n }) : t('outStock')}</span></span><span class="rr"><span class="bars l${stockLv(n)}"><i></i><i></i><i></i></span></span></button>`; }).join('')}</div>
           <p class="fine" style="margin-top:8px">${t('exampleList')}</p></div>
         <div class="blk"><p class="fine">${t('packNote')}</p></div>
       </div>
@@ -274,11 +288,11 @@ export const SCR = {
     const k = p.k, x = P[k] || {}, nm = k ? pname(k) : '';
     const R = {
       ok: { g: sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 40, 2.2), T: t('okT'), L: t('okL'), b: `<button class="btn w" data-a="checkout" data-v="${k}">${t('continuePay', { p: money(x.price || 0) })}</button>` },
-      ask: { g: icon('phone', 38, 1.8), T: t('askT'), L: `${p.why ? `<b style="color:var(--tx)">${t(p.why)}.</b> ` : ''}${t('askL')}`, b: `<button class="btn w" data-a="push" data-v="call" data-x="${k}">${t('callPh')}</button><button class="btn w ghost" data-a="place" data-v="d">${t('dutyT')}</button>` },
-      stop: { g: icon('info', 40, 1.8), T: t('stopT'), L: t('stopL'), b: `<a class="btn w" href="tel:141">${t('call141')}</a><button class="btn w ghost" data-a="place" data-v="d">${t('dutyT')}</button>`, sos: true },
-      no: { g: icon('cross', 34, 1.8), T: t('noT', { name: nm }), L: t('noL'), b: `<button class="btn w" data-a="push" data-v="call" data-x="${k}">${t('callPh')}</button><button class="btn w ghost" data-a="place" data-v="d">${t('dutyT')}</button>` },
+      ask: { g: icon('phone', 38, 1.8), T: t('askT'), L: `${p.why ? `<b style="color:var(--tx)">${t(p.why)}.</b> ` : ''}${t('askL')}`, b: `<button class="btn w" data-a="push" data-v="call" data-x="${k}">${t('callPh')}</button><button class="btn w ghost" data-a="place" data-v="${duty1()}">${t('dutyT')}</button>` },
+      stop: { g: icon('info', 40, 1.8), T: t('stopT'), L: t('stopL'), b: `<a class="btn w" href="tel:141">${t('call141')}</a><button class="btn w ghost" data-a="place" data-v="${duty1()}">${t('dutyT')}</button>`, sos: true },
+      no: { g: icon('cross', 34, 1.8), T: t('noT', { name: nm }), L: t('noL'), b: `<button class="btn w" data-a="push" data-v="call" data-x="${k}">${t('callPh')}</button><button class="btn w ghost" data-a="place" data-v="${duty1()}">${t('dutyT')}</button>` },
       yes: { g: sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 40, 2.2), T: t('phYes'), L: t('okL'), b: `<button class="btn w" data-a="checkout" data-v="${k}">${t('continuePay', { p: money(x.price || 0) })}</button>` },
-      advice: { g: crossIc(34), T: t('adviceT'), L: t('adviceL', { d: dist(PLACES.d.m) }), b: `<button class="btn w" data-a="route" data-v="d">${t('directions')}</button><a class="btn w ghost" href="${M.gmaps(PLACES.d.lat, PLACES.d.lon)}" target="_blank" rel="noopener">${t('openGmaps')}</a>` }
+      advice: (() => { const d = duty1(), x = PLACES[d]; return { g: crossIc(34), T: t('adviceT'), L: t('adviceL', { d: x.far ? line(d) : dist(x.m) }), b: `<button class="btn w" data-a="route" data-v="${d}">${t('directions')}</button><a class="btn w ghost" href="${M.gmaps(x.lat, x.lon, x.far ? 'driving' : 'walking')}" target="_blank" rel="noopener">${t('openGmaps')}</a>` }; })()
     }[p.kind] || {};
     if (p.kind === 'ok' || p.kind === 'yes') return { html: `${bar()}<div class="res ok">${okView(k, p)}<div class="grow"></div><div class="btns">${R.b}</div></div>` };
     return { html: `${bar()}<div class="res reveal"><div class="glyph">${R.g || ''}</div><h1 class="ttl">${R.T}</h1><p class="lead">${R.L}</p>
@@ -398,7 +412,7 @@ export const SCR = {
   done: () => ({ html: `${bar()}<div class="res reveal"><div class="glyph" style="background:none">${heartBig()}</div>
       <h1 class="ttl">${t(night() ? 'doneT' : 'doneTday')}</h1><p class="lead">${t('doneL')}</p>${S.orders[0] ? leafletBlock(S.orders[0]) : ''}
       <div class="sec" style="margin-top:28px"><p class="k">${t('howWasIt')}</p><div class="rate">${['rate1', 'rate2', 'rate3'].map((r, i) => `<button class="${S.rate === i ? 'on' : ''}" data-rate="${i}">${t(r)}</button>`).join('')}</div></div>
-      <div class="sec" style="margin-top:26px;padding:16px 18px;border-radius:20px;background:var(--fill)"><b>${t('worseT')}</b><p class="p" style="margin-top:4px">${t('worseL', { d: dist(PLACES.d.m) })}</p></div>
+      <div class="sec" style="margin-top:26px;padding:16px 18px;border-radius:20px;background:var(--fill)"><b>${t('worseT')}</b><p class="p" style="margin-top:4px">${t('worseL', { d: PLACES[duty1()].far ? line(duty1()) : dist(PLACES[duty1()].m) })}</p></div>
       <div class="grow"></div><div class="btns"><button class="btn w" data-a="tab" data-v="home">${t('backHome')}</button></div></div>`,
     mount: el => el.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', () => { S.rate = +b.dataset.rate; save(); el.querySelectorAll('[data-rate]').forEach(x => x.classList.toggle('on', x === b)); API.haptic(8); })) }),
 
@@ -489,7 +503,7 @@ export const SCR = {
       <div class="blk"><h3>${t('crArt')}</h3><p class="p">${t('crArtL')}</p></div></div>`, mount: barScroll }),
 
   faq: () => ({ html: `${bar(t('faqT'))}<div class="in reveal"><h1 class="ttl">${t('faqT')}</h1>${[1, 2, 3, 4, 5].map(i => `<div class="blk"><h3 style="font-size:17px;color:var(--tx);font-weight:600">${t('f' + i + 'q')}</h3><p class="p">${t('f' + i + 'a')}</p></div>`).join('')}</div>`, mount: barScroll }),
-  privacy: () => ({ html: `${bar(t('privacy'))}<div class="in reveal"><h1 class="ttl">${t('privacy')}</h1><p class="lead">${t('privL')}</p><div class="blk"><ul>${[1, 2, 3, 4, 5].map(i => `<li>${t('priv' + i)}</li>`).join('')}</ul></div></div>`, mount: barScroll }),
+  privacy: () => ({ html: `${bar(t('privacy'))}<div class="in reveal"><h1 class="ttl">${t('privacy')}</h1><p class="lead">${t('privL')}</p><div class="blk"><ul>${[1, 2, 3, 6, 4, 5].map(i => `<li>${t('priv' + i)}</li>`).join('')}</ul></div></div>`, mount: barScroll }),
   about: () => ({ html: `${bar(t('about'))}<div class="in reveal" style="padding-top:10px">${logo(140)}<h1 class="ttl" style="margin-top:24px">${t('ob1T')}</h1><p class="lead">${t('aboutL')}</p><p class="fine" style="margin-top:20px">${t('wnote')}</p></div>`, mount: barScroll })
 };
 
@@ -501,13 +515,13 @@ export function checkout(k, mach) {
   let m = mach && stockOf(k, mach) > 0 ? mach : bestMach(k), pay = ['app', 'card', 'cash'].includes(S.pay) ? S.pay : 'app';
   let mail = !!S.lfMail, paper = S.lfPaper !== false, email = S.email || '';
   const ok = () => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
-  const avail = () => byWalk(MACHINES).filter(id => stockOf(k, id) > 0);
+  const avail = () => M.nearest(MACHINES).filter(id => stockOf(k, id) > 0).slice(0, 5);
   const opt = (v, ic, a, b) => `<button class="opt${pay === v ? ' on' : ''}" data-pay="${v}" role="radio" aria-checked="${pay === v}"><span class="oi">${ic}</span><span class="rt"><b>${a}</b><span>${b}</span></span><i class="rd" aria-hidden="true"></i></button>`;
   const chip = (key, on, label, locked) => `<button class="lfc${on ? ' on' : ''}" data-lf="${key}" role="checkbox" aria-checked="${on}"${locked ? ' aria-disabled="true"' : ''}><span class="cbx">${tick(13)}</span>${label}</button>`;
   const html = () => `<div class="grab" style="margin-top:2px"></div>
     <div class="co-hd"><h2 class="h2">${t('orderT')}</h2><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
     <div class="co-row"><span class="th co-th">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${L(x.sub)}</span></span><b class="num co-pr">${money(x.price)}</b></div>
-    <button class="co-row" data-mach style="width:100%"><span class="ri">${heart(20)}</span><span class="rt"><b>${street(m)}</b><span>${PLACES[m].walk} ${t('min')} ${t('walkMin')}, ${t('inStock', { n: stockOf(k, m) })}</span></span>${avail().length > 1 ? `<span class="co-ch">${t('changeMach')}</span>` : ''}</button>
+    <button class="co-row" data-mach style="width:100%"><span class="ri">${heart(20)}</span><span class="rt"><b>${where(m)}</b><span>${walkTxt(m)}, ${t('inStock', { n: stockOf(k, m) })}</span></span>${avail().length > 1 ? `<span class="co-ch">${t('changeMach')}</span>` : ''}</button>
     <p class="k co-k">${t('payH')}</p>
     <div class="opts" role="radiogroup" aria-label="${t('payH')}">${opt('app', '<span class="cardmini"></span>', t('payInApp'), t('cardEnding'))}${opt('card', icon('nfc', 22, 1.9), t('payAtCard'), t('payAtCardL'))}${opt('cash', icon('cash', 22), t('payAtCash'), t('payAtCashL'))}</div>
     <p class="k co-k">${t('leafletH')}</p>
@@ -584,6 +598,11 @@ function leafletBlock(o) {
 }
 
 /* ---------- Map screen controller ---------- */
+function statsHtml(id) {
+  const x = PLACES[id], duty = isDuty(id), open = `<div><b>${t('openNow')}</b><span>${duty ? t('night') : night() ? t('open24') : t('day')}</span></div>`;
+  return x.far ? `<div class="stats" data-stats style="grid-template-columns:1fr 1fr"><div><b class="num">${line(id)}</b><span>${t('lineL')}</span></div>${open}</div>`
+    : `<div class="stats" data-stats><div><b class="num">${x.walk} ${t('min')}</b><span>${t('walkMin')}</span></div><div><b class="num">${dist(x.m)}</b><span>${t('distL')}</span></div>${open}</div>`;
+}
 function mapScreen(el, p) {
   const sh = el.querySelector('[data-sheet]'), mb = sh.querySelector('.mb'), ui = el.querySelector('.mapui');
   const H = () => el.clientHeight;
@@ -611,18 +630,25 @@ function mapScreen(el, p) {
   };
   const VIEWS = {
     list: v => {
-      const f = v.f, ph = PHARMA.slice(0, 8);
-      return `<div class="in"><h2 class="h2">${t('nearbyT')}</h2></div><div class="list" style="margin-top:6px">
-        ${f === 'all' || f === 'mach' ? MACHINES.map(machRow).join('') : ''}${f === 'all' || f === 'duty' ? DUTIES.map(machRow).join('') : ''}
+      const f = v.f, ph = PHARMA.slice(0, 8), live = M.isLive();
+      const ms = f === 'mach' ? M.nearest(MACHINES, 10) : f === 'all' ? M.nearest(MACHINES, 4) : [];
+      const ds = f === 'duty' ? M.nearest(DUTIES, 8) : f === 'all' ? M.nearest(DUTIES, 2) : [];
+      const towns = [['region', t('regionAll')], ...TOWNS.map(w => [w.id, esc(lang === 'ar' ? w.ar : w.fr)])];
+      return `<div class="in"><div class="nh"><h2 class="h2">${t('nearbyT')}</h2><button class="poschip${live ? ' live' : ''}" data-chip><i class="pdot" aria-hidden="true"></i>${t(live ? 'locate' : 'posDemo')}</button></div></div>
+        <div class="list" style="margin-top:6px">${[...ms, ...ds].map(machRow).join('')}
         ${f === 'all' || f === 'ph' ? ph.map(x => `<button class="row" data-ph="${x.id}"><span class="ri">${crossIc(16)}</span><span class="rt"><b>${esc(x.name)}</b><span>${t('realPh')}, ${t('notPartner').toLowerCase()}</span></span><span class="tm"><b class="num" style="font-size:17px">${dist(x.m)}</b></span></button>`).join('') : ''}</div>
+        <div class="in"><div class="posrow${live ? ' live' : ''}"><i class="pdot" aria-hidden="true"></i><div class="rt"><b>${t(live ? 'posLive' : 'posDemo')}</b><span>${live ? t('posLiveL', { m: dist(Math.max(5, Math.round(M.accuracy() / 5) * 5)) }) : t('posDemoL')}</span>
+          ${M.isSketch() ? '' : `<button class="btn sm${live ? ' ghost' : ''}" data-pos>${t(live ? 'backDemo' : 'useMyPos')}</button>`}</div></div></div>
+        ${M.isSketch() ? '' : `<div class="in towns"><h3 class="h2" style="font-size:19px">${t('regionT')}</h3><div class="tw">${towns.map(([id, n]) => `<button data-town="${id}">${n}</button>`).join('')}</div><p class="fine">${t('regionL')}</p></div>`}
         <div class="in" style="margin-top:14px"><p class="fine">${t('exampleNote')} ${t('phDataL')}</p></div>`;
     },
     place: v => {
-      const id = v.id, x = PLACES[id], duty = isDuty(id), gm = M.gmaps(x.lat, x.lon);
+      const id = v.id, x = PLACES[id], duty = isDuty(id), gm = M.gmaps(x.lat, x.lon, x.far ? 'driving' : 'walking');
       const prods = Object.keys(P).filter(k => P[k].stock && stockOf(k, id) > 0);
-      return `<div class="in"><div class="pl-h"><div style="min-width:0"><p class="k">${tag()}</p><h2 class="ttl m" style="margin-top:8px">${t(duty ? 'dutyT' : 'machineT')}</h2><p class="p" style="margin-top:4px">${street(id)}</p></div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
-        <div class="stats"><div><b class="num">${x.walk} ${t('min')}</b><span>${t('walkMin')}</span></div><div><b class="num">${dist(x.m)}</b><span>${t('distL')}</span></div><div><b>${t('openNow')}</b><span>${duty ? t('night') : night() ? t('open24') : t('day')}</span></div></div>
-        <div class="btns two" style="margin-top:18px"><button class="btn" data-route="${id}">${icon('walk', 18, 2)}${t('directions')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div>
+      return `<div class="in"><div class="pl-h"><div style="min-width:0"><p class="k">${tag()}</p><h2 class="ttl m" style="margin-top:8px">${t(duty ? 'dutyT' : 'machineT')}</h2><p class="p" style="margin-top:4px">${where(id)}</p></div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
+        ${statsHtml(id)}
+        ${x.far ? `<p class="p" style="margin-top:16px"><b style="color:var(--tx)">${t('farT')}.</b> ${t('farL', { d: line(id) })}</p><div class="btns" style="margin-top:14px"><a class="btn" href="${gm}" target="_blank" rel="noopener">${t('gmapsGo')}${icon('ext', 16)}</a></div>`
+        : `<div class="btns two" style="margin-top:18px"><button class="btn" data-route="${id}">${icon('walk', 18, 2)}${t('directions')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div>`}
         ${duty ? `<p class="p" style="margin-top:22px">${t('dutyOpen')}. ${t('dutySheetL')}</p><p class="fine" style="margin-top:12px">${t('dutyNote')}</p>`
         : `<div style="margin-top:26px"><p class="k">${t('inThisMachine')}</p><div class="thumbs" style="margin-top:12px">${prods.map(k => `<button data-a="product" data-v="${k}"><span class="tb">${thumb(k)}</span>${pname(k)}<em class="num">${t('inStock', { n: stockOf(k, id) })}</em></button>`).join('')}</div></div>
            <div class="list" style="margin:14px 0 0">${[['lock', 'inPharmacy'], ['clock', 'cooled'], ['card', 'cashless']].map(([ic, k]) => `<div class="row" style="min-height:52px"><span class="ri" style="background:none">${icon(ic, 20)}</span><span class="rt"><b style="font-size:15.5px">${t(k)}</b></span></div>`).join('')}</div>
@@ -639,6 +665,7 @@ function mapScreen(el, p) {
       const id = v.id, x = PLACES[id], duty = isDuty(id), gm = M.gmaps(x.lat, x.lon);
       return `<div class="in"><div class="pl-h"><div><p class="k">${t(duty ? 'dutyT' : 'machineT')}, ${street(id)}</p><div class="big num" style="margin-top:8px">${x.walk}<small>${t('min')} ${t('walkMin')}</small></div><p class="p" style="margin-top:6px">${dist(x.m)}, ${t('arriveAt', { t: eta(x.walk) })}</p></div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
         <div class="btns two" style="margin-top:18px"><button class="btn" data-nav="${id}">${t('startWalk')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div>
+        ${M.isLive() ? `<button class="link simlink" data-sim="${id}">${t('simulate')}</button>` : ''}
         <p class="k" style="margin-top:26px">${t('stepsT')}</p><div class="steps">${stepRows(id)}</div><p class="fine" style="margin-top:10px">${t('routeNote')}</p></div>`;
     },
     nav: v => `<div class="in navbot"><div><div class="big num" data-nl>${PLACES[v.id].walk}<small>${t('min')}</small></div><p class="p" data-nd>${dist(PLACES[v.id].m)}</p></div><button class="btn sm red" data-endnav>${t('endNav')}</button></div>`,
@@ -653,18 +680,31 @@ function mapScreen(el, p) {
     API.haptic(6);
     if (kind === 'pharmacy') { const x = PHARMA.find(q => q.id === id); show({ v: 'ph', id }, 0); M.camera({ center: [x.lon, x.lat], zoom: 17, pitch: 56 }, { duration: 1100, padding: lastPad }); return; }
     M.clearRoute(); show({ v: 'place', id }, 1); M.camera(M.CAM.place(id), { duration: 1200, padding: lastPad });
+    // From your real position the walk is first estimated, then measured on the streets
+    if (PLACES[id].est && !PLACES[id].far) M.ensureRoute(id).then(q => { if (q && view.v === 'place' && view.id === id) { const st = mb.querySelector('[data-stats]'); if (st) st.outerHTML = statsHtml(id); } });
   };
-  const openRoute = id => {
+  let routeTok = 0;
+  const openRoute = async id => {
+    const x = PLACES[id], tok = ++routeTok;
+    if (x.far) return openPlace(isDuty(id) ? 'duty' : 'machine', id);
+    if (!x.route) {
+      const slow = setTimeout(() => API.toast(t('routing')), 300);
+      const q = await M.ensureRoute(id); clearTimeout(slow);
+      if (tok !== routeTok || !el.isConnected) return;
+      if (!q) { API.toast(t('routeNone')); return openPlace(isDuty(id) ? 'duty' : 'machine', id); }
+    }
     show({ v: 'route', id }, 1); M.select(id);
     M.fitRoute(id, lastPad); M.showRoute(id, { delay: 500 });
   };
-  const startNav = id => {
+  const startNav = (id, simulate) => {
+    const live = M.isLive() && !simulate;
     API.haptic(12); show({ v: 'nav', id }, 0);
     ui.querySelector('.msearch').style.display = 'none'; ui.querySelector('.chips').style.display = 'none';
     const top = document.createElement('div'); top.className = 'navtop'; top.innerHTML = `<div class="ar">${sv(TURN.go, 30, 2)}</div><div><b class="num" data-d></b><span data-s></span></div>`; ui.appendChild(top);
-    const sim = document.createElement('span'); sim.className = 'sim'; sim.textContent = t('simWalk'); ui.appendChild(sim);
+    const sim = document.createElement('span'); sim.className = 'sim'; sim.textContent = t(live ? 'liveWalk' : 'simWalk'); ui.appendChild(sim);
     const x = PLACES[id]; let last = -2;
     run = M.startNav(id, st => {
+      if (st.rerouted) { last = -2; API.toast(t('rerouted')); }
       if (st.step !== last) {
         last = st.step; const s = st.step === -1 ? null : x.steps[st.step];
         top.querySelector('.ar').innerHTML = sv(s ? TURN[s.t || 'S'] || TURN.S : TURN.end, 30, 2.2);
@@ -680,20 +720,44 @@ function mapScreen(el, p) {
         API.haptic([20, 50, 20]); API.sound('ready');
         setTimeout(() => { run = null; view = { v: 'arrived', id }; mb.innerHTML = `<div class="mv">${VIEWS.arrived(view)}</div>`; sheet.set(0); API.syncBack?.(); }, 600);
       }
+    }, { live });
+  };
+  // Your real position: asked only after saying what it is for, and kept on this phone
+  const askLocate = () => {
+    if (M.isSketch()) { API.toast(t('locSketch')); return; }
+    API.modal(`<div class="grab" style="margin-top:2px"></div><div class="locask"><span class="li">${icon('target', 26)}</span><h2 class="h2">${t('locT')}</h2><p class="p">${t('locL')}</p><p class="fine">${t('locL2')}</p>
+      <div class="btns"><button class="btn w" data-go>${t('useMyPos')}</button><button class="btn w ghost" data-no>${t('notNow')}</button></div></div>`, card => {
+      card.querySelector('[data-no]').onclick = () => API.closeModal();
+      card.querySelector('[data-go]').onclick = () => {
+        const pr = M.locate(); API.closeModal(); API.toast(t('locWait'));
+        pr.then(r => {
+          if (r === 'live') { API.toast(t('locOn')); API.haptic(10); if (el.isConnected && view.v === 'list') M.camera(M.CAM.you(), { duration: 1400, padding: lastPad }); }
+          else API.toast(t({ outside: 'locOut', denied: 'locDenied', sketch: 'locSketch' }[r] || 'locNone'));
+        });
+      };
     });
   };
+  const offHere = M.onHere(() => {
+    if (!el.isConnected) return;
+    if (view.v === 'list') { const y = mb.scrollTop; mb.innerHTML = `<div class="mv">${VIEWS.list(view)}</div>`; mb.scrollTop = y; }
+    else if (view.v === 'place') { const st = mb.querySelector('[data-stats]'); if (st) st.outerHTML = statsHtml(view.id); }
+  });
   el.addEventListener('click', e => {
     const b = e.target.closest('button, a'); if (!b) return;
     if (b.dataset.f) { el.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b)); show({ v: 'list', f: b.dataset.f }, 1); API.haptic(6); M.camera(M.CAM.explore(), { duration: 900 }); return; }
     if (b.dataset.ph) return openPlace('pharmacy', b.dataset.ph);
     if (b.dataset.route) return openRoute(b.dataset.route);
     if (b.dataset.nav) return startNav(b.dataset.nav);
+    if (b.dataset.sim) return startNav(b.dataset.sim, true);
+    if (b.dataset.chip !== undefined) { if (M.isLive()) M.camera(M.CAM.you(), { duration: 1000, padding: lastPad }); else askLocate(); return; }
+    if (b.dataset.pos !== undefined) { if (M.isLive()) { M.useDemo(); M.camera(M.CAM.explore(), { duration: 1200, padding: lastPad }); } else askLocate(); return; }
+    if (b.dataset.town) { API.haptic(6); M.camera(b.dataset.town === 'region' ? M.CAM.region() : M.CAM.town(b.dataset.town), { duration: 1800, padding: lastPad }); return; }
     if (b.dataset.place) return openPlace('machine', b.dataset.place);
     if (b.dataset.endnav !== undefined) { M.stopNav(); M.clearRoute(); show({ v: 'list', f: 'all' }, 0); M.camera(M.CAM.explore(), { duration: 1000 }); return; }
     if (b.dataset.close !== undefined) { M.clearRoute(); M.stopNav(); show({ v: 'list', f: view.f || 'all' }, 0); M.camera(M.CAM.explore(), { duration: 1000 }); return; }
     const a = b.dataset.a;
     if (a === 'place' && !e.defaultPrevented) { e.stopPropagation(); return openPlace(isDuty(b.dataset.v) ? 'duty' : 'machine', b.dataset.v); }
-    if (a === 'locate') { M.camera(M.CAM.you(), { duration: 1000 }); API.toast(t('outOfArea')); }
+    if (a === 'locate') { if (M.isLive()) M.camera(M.CAM.you(), { duration: 1000, padding: lastPad }); else askLocate(); }
     if (a === 'pitch') b.textContent = M.togglePitch() ? '2D' : '3D';
     if (a === 'north') M.north();
   });
@@ -712,7 +776,7 @@ function mapScreen(el, p) {
     else if (p.ph && PHARMA.find(x => x.id === p.ph)) openPlace('pharmacy', p.ph);
     else { show({ v: 'list', f: p.f || 'all' }, 0); }
   });
-  el._unmount = () => { M.stopNav(); M.clearRoute(); M.select(null); API.onMapPick = null; API.screenBack = null; };
+  el._unmount = () => { offHere(); M.stopNav(); M.clearRoute(); M.select(null); API.onMapPick = null; API.screenBack = null; };
 }
 function stepText(s, id, short) {
   const raw = s ? (lang === 'ar' ? (s.ar || s.fr) : (s.fr || s.ar)) || '' : '', nm = esc(raw);
@@ -734,7 +798,7 @@ function okView(k, p) {
   return `<div class="seal" aria-hidden="true"><i></i><i></i><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="40"/><path d="m27 43 10 10 20-21" pathLength="1"/></svg></div>
     <h1 class="ttl">${p.kind === 'yes' ? t('phYes') : t('okT')}</h1><p class="lead">${t('okL')}</p>
     ${rows.length ? `<p class="k ckh">${t('yourAnswers')}</p><div class="checks">${rows.map(([a, b], i) => `<div class="ck" style="--i:${i}"><span class="cm">${tick(15)}</span><span class="ct"><b>${a}</b>${b ? `<span>${b}</span>` : ''}</span></div>`).join('')}</div>` : ''}
-    <div class="okbox" style="--i:${rows.length}"><span class="th">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${heart(15)} ${t('machineT')}, ${street(m)}, ${PLACES[m].walk} ${t('min')} ${t('walkMin')}, ${t('inStock', { n: stockOf(k, m) })}</span></span><b class="num pr">${money(x.price)}</b></div>`;
+    <div class="okbox" style="--i:${rows.length}"><span class="th">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${heart(15)} ${t('machineT')}, ${where(m)}, ${walkTxt(m)}, ${t('inStock', { n: stockOf(k, m) })}</span></span><b class="num pr">${money(x.price)}</b></div>`;
 }
 
 /* ---------- Small pieces ---------- */

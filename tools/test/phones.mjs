@@ -22,7 +22,8 @@ const audit = pg => pg.evaluate(() => {
   const vis = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && r.bottom > 0 && r.top < H && !e.closest('[hidden], .dim, .tabs.hide'); };
   const name = e => (e.getAttribute('aria-label') || e.textContent || e.getAttribute('class') || e.tagName).trim().replace(/\s+/g, ' ').slice(0, 34);
   for (const e of document.querySelectorAll('#app button, #app a, #app input, #app [data-a]')) {
-    if (!vis(e) || e.closest('.maplibregl-ctrl, .sk-mks') || (document.querySelector('.modal.on') && !e.closest('.modal'))) continue;
+    // elements that cannot receive a tap (the map pins on the home screen, where the map only shows) need no touch target
+    if (!vis(e) || e.closest('.maplibregl-ctrl, .sk-mks') || getComputedStyle(e).pointerEvents === 'none' || (document.querySelector('.modal.on') && !e.closest('.modal'))) continue;
     const r = e.getBoundingClientRect(); if (r.width >= 44 && r.height >= 44) continue;
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     if (cx < 0 || cx > W || cy < 0 || cy > H) continue;
@@ -60,7 +61,8 @@ const SCREENS = [
   ['machine-pay', `q('[data-scan]').click()`, 2200], ['machine-take', `q('[data-pay=cash]').click()`, 9000],
   ['done', `API.replace('done')`, 1500], ['map', `API.tab('map')`, 3000], ['place', `API.tab('map', { place: 'a' })`, 2800],
   ['route', `API.tab('map', { route: 'b' })`, 3000], ['walk', `q('[data-nav]').click()`, 3500], ['pharmacy', `API.tab('map', { ph: '${'f0c80406'}' })`, 2600],
-  ['boxes', `API.tab('orders')`], ['profile', `API.tab('me')`], ['profile-end', `q('.scr').scrollTo(0, 9999)`, 700], ['search', `API.go('search', { q: '' })`],
+  ['place-far', `API.tab('map', { place: 'jadida' })`, 2800], ['loc-ask', `q('[data-close]').click(); setTimeout(() => q('.fab[data-a=locate]').click(), 1200)`, 2600],
+  ['boxes', `API.closeModal(true); API.tab('orders')`], ['profile', `API.tab('me')`], ['profile-end', `q('.scr').scrollTo(0, 9999)`, 700], ['search', `API.go('search', { q: '' })`],
   ['faq', `API.go('faq')`], ['credits', `API.go('credits')`]
 ];
 for (const [key, [w, h]] of Object.entries(SIZES)) {
