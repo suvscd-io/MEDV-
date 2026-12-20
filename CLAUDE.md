@@ -119,6 +119,9 @@ Launch (`launch()` in `js/app.js`, `.launch` in `css/app.css`): at each start, t
 the heart slides into its place while "med" opens beside it, then the app opens in a circle from the heart (about 2 s, a tap skips it).
 Not on the very first start (the welcome screen animates the logo), still logo with reduced motion. The desktop panel replays it ("Opening the app").
 Screens with `dark: true` keep the phone's status bar dark (`syncBar`), `bar` sets its exact colour.
+Page changes use View Transitions: only the screen, the tab bar and the phone's clock and camera are captured, and on the desktop the
+transition is cut to the phone's rounded screen (`clipVT` in `js/app.js`), so a sliding page never shows outside the phone. Tab screens
+(no top bar) fade their content under the clock once scrolled (`.scr.tabbed::before`).
 
 Map modes (set by each screen's `map` field): `hero` on Home (route to the nearest machine, slow orbit), `explore` on the Map tab, none elsewhere (map hidden).
 The map tab hides the tab bar while a place, route or walk is open. The Arabic home camera is mirrored so the machine sits away from the title.

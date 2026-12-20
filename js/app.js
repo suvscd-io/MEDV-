@@ -122,11 +122,17 @@ function swap(def, keepScroll) {
   if (keepScroll && y) el.scrollTop = y;
   syncBack();
 }
+// Desktop phone frame: cut the page-change overlay to the phone's rounded screen
+function clipVT() {
+  if (innerWidth < 900) { html.style.removeProperty('--vtc'); return; }
+  const r = app.getBoundingClientRect();
+  html.style.setProperty('--vtc', `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round ${getComputedStyle(app).borderTopLeftRadius})`);
+}
 function render(dir, keepScroll) {
   const def = build();
   API.closeModal(true);
   if (dir && document.startViewTransition && !reduced()) {
-    html.classList.add('vt-' + dir);
+    clipVT(); html.classList.add('vt-' + dir);
     try {
       const tr = document.startViewTransition(() => swap(def));
       tr.ready.catch(() => {}); // a second tap can skip the first transition: that is fine
