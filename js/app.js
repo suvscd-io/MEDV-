@@ -206,7 +206,7 @@ function renderIntro() {
     <div class="lsw" role="group" aria-label="Language">${[['fr', 'Français'], ['en', 'English'], ['ar', 'العربية']].map(([v, l]) => `<button data-a="set" data-k="lang" data-v="${v}" class="${S.lang === v ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="jl">${[['welcome', 'j1'], ['night', 'j2'], ['day', 'j3'], ['map', 'j8'], ['child', 'j4'], ['danger', 'j5'], ['no', 'j6'], ['door', 'j7']].map(([v, k]) => `<button data-a="journey" data-v="${v}"><span>${t(k)}</span><i></i></button>`).join('')}</div>
     <div class="ctr"><button data-a="video">${t('videoMode')}</button><button data-a="dk">${t(dark ? 'lightBtn' : 'darkBtn')}</button></div>
-    <div class="iqr"><div class="qrbox">${qrSvg(INSTALL_URL, 'M')}</div><p>${t('scanInstall')}<br><span style="opacity:.6;direction:ltr;unicode-bidi:isolate">suvscd-io.github.io/MEDV-</span></p></div>
+    ${INSTALL_URL ? `<div class="iqr"><div class="qrbox">${qrSvg(INSTALL_URL, 'M')}</div><p>${t('scanInstall')}<br><span style="opacity:.6;direction:ltr;unicode-bidi:isolate">${INSTALL_URL.replace(/^https:\/\/|\/$/g, '')}</span></p></div>` : ''}
     <p class="wnote">${t('wnote')}</p>`;
   $('#vexit').textContent = t('exitVideo');
 }

@@ -30,10 +30,17 @@ export const placeLL = id => PLACES[id] ? [PLACES[id].lon, PLACES[id].lat] : nul
 export const gmaps = (lat, lon) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=walking`;
 
 /* ---------- Tiles and glyphs: packed files read with fetch (works offline and in sandboxed frames) ---------- */
+// The claude.ai preview serves only text and media files, so its copy (tools/build_preview.py) ships these
+// binary files as base64 inside small JSON files and sets this to true.
+const BIN_AS_JSON = false;
+const b64 = s => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s).buffer; const t = atob(s), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u.buffer; };
+const getBin = url => BIN_AS_JSON
+  ? fetch(url.replace(/\.(bin|pbf)$/, '.json')).then(r => r.ok ? r.json() : null).then(j => j ? b64(j.b64) : null)
+  : fetch(url).then(r => r.ok ? r.arrayBuffer() : null);
 const packs = new Map();
 const packOf = (z, x, y) => z <= 13 ? 'base' : z === 14 ? `14-${x}-${y}` : `14-${x >> 1}-${y >> 1}`;
 function pack(name) {
-  if (!packs.has(name)) packs.set(name, fetch(`map/t/${name}.bin`).then(r => r.ok ? r.arrayBuffer() : null).then(buf => {
+  if (!packs.has(name)) packs.set(name, getBin(`map/t/${name}.bin`).then(buf => {
     const idx = new Map();
     if (buf) {
       const dv = new DataView(buf), n = dv.getUint32(0, true);
@@ -63,8 +70,8 @@ function protocol() {
     if (m) {
       const dir = GLYPH_DIR[decodeURIComponent(m[1]).split(',')[0]] || 'noto500';
       if (!GLYPH_HAVE[dir].split(' ').includes(m[2])) return { data: new ArrayBuffer(0) };
-      const r = await fetch(`map/glyphs/${dir}/${m[2]}-${m[3]}.pbf`);
-      return { data: r.ok ? await r.arrayBuffer() : new ArrayBuffer(0) };
+      const buf = await getBin(`map/glyphs/${dir}/${m[2]}-${m[3]}.pbf`).catch(() => null);
+      return { data: buf || new ArrayBuffer(0) };
     }
     throw new Error('MEDV map: unknown resource');
   });

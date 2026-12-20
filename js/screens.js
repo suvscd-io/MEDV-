@@ -73,7 +73,7 @@ const stockLv = n => n >= 5 ? 3 : n >= 2 ? 2 : n > 0 ? 1 : 0;
 
 /* ---------- QR codes (real, encoded with qrcode-generator, MIT) ---------- */
 export function qrSvg(text, ecc = 'M') {
-  const q = qrcode(0, ecc); q.addData(text); q.make();
+  let q; try { q = qrcode(0, ecc); q.addData(text); q.make(); } catch (e) { return `<svg viewBox="0 0 1 1" role="img" aria-label="QR"><rect width="1" height="1" fill="#fff"/></svg>`; }
   const n = q.getModuleCount(); let d = '';
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
   return `<svg viewBox="-1 -1 ${n + 2} ${n + 2}" shape-rendering="crispEdges" role="img" aria-label="QR"><rect x="-1" y="-1" width="${n + 2}" height="${n + 2}" fill="#fff"/><path d="${d}" fill="#0E1133"/></svg>`;
