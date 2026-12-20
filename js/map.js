@@ -104,6 +104,10 @@ const phData = { type: 'FeatureCollection', features: PHARMA.map((p, i) => ({ ty
 const OCEAN = { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [-7.6585, 33.6165] } };
 const OCEAN_NAME = { fr: 'Océan Atlantique', en: 'Atlantic Ocean', ar: 'المحيط الأطلسي' };
 let gradP = 1, walkedP = 0, rtlOK = false;
+// Lite mode for slow phones: flat buildings, lower tilt, no slow orbit, fewer pixels. Decided once, then remembered.
+const Q = new URLSearchParams(location.search);
+let lite = Q.get('lite') === '1' || (Q.get('lite') !== '0' && (localStorage.getItem('medv4lite') === '1' || (navigator.deviceMemory > 0 && navigator.deviceMemory <= 2)));
+export const isLite = () => lite;
 const caseGrad = c => gradP >= 1 ? c : ['case', ['<=', ['line-progress'], gradP], c, 'rgba(0,0,0,0)'];
 function routeGradient(c) {
   const col = ['interpolate', ['linear'], ['line-progress'], 0, c.route0, 0.35, c.route, 1, c.route];
@@ -163,7 +167,9 @@ export function style(theme = 'light', lang = 'fr') {
       ...roads,
       { id: 'rail', type: 'line', source: 'osm', 'source-layer': 'roads', minzoom: 12, filter: ['match', ['get', 'k'], ['rail', 'tram'], true, false],
         paint: { 'line-color': c.rail, 'line-width': Z(12, 0.7, 16, 1.8, 18, 3), 'line-dasharray': [2.5, 2] } },
-      { id: 'bld', type: 'fill-extrusion', source: 'osm', 'source-layer': 'buildings', minzoom: 15,
+      { id: 'bld-flat', type: 'fill', source: 'osm', 'source-layer': 'buildings', minzoom: 15, layout: { visibility: lite ? 'visible' : 'none' },
+        paint: { 'fill-color': c.b2, 'fill-outline-color': c.b3, 'fill-opacity': fade(15) } },
+      { id: 'bld', type: 'fill-extrusion', source: 'osm', 'source-layer': 'buildings', minzoom: 15, layout: { visibility: lite ? 'none' : 'visible' },
         paint: { 'fill-extrusion-color': ['interpolate', ['linear'], ['get', 'h'], 4, c.b1, 18, c.b2, 50, c.b3],
           'fill-extrusion-height': ['interpolate', ['cubic-bezier', 0.2, 0.8, 0.2, 1], ['zoom'], 15, 0, 15.9, ['get', 'h']],
           'fill-extrusion-base': 0, 'fill-extrusion-opacity': theme === 'dark' ? 0.94 : 0.9, 'fill-extrusion-vertical-gradient': true } },
@@ -194,9 +200,12 @@ export function style(theme = 'light', lang = 'fr') {
 }
 
 /* ---------- The map ---------- */
-let map = null, onPick = () => {}, label = () => '', orbitId = 0, navRun = null, drawId = 0;
+let map = null, sk = null, mapBox = null, onPick = () => {}, label = () => '', orbitId = 0, navRun = null, drawId = 0;
 const cur = { theme: 'light', lang: 'fr' }, mk = {};
 export const getMap = () => map;
+/** true once a map is on screen: the 3D map, or the flat fallback sketch */
+export const ready = () => !!(map || sk);
+export const isSketch = () => !!sk;
 
 function phImage(theme) {
   const c = PAL[theme], s = 2, n = 44 * s, cv = document.createElement('canvas');
@@ -211,42 +220,72 @@ function phImage(theme) {
 }
 function el(cls, html, tag = 'div') { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; }
 
+const youEl = () => el('mk-you', '<i class="h"></i><i class="cone"></i><i class="d"></i>');
+function placeEl(id) {
+  const duty = DUTIES.includes(id), b = el(`mk ${duty ? 'mk-d' : 'mk-m'}`, duty
+    ? '<span class="pin"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 3.5h6v5.5h5.5v6H15v5.5H9V15H3.5V9H9z" fill="currentColor"/></svg><i class="moon"></i></span><span class="tag"></span>'
+    : `<span class="ring"></span><span class="pin">${heart(24)}</span><span class="tag"></span>`, 'button');
+  b.dataset.id = id; b.type = 'button';
+  b.addEventListener('click', e => { e.stopPropagation(); onPick({ kind: duty ? 'duty' : 'machine', id }); });
+  return b;
+}
 function addMarkers() {
-  mk.you = new (ML().Marker)({ element: el('mk-you', '<i class="h"></i><i class="cone"></i><i class="d"></i>'), pitchAlignment: 'map', rotationAlignment: 'map' }).setLngLat(YOU).addTo(map);
-  for (const id of [...MACHINES, ...DUTIES]) {
-    const duty = DUTIES.includes(id), b = el(`mk ${duty ? 'mk-d' : 'mk-m'}`, duty
-      ? '<span class="pin"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 3.5h6v5.5h5.5v6H15v5.5H9V15H3.5V9H9z" fill="currentColor"/></svg><i class="moon"></i></span><span class="tag"></span>'
-      : `<span class="ring"></span><span class="pin">${heart(24)}</span><span class="tag"></span>`, 'button');
-    b.dataset.id = id; b.type = 'button';
-    b.addEventListener('click', e => { e.stopPropagation(); onPick({ kind: duty ? 'duty' : 'machine', id }); });
-    mk[id] = new (ML().Marker)({ element: b, anchor: 'bottom' }).setLngLat(placeLL(id)).addTo(map);
-  }
+  mk.you = new (ML().Marker)({ element: youEl(), pitchAlignment: 'map', rotationAlignment: 'map' }).setLngLat(YOU).addTo(map);
+  for (const id of [...MACHINES, ...DUTIES]) mk[id] = new (ML().Marker)({ element: placeEl(id), anchor: 'bottom' }).setLngLat(placeLL(id)).addTo(map);
   relabel();
 }
 export function relabel() {
   for (const id of [...MACHINES, ...DUTIES]) {
-    const e = mk[id]?.getElement(); if (!e) continue;
+    const e = sk ? sk.el(id) : mk[id]?.getElement(); if (!e) continue;
     e.querySelector('.tag').textContent = label(id); e.setAttribute('aria-label', label(id, true));
   }
 }
-export function select(id) { for (const k of [...MACHINES, ...DUTIES]) mk[k]?.getElement().classList.toggle('on', k === id); }
-export function markersShown(v) { map?.getContainer().classList.toggle('no-mk', !v); }
+export function select(id) { if (sk) return sk.select(id); for (const k of [...MACHINES, ...DUTIES]) mk[k]?.getElement().classList.toggle('on', k === id); }
+export function markersShown(v) { mapBox?.classList.toggle('no-mk', !v); }
 
+function glOK() {
+  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
+}
+/* The flat street drawing (js/sketch.js), when the 3D map cannot start. Same screens, markers, routes and walk. */
+export async function initSketch(container, o = {}) {
+  if (map || sk || sketching) return; sketching = true;
+  Object.assign(cur, { theme: o.theme || cur.theme, lang: o.lang || cur.lang });
+  onPick = o.onPick || onPick; label = o.label || label; mapBox = container;
+  try {
+    const { makeSketch } = await import('./sketch.js');
+    sk = makeSketch(container, {
+      you: YOU, pharma: PHARMA, ids: [...MACHINES, ...DUTIES], theme: cur.theme, camera: o.camera || CAM.hero(),
+      youEl, placeEl, placeLL, route: id => PLACES[id].route, place: id => PLACES[id],
+      onPick: pk => onPick(pk), onRotate: o.onRotate
+    });
+    document.documentElement.classList.add('map-sketch');
+    relabel(); o.onReady?.();
+  } catch (e) { console.warn('map sketch unavailable', e); }
+}
+let sketching = false;
 export function initMap(container, o = {}) {
-  if (map || !window.maplibregl) return map;
-  protocol();
+  if (map || sk) return map;
+  mapBox = container;
   Object.assign(cur, { theme: o.theme || 'light', lang: o.lang || 'fr' });
   onPick = o.onPick || onPick; label = o.label || label;
+  if (!window.maplibregl || Q.get('map') === 'sketch' || !glOK()) { initSketch(container, o); return null; }
+  protocol();
   try {
     if (ML().getRTLTextPluginStatus?.() === 'unavailable') ML().setRTLTextPlugin(new URL('vendor/rtl-text.js', document.baseURI).href, cur.lang !== 'ar').catch(() => {});
   } catch (e) { /* Arabic map labels then fall back to Latin names */ }
   const s = o.camera || CAM.hero();
-  map = new (ML().Map)({
-    container, style: style(cur.theme, cur.lang), center: s.center, zoom: s.zoom, pitch: s.pitch, bearing: s.bearing,
-    maxBounds: [[-7.735, 33.52], [-7.54, 33.655]], minZoom: 11.5, maxZoom: 19, maxPitch: 72, attributionControl: false,
-    pixelRatio: Math.min(devicePixelRatio || 1, 2), fadeDuration: 220, dragRotate: true, touchPitch: true,
-    canvasContextAttributes: { antialias: true }, validateStyle: false
-  });
+  try {
+    map = new (ML().Map)({
+      container, style: style(cur.theme, cur.lang), center: s.center, zoom: s.zoom, pitch: s.pitch, bearing: s.bearing,
+      maxBounds: [[-7.735, 33.52], [-7.54, 33.655]], minZoom: 11.5, maxZoom: 19, maxPitch: 72, attributionControl: false,
+      pixelRatio: Math.min(devicePixelRatio || 1, lite ? 1.5 : 2), fadeDuration: 220, dragRotate: true, touchPitch: true,
+      canvasContextAttributes: { antialias: !lite }, validateStyle: false
+    });
+  } catch (e) {
+    console.warn('3D map unavailable, drawing the street sketch instead', e?.message || e);
+    try { map?.remove(); } catch (er) { /* nothing to clean */ }
+    map = null; initSketch(container, o); return null;
+  }
   map.on('styleimagemissing', e => { if (/^ph-(light|dark)$/.test(e.id) && !map.hasImage(e.id)) map.addImage(e.id, phImage(e.id.slice(3)), { pixelRatio: 2 }); });
   const pickPh = e => { const f = e.features?.[0]; if (f) onPick({ kind: 'pharmacy', id: f.properties.id }); };
   for (const l of ['ph-icon', 'ph-dot']) {
@@ -267,25 +306,27 @@ export function initMap(container, o = {}) {
   return map;
 }
 function restyle() { if (map) map.setStyle(style(cur.theme, cur.lang), { diff: true }); }
-export function setTheme(t) { if (t !== cur.theme) { cur.theme = t; restyle(); } }
+export function setTheme(t) { if (t !== cur.theme) { cur.theme = t; sk?.setTheme(t); restyle(); } }
 export function setLang(l) {
   if (l === cur.lang) return;
   cur.lang = l; restyle(); relabel();
   if (l === 'ar' && ML()?.getRTLTextPluginStatus?.() === 'deferred') try { ML().setRTLTextPlugin(new URL('vendor/rtl-text.js', document.baseURI).href, false).catch(() => {}); } catch (e) {}
 }
-export const resize = () => map?.resize();
+export const resize = () => { map?.resize(); sk?.resize(); };
 
 /* ---------- Cameras ---------- */
 const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+const tilt = p => lite ? Math.min(p, 42) : p;
 export const CAM = {
   /* Right-to-left: mirror the picture so the machine sits on the side away from the title */
-  hero: () => { const a = placeLL('a'), th = bearing(YOU, a), b = cur.lang === 'ar' ? ((2 * th + 28 + 540) % 360) - 180 : -28; return { center: mid(YOU, a), zoom: 16.05, pitch: 62, bearing: b }; },
-  explore: () => ({ center: [YOU[0] + 0.0009, YOU[1] + 0.0002], zoom: 15.35, pitch: 50, bearing: -14 }),
-  place: id => ({ center: placeLL(id), zoom: 16.9, pitch: 58, bearing: -18 }),
-  you: () => ({ center: YOU, zoom: 16.4, pitch: 52, bearing: -14 })
+  hero: () => { const a = placeLL('a'), th = bearing(YOU, a), b = cur.lang === 'ar' ? ((2 * th + 28 + 540) % 360) - 180 : -28; return { center: mid(YOU, a), zoom: 16.05, pitch: tilt(62), bearing: b }; },
+  explore: () => ({ center: [YOU[0] + 0.0009, YOU[1] + 0.0002], zoom: 15.35, pitch: tilt(50), bearing: -14 }),
+  place: id => ({ center: placeLL(id), zoom: 16.9, pitch: tilt(58), bearing: -18 }),
+  you: () => ({ center: YOU, zoom: 16.4, pitch: tilt(52), bearing: -14 })
 };
 let camTok = 0;
 export function camera(c, o = {}) {
+  if (sk) return sk.camera(c, o);
   if (!map) return;
   stopOrbit();
   const tok = ++camTok, go = { ...c, duration: reduced() ? 0 : (o.duration ?? 1400), essential: true };
@@ -294,26 +335,55 @@ export function camera(c, o = {}) {
   if (o.fly === false || !go.duration) map.easeTo(go); else map.flyTo({ ...go, curve: 1.25 });
 }
 export function pad(p, dur = 0) {
+  if (sk) return sk.pad(p, dur);
   if (!map) return;
   if (map.isMoving()) { const tok = camTok; map.once('moveend', () => { if (tok === camTok && !map.isMoving()) map.easeTo({ padding: p, duration: reduced() ? 0 : 300 }); }); return; }
   ++camTok; map.easeTo({ padding: p, duration: reduced() ? 0 : dur });
 }
 export function startOrbit() {
-  stopOrbit(); if (!map || reduced()) return;
+  stopOrbit(); if (!map || reduced() || lite) return;
   const b0 = map.getBearing(), t0 = performance.now();
-  const step = t => { map.setBearing(b0 + Math.sin((t - t0) / 4200) * 8); orbitId = requestAnimationFrame(step); };
+  const step = t => { map.setBearing(b0 + Math.sin((t - t0) / 4200) * 8); probe(t); orbitId = requestAnimationFrame(step); };
   orbitId = requestAnimationFrame(step);
 }
-export function stopOrbit() { if (orbitId) cancelAnimationFrame(orbitId); orbitId = 0; }
+/* Frame rate check, once, on phones only, while the slow orbit makes the map draw every frame.
+   Under about 22 frames a second the map switches to lite mode for good on this phone.
+   Automated test browsers (navigator.webdriver) draw without a graphics chip: they keep the full map. */
+let probeT = null;
+const probing = () => !lite && innerWidth < 900 && !navigator.webdriver && Q.get('lite') !== '0' && !sessionStorage.getItem('medv4probed');
+function probe(t) {
+  if (!probing()) return;
+  if (!probeT) { probeT = { t0: t + 1500, n: 0 }; return; }
+  if (t < probeT.t0) return;
+  probeT.n++;
+  if (t - probeT.t0 > 3000) {
+    const fps = probeT.n / ((t - probeT.t0) / 1000);
+    try { sessionStorage.setItem('medv4probed', '1'); } catch (e) { /* private mode */ }
+    if (fps < 22) setLite(true, true);
+  }
+}
+/** Lite mode: flat buildings, lower tilt, no orbit, fewer pixels. */
+export function setLite(on, remember) {
+  lite = !!on;
+  if (remember) try { localStorage.setItem('medv4lite', lite ? '1' : '0'); } catch (e) { /* private mode */ }
+  if (!map) return;
+  if (lite) stopOrbit();
+  map.setLayoutProperty('bld', 'visibility', lite ? 'none' : 'visible');
+  map.setLayoutProperty('bld-flat', 'visibility', lite ? 'visible' : 'none');
+  try { map.setPixelRatio(Math.min(devicePixelRatio || 1, lite ? 1.5 : 2)); } catch (e) { /* older engine */ }
+  if (lite && map.getPitch() > 42) map.easeTo({ pitch: 42, duration: 600 });
+}
+export function stopOrbit() { if (orbitId) cancelAnimationFrame(orbitId); orbitId = 0; probeT = null; }
 export const isOrbiting = () => !!orbitId;
 export function fitRoute(id, sheetPad) {
+  if (sk) return sk.fitRoute(id, sheetPad);
   if (!map) return;
   stopOrbit(); ++camTok;
   if (sheetPad) map.jumpTo({ padding: sheetPad });
   const c = PLACES[id].route, b = new (ML().LngLatBounds)(c[0], c[0]);
   c.forEach(p => b.extend(p)); b.extend(YOU);
   const cam = map.cameraForBounds(b, { padding: { top: 36, bottom: 36, left: 40, right: 40 }, bearing: -12, maxZoom: 17.4 });
-  if (cam) map.flyTo({ center: cam.center, zoom: cam.zoom - 0.15, pitch: 44, bearing: -12, duration: reduced() ? 0 : 1500, essential: true, curve: 1.2 });
+  if (cam) map.flyTo({ center: cam.center, zoom: cam.zoom - 0.15, pitch: tilt(44), bearing: -12, duration: reduced() ? 0 : 1500, essential: true, curve: 1.2 });
 }
 
 /* ---------- Route drawing ---------- */
@@ -329,6 +399,7 @@ function paintRoute() {
   map.setPaintProperty('route-glow', 'line-opacity', (cur.theme === 'dark' ? 0.5 : 0.28) * Math.min(1, gradP * 1.4));
 }
 export function showRoute(id, o = {}) {
+  if (sk) return sk.showRoute(id, o);
   if (!map) return;
   cancelAnimationFrame(drawId); walkedP = 0;
   setRoute(id);
@@ -342,7 +413,7 @@ export function showRoute(id, o = {}) {
   };
   drawId = requestAnimationFrame(step);
 }
-export function clearRoute() { cancelAnimationFrame(drawId); gradP = 1; walkedP = 0; setRoute(null); }
+export function clearRoute() { if (sk) return sk.clearRoute(); cancelAnimationFrame(drawId); gradP = 1; walkedP = 0; setRoute(null); }
 
 /* ---------- Walking simulation (demo): the dot follows the real route ---------- */
 function along(p, d) {
@@ -353,6 +424,7 @@ function along(p, d) {
 }
 const headingAt = (p, d) => bearing(along(p, Math.max(0, d - 6)), along(p, Math.min(p.len, d + 22)));
 export function startNav(id, cb = () => {}, o = {}) {
+  if (sk) return sk.startNav(id, cb, o);
   stopNav(); stopOrbit();
   const p = PLACES[id]; if (!map || !p || !mk.you) return null;
   cancelAnimationFrame(drawId); setRoute(id); gradP = 1; walkedP = 0; paintRoute();
@@ -367,7 +439,7 @@ export function startNav(id, cb = () => {}, o = {}) {
     const ll = along(p, d), h = headingAt(p, d);
     hd = (hd + (((h - hd + 540) % 360) - 180) * 0.07 + 360) % 360;
     mk.you.setLngLat(ll); mk.you.setRotation(hd);
-    map.jumpTo({ center: ll, bearing: hd, pitch: 64, zoom: 17.6 });
+    map.jumpTo({ center: ll, bearing: hd, pitch: tilt(64), zoom: 17.6 });
     walkedP = Math.max(0.0001, d / p.len); paintRoute();
     const si = p.steps.findIndex(s => s.at > d + 1);
     cb({ d, left: Math.max(0, p.len - d), step: si, toNext: si === -1 ? Math.max(0, p.len - d) : p.steps[si].at - d, done: k >= 1 });
@@ -378,7 +450,13 @@ export function startNav(id, cb = () => {}, o = {}) {
   return navRun;
 }
 export function stopNav() {
+  if (sk) return sk.stopNav();
   navRun?.stop(); navRun = null; map?.getContainer().classList.remove('navving');
   if (mk.you) { mk.you.setLngLat(YOU); mk.you.setRotation(0); mk.you.getElement().classList.remove('nav'); }
   if (walkedP) { walkedP = 0; paintRoute(); }
 }
+
+/* ---------- Map buttons ---------- */
+export function north() { if (sk) return sk.north(); map?.easeTo({ bearing: 0, duration: 600 }); }
+/** 3D button: returns true when the map is now tilted */
+export function togglePitch() { if (!map) return false; const up = map.getPitch() <= 20; map.easeTo({ pitch: up ? tilt(58) : 0, duration: 700 }); return up; }

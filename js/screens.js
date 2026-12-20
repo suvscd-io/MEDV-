@@ -583,8 +583,8 @@ function mapScreen(el, p) {
     const a = b.dataset.a;
     if (a === 'place' && !e.defaultPrevented) { e.stopPropagation(); return openPlace(isDuty(b.dataset.v) ? 'duty' : 'machine', b.dataset.v); }
     if (a === 'locate') { M.camera(M.CAM.you(), { duration: 1000 }); API.toast(t('outOfArea')); }
-    if (a === 'pitch') { const m = M.getMap(); if (m) m.easeTo({ pitch: m.getPitch() > 20 ? 0 : 58, duration: 700 }); b.textContent = m && m.getPitch() > 20 ? '3D' : '2D'; }
-    if (a === 'north') M.getMap()?.easeTo({ bearing: 0, duration: 600 });
+    if (a === 'pitch') b.textContent = M.togglePitch() ? '2D' : '3D';
+    if (a === 'north') M.north();
   });
   API.onMapPick = pk => { if (view.v === 'nav') return; openPlace(pk.kind, pk.id); };
   API.onRotate = b => { const n = el.querySelector('.needle'); if (n) n.style.transform = `rotate(${-b}deg)`; };

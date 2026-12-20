@@ -82,7 +82,7 @@ function mapMode(mode, first) {
   mapEl.classList.toggle('dim', !mode);
   mapEl.style.pointerEvents = mode === 'explore' ? 'auto' : 'none';
   const changed = mode !== mapModeNow; mapModeNow = mode;
-  if (!M.getMap()) return;
+  if (!M.ready()) return;
   if (mode === 'hero') { M.markersShown(true); if (changed || first) { M.clearRoute(); heroCam(first); M.showRoute('a', { delay: first ? 900 : 500 }); M.select('a'); } }
   else if (mode === 'explore') { M.markersShown(true); if (changed) { M.stopOrbit(); M.clearRoute(); M.select(null); M.camera(M.CAM.explore(), { duration: 1300, padding: { top: 120, bottom: 180, left: 0, right: 0 } }); } }
   else M.stopOrbit();
@@ -218,18 +218,19 @@ function start() {
   const go = new URLSearchParams(location.search).get('go');
   stack = !S.onb ? [{ id: 'welcome', p: {} }] : go === 'map' ? [{ id: 'map', p: {} }] : go === 'orders' ? [{ id: 'orders' }] : [{ id: 'home' }];
   const dark = S.theme === 'dark' || (S.theme === 'auto' && night());
-  const mapNow = () => { if (M.getMap() || !window.maplibregl) return;
-    try {
-      M.initMap(mapEl, {
-        theme: dark ? 'dark' : 'light', lang: S.lang, camera: M.CAM.hero(),
-        label: (id, long) => { const p = M.PLACES[id]; return long ? `${t(M.DUTIES.includes(id) ? 'dutyT' : 'machineT')}, ${p.walk} ${t('min')}` : M.DUTIES.includes(id) ? t('example') : `${p.walk} ${t('min')}`; },
-        onPick: pk => API.onMapPick?.(pk),
-        onRotate: b => API.onRotate?.(b),
-        onReady: () => { const m = mapModeNow; mapModeNow = null; mapMode(m, true); }
-      });
-    } catch (e) { console.warn('map unavailable', e); }
-  };
-  if (window.maplibregl) mapNow(); else window.__mlReady = mapNow;
+  const mapOpts = () => ({
+    theme: S.theme === 'dark' || (S.theme === 'auto' && night()) ? 'dark' : 'light', lang: S.lang, camera: M.CAM.hero(),
+    label: (id, long) => { const p = M.PLACES[id]; return long ? `${t(M.DUTIES.includes(id) ? 'dutyT' : 'machineT')}, ${p.walk} ${t('min')}` : M.DUTIES.includes(id) ? t('example') : `${p.walk} ${t('min')}`; },
+    onPick: pk => API.onMapPick?.(pk),
+    onRotate: b => API.onRotate?.(b),
+    onReady: () => { const m = mapModeNow; mapModeNow = null; mapMode(m, true); }
+  });
+  const mapNow = () => { if (M.ready()) return; try { M.initMap(mapEl, mapOpts()); } catch (e) { console.warn('map unavailable', e); M.initSketch(mapEl, mapOpts()); } };
+  // No map library (file blocked or failed to load): draw the street sketch instead of an empty area
+  const sketchNow = () => { if (!M.ready()) M.initSketch(mapEl, mapOpts()); };
+  if (window.maplibregl) mapNow();
+  else if (window.__mlErr) sketchNow();
+  else { window.__mlReady = mapNow; window.__mlFail = sketchNow; setTimeout(() => { if (!window.maplibregl) sketchNow(); }, 15000); }
   applyTheme(); renderTabs(); renderIntro(); clock(); setInterval(clock, 20000);
   render(null);
   addEventListener('resize', () => { app.classList.toggle('desk', innerWidth >= 900); M.resize(); });

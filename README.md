@@ -38,6 +38,7 @@ This is a demo. There is no real payment, no real machine, no partner pharmacy a
 - `js/kit.js`: products, icons and product drawings
 - `js/map.js`: the map: our own day and night styles, 3D buildings, markers, cameras, route drawing and the walk
 - `js/mapdata.js`: places, pharmacies and walking routes (made by `tools/map4/routes.py`)
+- `js/sketch.js`, `js/mapsketch.js`: a flat drawing of the same real streets, shown when a phone cannot draw the 3D map (made by `tools/map4/sketch.py`)
 - `map/t/`: the Casablanca map tiles (made by `tools/map4/prep.py`, tippecanoe and `tools/map4/pack.py`)
 - `map/glyphs/`: the letters used for map labels
 - `vendor/`: MapLibre GL JS (map drawing), the Arabic text plugin and a QR code maker. Licences in `vendor/LICENSES.txt`
