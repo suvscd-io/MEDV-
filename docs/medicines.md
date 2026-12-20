@@ -33,3 +33,34 @@ Leaflet links: `https://base-donnees-publique.medicaments.gouv.fr/medicament/<CI
 Saline nose spray, oral rehydration salts, magnesium and multivitamin supplements, sun cream, thermometer, pregnancy test,
 masks, hand gel, heat patch, plasters, aloe vera gel: general advice written by the MEDV team, which sends people to the
 leaflet in the box. Prices are indicative, to be confirmed by the pharmacy.
+
+## Dose guard (when the next dose is possible)
+
+`DOSE` in `js/leaflets.js`. Only the numbers below, all from the official texts of the same products. Nothing is estimated.
+The guard counts the doses of the last 24 hours on the phone. It warns when a dose would be too early or over the maximum,
+but a dose already taken can still be logged (then the app shows the poison centre and 141).
+
+| Product | Who | Most at once | At least between doses | Most in 24 hours | Source |
+|---|---|---|---|---|---|
+| Paracetamol 500 mg | Adult, or child from 50 kg | 2 tablets (1 first, 2 only if 1 does not help) | 4 h | 6 tablets (3 g) | DOLIPRANE 500 mg patient leaflet |
+| Paracetamol 500 mg | Child 41 to 49 kg | 1 tablet | 4 h | 6 tablets | same |
+| Paracetamol 500 mg | Child 27 to 40 kg | 1 tablet | 6 h | 4 tablets | same |
+| Throat lozenges | Adult, child over 6 | 1 lozenge | 2 h ("2 to 3 hours") | 6 lozenges | STREPSILS MIEL CITRON, summary of product characteristics 4.2 |
+| Chewable antacid | Adult, teenager from 15 | 2 tablets | none given | 6 doses, 12 tablets | MAALOX 400 mg/400 mg, 4.2. Also 4.5: at least 2 hours between an antacid and any other medicine by mouth |
+| Vitamin C 1000 mg | Adult, child over 15 | 1 tablet | none given | 1 tablet, not late in the day | VITAMINE C UPSA 1000 mg, 4.2 |
+
+The paracetamol leaflet also says: liver problems, daily alcohol or Gilbert's syndrome, 4 tablets (2 g) a day at most.
+The app shows this as a note; it does not ask about it.
+
+## Night help (emergency numbers)
+
+Shown on the Night help screen (`SCR.help` in `js/screens.js`). Please check them with an official Moroccan source before the videos:
+I could not open an official Moroccan site from the build machine. Numbers and where they were found (20 December 2026):
+
+- 141: SAMU, medical emergencies ("Allô SAMU 141", launched by the Ministry of Health in March 2020; reported by Medias24 and Morocco World News).
+- 15: Civil Protection (accident, fire, rescue), as listed in the Marhaba 2026 emergency contacts of the Mohammed V Foundation.
+- 0801 000 180: Centre Anti Poison et de Pharmacovigilance du Maroc (CAPM), its "numéro économique", answered day and night
+  (CAPM publications; Medias24, 2017). The CAPM also lists an emergency line, 05 37 68 64 64. Website: www.capm.ma.
+
+The signs that need a doctor are the danger signs already asked before every medicine (question "Is any of these happening now?"),
+plus "not better, or worse, despite the medicine" (lozenge and antacid leaflets) and "too much medicine taken".

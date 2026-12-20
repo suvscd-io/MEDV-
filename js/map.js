@@ -674,6 +674,18 @@ async function walkGraph(a, b) {
   }
   return { X, Y, adj, streets, kx, ky };
 }
+// The nearest named street to a point, so the person can say where they are (Night help). Worked out on the phone.
+export async function streetAt(ll) {
+  const g = await walkGraph(ll, ll).catch(() => null); if (!g || !g.X.length) return null;
+  const x = ll[0] * 1e6, y = ll[1] * 1e6; let best = -1, bd = Infinity;
+  for (let i = 0; i < g.X.length; i++) {
+    const d = ((g.X[i] - x) * g.kx) ** 2 + ((g.Y[i] - y) * g.ky) ** 2; if (d >= bd) continue;
+    const a = g.adj[i]; let st = -1;
+    for (let j = 3; j < a.length; j += 4) if (a[j] >= 0) { st = a[j]; break; }
+    if (st >= 0) { bd = d; best = st; }
+  }
+  return best < 0 || bd > 150 * 150 ? null : { name: g.streets[best], m: Math.round(Math.sqrt(bd)) };
+}
 function snap(g, ll) {
   const x = ll[0] * 1e6, y = ll[1] * 1e6; let best = -1, bd = Infinity;
   for (let i = 0; i < g.X.length; i++) { const d = ((g.X[i] - x) * g.kx) ** 2 + ((g.Y[i] - y) * g.ky) ** 2; if (d < bd) { bd = d; best = i; } }

@@ -279,3 +279,43 @@ export const LEAF = {
     how: [['Appliquez en couche fine sur la peau, plusieurs fois par jour.', 'Apply a thin layer to the skin, several times a day.', 'ضع طبقة رقيقة على الجلد عدة مرات في اليوم.']],
     ask: [['Brûlure étendue, cloques, fièvre ou malaise : voyez un médecin', 'A large burn, blisters, fever or feeling unwell: see a doctor', 'حرق واسع، فقاعات، حمى أو توعك: راجع الطبيب']] }
 };
+
+// Dose guard: the dose rules of the official texts, for the medicines that have them. Nothing here is estimated.
+// Paracetamol: the patient leaflet of DOLIPRANE 500 mg above (by weight). Lozenges, antacid, vitamin C: section 4.2
+// (and 4.5 for the antacid) of the official summary of product characteristics of the same products, same public
+// database, read on 20 December 2026. per: most units at once. gap: hours at least between two doses (null: the text
+// gives none). day: most units in 24 hours, or most doses when doses is true (antacid: 6 doses, so 12 tablets at most).
+const T1 = ['1 comprimé', '1 tablet', 'قرص واحد'], T2 = ['2 comprimés', '2 tablets', 'قرصين'];
+export const DOSE = {
+  para: {
+    n: [T1, T2],
+    who: [
+      { id: 'a50', l: ['Adulte, ou enfant de 50 kg et plus', 'Adult, or child from 50 kg', 'بالغ، أو طفل من 50 كغ فما فوق'], per: 2, gap: 4, day: 6 },
+      { id: 'k41', l: ['Enfant de 41 à 49 kg', 'Child, 41 to 49 kg', 'طفل من 41 إلى 49 كغ'], per: 1, gap: 4, day: 6 },
+      { id: 'k27', l: ['Enfant de 27 à 40 kg', 'Child, 27 to 40 kg', 'طفل من 27 إلى 40 كغ'], per: 1, gap: 6, day: 4 }
+    ],
+    note: [
+      ['Adulte : 1 comprimé. Prenez-en 2 seulement si 1 ne soulage pas.', 'Adult: 1 tablet. Take 2 only if 1 does not help.', 'البالغ: قرص واحد. خذ قرصين فقط إذا لم يكفِ قرص واحد.'],
+      ['Maladie du foie, alcool tous les jours ou syndrome de Gilbert : 4 comprimés par jour au plus.', 'Liver problems, daily alcohol or Gilbert’s syndrome: 4 tablets a day at most.', 'قصور الكبد أو شرب الكحول يومياً أو متلازمة جيلبرت: 4 أقراص في اليوم كحد أقصى.'],
+      ['Ne prenez pas en même temps un autre médicament qui contient du paracétamol.', 'Do not take another medicine that contains paracetamol at the same time.', 'لا تأخذ في الوقت نفسه دواءً آخر يحتوي على الباراسيتامول.']
+    ]
+  },
+  lozenge: {
+    n: [['1 pastille', '1 lozenge', 'قرص استحلاب واحد']],
+    who: [{ id: 'a', l: ['Adulte, ou enfant de plus de 6 ans', 'Adult, or child over 6', 'بالغ، أو طفل فوق 6 سنوات'], per: 1, gap: 2, day: 6 }],
+    note: [['Espacez les prises de 2 à 3 heures. 6 pastilles par 24 heures au plus.', 'Leave 2 to 3 hours between doses. 6 lozenges in 24 hours at most.', 'اترك من ساعتين إلى 3 ساعات بين الجرعات. 6 أقراص خلال 24 ساعة كحد أقصى.']]
+  },
+  antacid: {
+    n: [T1, T2], doses: true,
+    who: [{ id: 'a', l: ['Adulte, ou adolescent à partir de 15 ans', 'Adult, or teenager from 15', 'بالغ، أو مراهق من 15 سنة'], per: 2, gap: null, day: 6 }],
+    note: [
+      ['1 à 2 comprimés quand ça brûle. 6 prises et 12 comprimés par jour au plus.', '1 to 2 tablets when it burns. 6 doses and 12 tablets a day at most.', 'قرص إلى قرصين عند الحرقة. 6 مرات و 12 قرصاً في اليوم كحد أقصى.'],
+      ['Gardez au moins 2 heures entre ce médicament et un autre médicament à avaler.', 'Keep at least 2 hours between this medicine and any other medicine you swallow.', 'اترك ساعتين على الأقل بين هذا الدواء وأي دواء آخر يُبلع.']
+    ]
+  },
+  vitc: {
+    n: [T1],
+    who: [{ id: 'a', l: ['Adulte, ou enfant de plus de 15 ans', 'Adult, or child over 15', 'بالغ، أو طفل فوق 15 سنة'], per: 1, gap: null, day: 1 }],
+    note: [['1 comprimé par jour. Évitez la fin de journée.', '1 tablet a day. Avoid late in the day.', 'قرص واحد في اليوم. تجنّب آخر النهار.']]
+  }
+};

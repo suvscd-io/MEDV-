@@ -63,7 +63,10 @@ const SCREENS = [
   ['route', `API.tab('map', { route: 'b' })`, 3000], ['walk', `q('[data-nav]').click()`, 3500], ['pharmacy', `API.tab('map', { ph: '${'f0c80406'}' })`, 2600],
   ['place-far', `API.tab('map', { place: 'jadida' })`, 2800], ['loc-ask', `q('[data-close]').click(); setTimeout(() => q('.fab[data-a=locate]').click(), 1200)`, 2600],
   ['boxes', `API.closeModal(true); API.tab('orders')`], ['profile', `API.tab('me')`], ['profile-end', `q('.scr').scrollTo(0, 9999)`, 700], ['search', `API.go('search', { q: '' })`],
-  ['faq', `API.go('faq')`], ['credits', `API.go('credits')`]
+  ['faq', `API.go('faq')`], ['credits', `API.go('credits')`],
+  ['help', `API.go('help')`, 1500], ['help-end', `q('.scr').scrollTo(0, 9999)`, 700],
+  ['dose', `S.dose = { para: { who: 'a50', log: [[Date.now() - 5400000, 1], [Date.now() - 600000, 2]] } }; API.go('dose', { k: 'para' })`, 1200],
+  ['dose-end', `q('.scr').scrollTo(0, 9999)`, 700], ['dose-antacid', `API.go('dose', { k: 'antacid' })`, 1200]
 ];
 for (const [key, [w, h]] of Object.entries(SIZES)) {
   if (only && only !== key) continue;

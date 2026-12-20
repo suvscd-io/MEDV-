@@ -1,9 +1,9 @@
-// MEDV screens (v4). Each screen returns { html, cls, tab, map, mount }.
+// MEDV screens (v5). Each screen returns { html, cls, tab, map, mount }.
 // Honesty rules: machines and duty pharmacies are examples on real streets; real pharmacies come from open data and are not partners.
 import { t, L, lang, money, dist } from './i18n.js';
 import { icon, logo, heart, heartPaths, P, CATS, questions, pname, LANES, laneName, laneOf } from './kit.js';
 import { pack, packTint, PCOL } from './packs.js';
-import { LEAF, PRICE_SRC } from './leaflets.js';
+import { LEAF, PRICE_SRC, DOSE } from './leaflets.js';
 import * as M from './map.js';
 import { S, save, night, activeOrder, API } from './state.js';
 import qrcode from '../vendor/qrcode.js';
@@ -83,6 +83,94 @@ const bestMach = k => M.nearest(MACHINES).find(m => stockOf(k, m) > 0);
 const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, RM() ? Math.min(ms, 80) : ms));
 const pinFmt = p => `${String(p).slice(0, 3)} ${String(p).slice(3)}`;
+
+/* ---------- Hold my box: the machine keeps one box for 30 minutes, with a live countdown everywhere ---------- */
+const HOLD = 30 * 60000;
+// A ring and the minutes left; app.js updates every [data-until] each second
+export const holdLeft = o => `<span class="hold" data-until="${o.until}" style="--p:${Math.max(0, Math.min(1, (o.until - Date.now()) / HOLD)).toFixed(3)}"><i aria-hidden="true"></i><b class="num" data-left>${fmtLeft(Math.max(0, o.until - Date.now()))}</b></span>`;
+const heldHere = (k, m) => { const o = activeOrder(); return o && o.k === k && o.mach === m ? o : null; };
+
+/* ---------- Dose guard: when the next dose is possible, from the official dose rules (DOSE in leaflets.js) ---------- */
+const HR = 3600e3;
+export function doseOf(k) {
+  const R = DOSE[k]; if (!R) return null;
+  S.dose = S.dose || {};
+  const g = S.dose[k] = S.dose[k] || { who: R.who[0].id, log: [] };
+  const who = R.who.find(w => w.id === g.who) || R.who[0], now = Date.now();
+  const log = g.log.filter(([ts]) => now - ts < 24 * HR).sort((a, b) => a[0] - b[0]);
+  const cnt = e => R.doses ? 1 : e[1], used = log.reduce((s, e) => s + cnt(e), 0);
+  let next = now;
+  if (log.length && who.gap) next = Math.max(next, log[log.length - 1][0] + who.gap * HR);
+  // The 24-hour maximum: wait until enough of the oldest doses are more than 24 hours old
+  if (used + 1 > who.day) { let c = used; for (const e of log) { c -= cnt(e); if (c + 1 <= who.day) { next = Math.max(next, e[0] + 24 * HR); break; } } }
+  // More than the leaflet allows in the last 24 hours: too many at once, too close together, or too many in all
+  let over = used > who.day || log.some(e => e[1] > who.per);
+  if (who.gap) for (let i = 1; i < log.length; i++) if (log[i][0] - log[i - 1][0] < who.gap * HR - 60000) over = true;
+  return { R, g, who, log, used, next, ok: next <= now + 30000, over };
+}
+const dur = ms => { const m = Math.max(1, Math.ceil(ms / 60000)), h = Math.floor(m / 60); return h ? `${h} ${t('hShort')} ${String(m % 60).padStart(2, '0')}` : `${m} ${t('min')}`; };
+// A reminder in the person's own calendar: Google Calendar on Android, a calendar file elsewhere. The event says only "next dose possible".
+function remindHref(ts) {
+  const f = d => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''), title = t('dgEvent');
+  if (/Android/i.test(navigator.userAgent)) return { href: `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${f(ts)}/${f(ts + 600000)}`, ext: true };
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MEDV//demo//FR', 'BEGIN:VEVENT', `UID:${ts}@medv-demo`, `DTSTAMP:${f(Date.now())}`, `DTSTART:${f(ts)}`, `DTEND:${f(ts + 600000)}`,
+    `SUMMARY:${title}`, 'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  return { href: 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics), ext: false };
+}
+function doseBody(k) {
+  const st = doseOf(k), { R, who } = st, lf = LEAF[k], now = Date.now();
+  const last = st.log[st.log.length - 1], full = st.used >= who.day;
+  const p = st.ok ? 1 : last ? Math.max(0, Math.min(1, (now - last[0]) / Math.max(1, st.next - last[0]))) : 0;
+  const rem = st.ok ? null : remindHref(st.next);
+  return `<div class="dg-hd"><span class="th">${thumb(k)}</span><div style="min-width:0"><p class="k">${t('dgT')}</p><h1 class="ttl m">${pname(k)}</h1></div></div>
+    <p class="p" style="margin-top:12px">${t('dgL')}</p>
+    ${st.over ? `<div class="dg-over"><b>${t('dgOver')}</b><p>${t('dgOverL')}</p><div class="btns two"><a class="btn sm" href="tel:0801000180" dir="ltr">0801 000 180</a><a class="btn sm ghost" href="tel:141">141</a></div></div>` : ''}
+    ${R.who.length > 1 ? `<p class="k" style="margin-top:22px">${t('dgWho')}</p><div class="opts dg-who" role="radiogroup" aria-label="${t('dgWho')}">${R.who.map(w => `<button class="opt${w === who ? ' on' : ''}" data-who="${w.id}" role="radio" aria-checked="${w === who}"><span class="rt"><b>${L(w.l)}</b></span><i class="rd" aria-hidden="true"></i></button>`).join('')}</div>` : `<p class="k" style="margin-top:14px">${L(who.l)}</p>`}
+    <div class="dg-ring ${st.ok ? 'ok' : 'wait'}" style="--p:${p.toFixed(3)}" role="status">
+      <i class="dg-arc" aria-hidden="true"></i>
+      <div class="dg-c">${st.ok ? `<span class="dg-ic">${icon('check', 26, 2.4)}</span>` : ''}<b>${st.ok ? t('dgNow') : t('dgWait', { h: `<span class="num">${hhmm(new Date(st.next))}</span>` })}</b><span>${st.ok ? t('dgNowL', { n: L(R.n[who.per - 1]) }) : full ? t('dgFull') : t('dgWaitL', { d: dur(st.next - now) })}</span></div>
+    </div>
+    <div class="dg-pips" aria-hidden="true">${Array.from({ length: who.day }, (_, i) => `<i class="${i < st.used ? 'on' : ''}"></i>`).join('')}${st.used > who.day ? Array.from({ length: st.used - who.day }, () => '<i class="on x"></i>').join('') : ''}</div>
+    <p class="fine dg-cnt">${t('dgCount', { n: st.used, m: who.day })}${R.doses ? ` (${t('dgDoses')})` : ''}</p>
+    <div class="btns${who.per > 1 ? ' two' : ''} dg-took">${Array.from({ length: who.per }, (_, i) => `<button class="btn${i ? ' ghost' : ''}" data-took="${i + 1}">${t('dgTook', { n: L(R.n[i]) })}</button>`).join('')}</div>
+    ${rem ? `<div class="list" style="margin-top:14px"><a class="row" href="${rem.href}" ${rem.ext ? 'target="_blank" rel="noopener"' : 'download="medv-rappel.ics"'}><span class="ri">${icon('bell', 20)}</span><span class="rt"><b>${t('dgRemind')}</b><span>${t('dgRemindL')}</span></span><span class="rr">${icon(rem.ext ? 'ext' : 'download', 16)}</span></a></div>` : ''}
+    <section class="blk"><h3>${t('lfHow')}</h3><ul>${R.note.map(n => `<li>${L(n)}</li>`).join('')}</ul></section>
+    <section class="blk dg-log"><div class="sech" style="padding:0"><h3 style="margin:0">${t('dgHist')}</h3>${st.g.log.length ? `<button class="link" data-undo>${t('dgUndo')}</button>` : ''}</div>
+      ${st.log.length ? `<div class="list">${st.log.slice().reverse().map(([ts, n]) => `<div class="row"><span class="ri">${icon('check', 18, 2.2)}</span><span class="rt"><b>${L(R.n[n - 1] || R.n[0])}</b><span class="num">${hhmm(new Date(ts))}</span></span></div>`).join('')}</div>` : `<p class="p">${t('dgNone')}</p>`}</section>
+    <p class="fine" style="margin:18px 0 30px">${t('dgSrc', { d: lf.date })}</p>`;
+}
+// The dose guard in use (a dose logged in the last 24 hours), as a row for Home and My boxes
+function doseRow(cls = 'row in') {
+  const k = Object.keys(S.dose || {}).filter(x => DOSE[x] && doseOf(x).log.length).sort((a, b) => doseOf(b).log.at(-1)[0] - doseOf(a).log.at(-1)[0])[0];
+  if (!k) return '';
+  const st = doseOf(k);
+  return `<button class="${cls}" data-a="push" data-v="dose" data-x='${JSON.stringify({ k })}' style="padding-inline:var(--pad);border-bottom:1px solid var(--line)"><span class="ri dgri${st.ok ? ' ok' : ''}">${icon(st.ok ? 'check' : 'clock', 20, st.ok ? 2.2 : 1.8)}</span><span class="rt"><b>${t('dgT')}, ${pname(k)}</b><span>${st.ok ? t('dgNow') : t('dgWait', { h: hhmm(new Date(st.next)) })}</span></span><span class="rr">${icon('chev', 18)}</span></button>`;
+}
+function doseWire(el, k) {
+  const box = el.querySelector('[data-dg]');
+  const draw = () => { box.innerHTML = doseBody(k); wire(); };
+  const log = n => { const st = doseOf(k); st.g.log.push([Date.now(), n]); st.g.log = st.g.log.slice(-60); const nx = doseOf(k); st.g.wait = nx.ok ? 0 : nx.next; save(); API.haptic([10, 40, 10]); draw(); };
+  const wire = () => {
+    box.querySelectorAll('[data-who]').forEach(b => { b.onclick = () => { const st = doseOf(k); st.g.who = b.dataset.who; save(); API.haptic(6); draw(); }; });
+    box.querySelector('[data-undo]')?.addEventListener('click', () => { const st = doseOf(k); st.g.log.pop(); st.g.wait = 0; save(); API.haptic(6); draw(); });
+    box.querySelectorAll('[data-took]').forEach(b => { b.onclick = () => {
+      const n = +b.dataset.took, st = doseOf(k), add = st.R.doses ? 1 : n;
+      if (st.ok && st.used + add <= st.who.day) return log(n);
+      // Too early or over the maximum: the leaflet comes first, but a dose already taken must still be logged
+      API.modal(`<div class="grab" style="margin-top:2px"></div><div class="co-hd"><h2 class="h2">${t(st.ok ? 'dgMaxT' : 'dgEarlyT')}</h2><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
+        <p class="p" style="margin:2px 0 18px">${t('dgEarlyL', { h: `<span class="num">${hhmm(new Date(st.next))}</span>` })}</p>
+        <div class="btns"><button class="btn w" data-w>${t('dgIWait')}</button><button class="btn w ghost" data-y>${t('dgAnyway')}</button></div>`, card => {
+        card.querySelector('[data-close]').onclick = () => API.closeModal();
+        card.querySelector('[data-w]').onclick = () => API.closeModal();
+        card.querySelector('[data-y]').onclick = () => { API.closeModal(); log(n); };
+      });
+      API.haptic([10, 40, 10]);
+    }; });
+  };
+  wire();
+  const tm = setInterval(() => { if (!document.querySelector('.modal.on')) { const y = el.scrollTop; draw(); el.scrollTop = y; } }, 20000);
+  el._stop = () => clearInterval(tm);
+}
 
 /* ---------- QR codes (real, encoded with qrcode-generator, MIT) ---------- */
 export function qrSvg(text, ecc = 'M') {
@@ -170,11 +258,12 @@ export const SCR = {
     const n = night(), hid = M.heroId(), a = PLACES[hid], o = activeOrder();
     return { tab: 'home', cls: 'clear', map: 'hero', html: `
       <div class="hero-sp"><button class="hero-go" data-a="tab" data-v="map" aria-label="${t('tapMap')}"></button>
-        <div class="hero-t"><div class="row1">${logo(92)}<button class="ib" data-a="push" data-v="search" aria-label="${t('search')}">${icon('search', 19, 2)}</button></div>
+        <div class="hero-t"><div class="row1">${logo(92)}<span class="r1r"><button class="hpill" data-a="push" data-v="help" aria-label="${t('helpNight')}">${crossIc(12)}${t('helpBtn')}</button><button class="ib" data-a="push" data-v="search" aria-label="${t('search')}">${icon('search', 19, 2)}</button></span></div>
           <p class="k">${t(n ? 'heroNightP' : 'heroDayP')}</p><h1 class="ttl">${n ? t('heroNightH', { d: a.far ? line(hid) : dist(a.m) }) : t('heroDayH')}</h1></div></div>
       <section class="sheet-top">
         <div class="grab"></div>
-        ${o ? `<button class="row in" data-a="push" data-v="pass" style="padding-inline:var(--pad);border-bottom:1px solid var(--line)"><span class="ri" style="background:var(--btn);color:var(--btntx)">${icon('pass', 20)}</span><span class="rt"><b>${t('yourBox')}, ${pname(o.k)}</b><span>${t(o.status !== 'ready' ? 'preparing' : o.paid ? 'orderReady' : 'heldShort')}, ${street(o.mach)}</span></span><span class="rr">${icon('chev', 18)}</span></button>` : ''}
+        ${o ? `<button class="row in" data-a="push" data-v="pass" style="padding-inline:var(--pad);border-bottom:1px solid var(--line)"><span class="ri" style="background:var(--btn);color:var(--btntx)">${icon('pass', 20)}</span><span class="rt"><b>${t('yourBox')}, ${pname(o.k)}</b><span>${t(o.status !== 'ready' ? 'preparing' : o.paid ? 'orderReady' : 'heldShort')}, ${street(o.mach)}</span></span>${holdLeft(o)}</button>` : ''}
+        ${doseRow()}
         <div class="near"><div class="nt"><div class="big num">${a.far ? line(hid) : `${a.walk}<small>${t('min')} ${t('walkMin')}</small>`}</div><p>${t('nearMach', { s: where(hid) })} ${tag()}</p></div>
           <button class="btn sm" data-a="route" data-v="${hid}">${icon('walk', 18, 2)}${t('directions')}</button></div>
         <div class="hr"></div>
@@ -226,7 +315,7 @@ export const SCR = {
         <div class="blk"><h3>${t('whatFor')}</h3><p>${L(x.for)}</p>${doseCard(lf)}
           <button class="row lfopen" data-a="push" data-v="leaflet" data-x='${JSON.stringify({ k })}'><span class="ri">${icon('text', 20)}</span><span class="rt"><b>${t('readFull')}</b><span>${lf.gen ? t('readFullGen') : t('readFullMed', { d: lf.date })}</span></span><span class="rr">${icon('chev', 18)}</span></button></div>
         ${x.ask?.length ? `<div class="blk"><h3>${t('askFirstIf')}</h3><ul>${x.ask.map(a => `<li>${L(a)}</li>`).join('')}</ul></div>` : ''}
-        <div class="blk"><h3>${t('stockNear')}</h3><div class="stock">${ms.map(m => { const n = stockOf(k, m); return `<button class="row" data-a="place" data-v="${m}"><span class="ri">${heart(20)}</span><span class="rt"><b>${where(m)}</b><span>${walkTxt(m)}, ${n ? t('inStock', { n }) : t('outStock')}</span></span><span class="rr"><span class="bars l${stockLv(n)}"><i></i><i></i><i></i></span></span></button>`; }).join('')}</div>
+        <div class="blk"><h3>${t('stockNear')}</h3><div class="stock">${ms.map(m => { const n = stockOf(k, m); return `<button class="row" data-a="place" data-v="${m}"><span class="ri">${heart(20)}</span><span class="rt"><b>${where(m)}</b><span>${walkTxt(m)}, ${n ? t('inStock', { n }) : t('outStock')}${heldHere(k, m) ? `, ${t('holdMine')}` : ''}</span></span><span class="rr"><span class="bars l${stockLv(n)}"><i></i><i></i><i></i></span></span></button>`; }).join('')}</div>
           <p class="fine" style="margin-top:8px">${t('exampleList')}</p></div>
         <div class="blk"><p class="fine">${t('packNote')}</p></div>
       </div>
@@ -411,10 +500,41 @@ export const SCR = {
 
   done: () => ({ html: `${bar()}<div class="res reveal"><div class="glyph" style="background:none">${heartBig()}</div>
       <h1 class="ttl">${t(night() ? 'doneT' : 'doneTday')}</h1><p class="lead">${t('doneL')}</p>${S.orders[0] ? leafletBlock(S.orders[0]) : ''}
+      ${S.orders[0] && DOSE[S.orders[0].k] ? `<div class="sec"><div class="list"><button class="row dgopen" data-a="push" data-v="dose" data-x='${JSON.stringify({ k: S.orders[0].k })}'><span class="ri dgri">${icon('clock', 20)}</span><span class="rt"><b>${t('dgOpen')}</b><span>${t('dgOpenL')}</span></span><span class="rr">${icon('chev', 18)}</span></button></div></div>` : ''}
       <div class="sec" style="margin-top:28px"><p class="k">${t('howWasIt')}</p><div class="rate">${['rate1', 'rate2', 'rate3'].map((r, i) => `<button class="${S.rate === i ? 'on' : ''}" data-rate="${i}">${t(r)}</button>`).join('')}</div></div>
       <div class="sec" style="margin-top:26px;padding:16px 18px;border-radius:20px;background:var(--fill)"><b>${t('worseT')}</b><p class="p" style="margin-top:4px">${t('worseL', { d: PLACES[duty1()].far ? line(duty1()) : dist(PLACES[duty1()].m) })}</p></div>
       <div class="grow"></div><div class="btns"><button class="btn w" data-a="tab" data-v="home">${t('backHome')}</button></div></div>`,
     mount: el => el.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', () => { S.rate = +b.dataset.rate; save(); el.querySelectorAll('[data-rate]').forEach(x => x.classList.toggle('on', x === b)); API.haptic(8); })) }),
+
+  /* Night help: emergency numbers, where you are, the pharmacy on duty, when to see a doctor and not the machine */
+  help: () => {
+    const d = duty1(), ll = M.here(), live = M.isLive();
+    const nums = [['141', 'n141', 'n141L'], ['15', 'n15', 'n15L'], ['0801000180', 'nCapm', 'nCapmL', '0801 000 180']];
+    return { cls: 'ink', dark: true, html: `${bar(t('helpNight'))}
+      <div class="in reveal hn"><h1 class="ttl">${t('hnT')}</h1><p class="lead">${t('hnL')}</p>
+        <div class="sos">${nums.map(([n, a, b, show]) => `<a class="sosc" href="tel:${n}" aria-label="${t('callN', { n: show || n })}"><span class="rt"><b class="sn num" dir="ltr">${show || n}</b><b>${t(a)}</b><span>${t(b)}</span></span><span class="sc">${icon('phone', 22, 2)}</span></a>`).join('')}</div>
+        <section class="sec"><p class="k">${t('hnSay')}</p><div class="whr"><div class="rt"><b data-st>${t('hnFinding')}</b><span class="num" dir="ltr">${ll[1].toFixed(5)}, ${ll[0].toFixed(5)}</span></div><button class="btn sm ghost" data-copy>${icon('copy', 16)}${t('hnCopy')}</button></div>
+          <p class="fine" style="margin-top:10px">${live ? t('hnPosLive', { a: dist(Math.max(5, Math.round(M.accuracy() / 5) * 5)) }) : t('hnPosDemo')}</p></section>
+        ${d ? `<section class="sec"><p class="k">${t('hnDuty')}</p><div class="list">${machRow(d)}</div></section>` : ''}
+        <section class="sec"><h2 class="h2">${t('hnDoctor')}</h2><ul class="signs">${['sg1', 'sg2', 'sg3', 'sg4', 'sg5', 'sg6'].map(k => `<li>${t(k)}</li>`).join('')}</ul></section>
+        <p class="fine" style="margin:24px 0 calc(30px + var(--safe-b))">${t('hnFine')}</p></div>`,
+      mount: el => {
+        barScroll(el);
+        let name = '';
+        M.streetAt(ll).then(r => { const s = el.querySelector('[data-st]'); if (!s) return; name = r ? esc(lang === 'ar' ? (r.name[1] || r.name[0]) : (r.name[0] || r.name[1])) : ''; s.innerHTML = name ? t('hnNear', { s: `<bdi>${name}</bdi>` }) : t('hnNoStreet'); });
+        el.querySelector('[data-copy]').onclick = () => {
+          const txt = `${name ? name.replace(/&amp;/g, '&') + ', ' : ''}${ll[1].toFixed(5)}, ${ll[0].toFixed(5)}`;
+          (navigator.clipboard?.writeText(txt) || Promise.reject()).then(() => API.toast(t('hnCopied')), () => API.toast(txt));
+          API.haptic(8);
+        };
+      } };
+  },
+
+  /* Dose guard: log each dose, see when the next one is possible (official leaflet) */
+  dose: p => {
+    const k = DOSE[p.k] ? p.k : 'para';
+    return { html: `${bar(t('dgT'))}<div class="in reveal dg" data-dg>${doseBody(k)}</div>`, mount: el => { barScroll(el); doseWire(el, k); }, unmount: el => el?._stop?.() };
+  },
 
   /* Map: real streets, real pharmacies, example machines */
   map: p => ({ tab: 'map', cls: 'clear mapscr', map: 'explore', html: `
@@ -430,11 +550,13 @@ export const SCR = {
     const o = activeOrder(), past = S.orders.filter(x => x !== o);
     return { tab: 'orders', html: `<div class="in reveal" style="padding-top:26px"><p class="k">${t('meL')}</p><h1 class="ttl">${t('tabBoxes')}</h1></div>
       ${o ? `<div class="sec"><div class="sech"><h2 class="h2">${t('activeT')}</h2></div><div class="pass-wrap"><button class="pass" style="width:100%;text-align:start;animation:none" data-a="push" data-v="pass">
-        <div class="hd">${logo(70)}<span style="font-size:13px;opacity:.7">${t(o.status !== 'ready' ? 'preparing' : o.paid ? 'orderReady' : 'heldShort')}</span></div>
+        <div class="hd">${logo(70)}<span style="font-size:13px;opacity:.7">${t(o.status !== 'ready' ? 'preparing' : o.paid ? 'orderReady' : 'heldShort')}</span>${holdLeft(o)}</div>
         <div class="pin"><span>${t('pinL')}</span><b class="num" dir="ltr">${pinFmt(o.pin)}</b></div><div class="meta"><div><i>${t('passProduct')}</i>${pname(o.k)}</div><div><i>${t('passMach')}</i>${street(o.mach)}</div></div></button></div></div>`
       : `<div class="empty reveal">${pack('para', 180)}<h2 class="h2">${t('noBox')}</h2><p class="p" style="margin-top:6px">${t('noBoxL')}</p><button class="btn" style="margin-top:20px" data-a="tab" data-v="home">${t('findMedicine')}</button></div>`}
+      ${doseRow('row') ? `<div class="sec"><div class="list" style="border-top:1px solid var(--line)">${doseRow('row')}</div></div>` : ''}
       <div class="sec"><div class="sech"><h2 class="h2">${t('historyT')}</h2></div><div class="list">
-        ${past.map(x => `<div class="row"><span class="th">${thumb(x.k)}</span><span class="rt"><b>${pname(x.k)}</b><span>${new Date(x.at).toLocaleDateString(lang === 'ar' ? 'ar-MA' : lang)}, ${street(x.mach)}</span></span><span class="rr num">${money(P[x.k].price)}</span></div>`).join('')}
+        ${past.map(x => DOSE[x.k] ? `<button class="row" data-a="push" data-v="dose" data-x='${JSON.stringify({ k: x.k })}'><span class="th">${thumb(x.k)}</span><span class="rt"><b>${pname(x.k)}</b><span>${new Date(x.at).toLocaleDateString(lang === 'ar' ? 'ar-MA' : lang)}, ${street(x.mach)}</span><span class="dgl">${t('dgT')}</span></span><span class="rr num">${money(P[x.k].price)}</span></button>`
+          : `<div class="row"><span class="th">${thumb(x.k)}</span><span class="rt"><b>${pname(x.k)}</b><span>${new Date(x.at).toLocaleDateString(lang === 'ar' ? 'ar-MA' : lang)}, ${street(x.mach)}</span></span><span class="rr num">${money(P[x.k].price)}</span></div>`).join('')}
         ${[['vitc', 'b', 3], ['plaster', 'a', 12]].map(([k, m, d]) => `<div class="row"><span class="th">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${new Date(Date.now() - d * 864e5).toLocaleDateString(lang === 'ar' ? 'ar-MA' : lang, { day: 'numeric', month: 'long' })}, ${street(m)}</span></span><span class="rr num">${money(P[k].price)}</span></div>`).join('')}
       </div><div class="in"><p class="fine">${t('sampleHist')}</p></div></div>` };
   },
@@ -450,6 +572,7 @@ export const SCR = {
       </div>
       <div class="sec list" style="border-top:1px solid var(--line)">
         ${[['help', 'faqT', 'faqL', 'faq'], ['shield', 'privacy', 'privL', 'privacy'], ['photo', 'creditsT', 'creditsL', 'credits'], ['info', 'about', 'aboutS', 'about']].map(([ic, a, b, v]) => `<button class="row" data-a="push" data-v="${v}"><span class="ri">${icon(ic, 20)}</span><span class="rt"><b>${t(a)}</b><span>${t(b)}</span></span><span class="rr">${icon('chev', 18)}</span></button>`).join('')}
+        <button class="row" data-a="push" data-v="help"><span class="ri">${crossIc(18)}</span><span class="rt"><b>${t('helpNight')}</b><span>${t('hnMe')}</span></span><span class="rr">${icon('chev', 18)}</span></button>
         <a class="row" href="tel:141"><span class="ri">${icon('phone', 20)}</span><span class="rt"><b>${t('emergency')}</b><span>${t('emergencyL')}</span></span><span class="rr">${icon('chev', 18)}</span></a>
         <button class="row" data-a="install" hidden><span class="ri">${icon('download', 20)}</span><span class="rt"><b>${t('installT')}</b><span>${t('installL')}</span></span></button>
         <button class="row" data-a="replay"><span class="ri">${icon('door', 20)}</span><span class="rt"><b>${t('replayWelcome')}</b></span></button>
@@ -522,6 +645,7 @@ export function checkout(k, mach) {
     <div class="co-hd"><h2 class="h2">${t('orderT')}</h2><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
     <div class="co-row"><span class="th co-th">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${L(x.sub)}</span></span><b class="num co-pr">${money(x.price)}</b></div>
     <button class="co-row" data-mach style="width:100%"><span class="ri">${heart(20)}</span><span class="rt"><b>${where(m)}</b><span>${walkTxt(m)}, ${t('inStock', { n: stockOf(k, m) })}</span></span>${avail().length > 1 ? `<span class="co-ch">${t('changeMach')}</span>` : ''}</button>
+    <p class="fine co-hold">${icon('lock', 15)}<span>${t('holdL', { l: laneOf(k) })}</span></p>
     <p class="k co-k">${t('payH')}</p>
     <div class="opts" role="radiogroup" aria-label="${t('payH')}">${opt('app', '<span class="cardmini"></span>', t('payInApp'), t('cardEnding'))}${opt('card', icon('nfc', 22, 1.9), t('payAtCard'), t('payAtCardL'))}${opt('cash', icon('cash', 22), t('payAtCash'), t('payAtCashL'))}</div>
     <p class="k co-k">${t('leafletH')}</p>
@@ -620,7 +744,7 @@ function mapScreen(el, p) {
     el.querySelector('[data-cr]').style.bottom = `${Math.min(h, H() * 0.62) + 10}px`;
   });
   const show = (v, snap = 1) => {
-    if (['nav', 'arrived'].includes(view.v) && v.v !== 'nav') { M.stopNav(); run = null; el.querySelector('.navtop')?.remove(); el.querySelector('.sim')?.remove(); ui.querySelector('.msearch').style.display = ''; ui.querySelector('.chips').style.display = ''; }
+    if (['nav', 'arrived'].includes(view.v) && v.v !== 'nav') { M.stopNav(); run = null; el.querySelector('.navtop')?.remove(); el.querySelectorAll('.sim').forEach(x => x.remove()); ui.querySelector('.msearch').style.display = ''; ui.querySelector('.chips').style.display = ''; }
     view = v; mb.innerHTML = `<div class="mv">${VIEWS[v.v](v)}</div>`; mb.scrollTop = 0;
     const focus = v.v !== 'list'; tabsEl?.classList.toggle('hide', focus); sh.classList.toggle('solo', focus);
     p.place = v.v === 'place' ? v.id : undefined; p.route = v.v === 'route' ? v.id : undefined; p.ph = v.v === 'ph' ? v.id : undefined; if (v.v === 'list') p.f = v.f;
@@ -644,13 +768,13 @@ function mapScreen(el, p) {
     },
     place: v => {
       const id = v.id, x = PLACES[id], duty = isDuty(id), gm = M.gmaps(x.lat, x.lon, x.far ? 'driving' : 'walking');
-      const prods = Object.keys(P).filter(k => P[k].stock && stockOf(k, id) > 0);
+      const prods = Object.keys(P).filter(k => P[k].stock && (stockOf(k, id) > 0 || heldHere(k, id)));
       return `<div class="in"><div class="pl-h"><div style="min-width:0"><p class="k">${tag()}</p><h2 class="ttl m" style="margin-top:8px">${t(duty ? 'dutyT' : 'machineT')}</h2><p class="p" style="margin-top:4px">${where(id)}</p></div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
         ${statsHtml(id)}
         ${x.far ? `<p class="p" style="margin-top:16px"><b style="color:var(--tx)">${t('farT')}.</b> ${t('farL', { d: line(id) })}</p><div class="btns" style="margin-top:14px"><a class="btn" href="${gm}" target="_blank" rel="noopener">${t('gmapsGo')}${icon('ext', 16)}</a></div>`
         : `<div class="btns two" style="margin-top:18px"><button class="btn" data-route="${id}">${icon('walk', 18, 2)}${t('directions')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div>`}
         ${duty ? `<p class="p" style="margin-top:22px">${t('dutyOpen')}. ${t('dutySheetL')}</p><p class="fine" style="margin-top:12px">${t('dutyNote')}</p>`
-        : `<div style="margin-top:26px"><p class="k">${t('inThisMachine')}</p><div class="thumbs" style="margin-top:12px">${prods.map(k => `<button data-a="product" data-v="${k}"><span class="tb">${thumb(k)}</span>${pname(k)}<em class="num">${t('inStock', { n: stockOf(k, id) })}</em></button>`).join('')}</div></div>
+        : `<div style="margin-top:26px"><p class="k">${t('inThisMachine')}</p><div class="thumbs" style="margin-top:12px">${prods.map(k => `<button data-a="product" data-v="${k}"><span class="tb">${thumb(k)}</span>${pname(k)}<em class="num">${t('inStock', { n: stockOf(k, id) })}</em>${heldHere(k, id) ? `<em class="mine">${t('holdT')}</em>` : ''}</button>`).join('')}</div></div>
            <div class="list" style="margin:14px 0 0">${[['lock', 'inPharmacy'], ['clock', 'cooled'], ['card', 'cashless']].map(([ic, k]) => `<div class="row" style="min-height:52px"><span class="ri" style="background:none">${icon(ic, 20)}</span><span class="rt"><b style="font-size:15.5px">${t(k)}</b></span></div>`).join('')}</div>
            <p class="fine">${t('exampleNote')}</p>`}</div>`;
     },
@@ -702,6 +826,8 @@ function mapScreen(el, p) {
     ui.querySelector('.msearch').style.display = 'none'; ui.querySelector('.chips').style.display = 'none';
     const top = document.createElement('div'); top.className = 'navtop'; top.innerHTML = `<div class="ar">${sv(TURN.go, 30, 2)}</div><div><b class="num" data-d></b><span data-s></span></div>`; ui.appendChild(top);
     const sim = document.createElement('span'); sim.className = 'sim'; sim.textContent = t(live ? 'liveWalk' : 'simWalk'); ui.appendChild(sim);
+    const ho = activeOrder();
+    if (ho && ho.mach === id) { const hc = document.createElement('span'); hc.className = 'sim simh'; hc.innerHTML = `${t('holdT')} ${holdLeft(ho)}`; ui.appendChild(hc); }
     const x = PLACES[id]; let last = -2;
     run = M.startNav(id, st => {
       if (st.rerouted) { last = -2; API.toast(t('rerouted')); }
