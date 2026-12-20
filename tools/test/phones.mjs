@@ -52,7 +52,7 @@ const audit = pg => pg.evaluate(() => {
 const SCREENS = [
   ['welcome', `API.tab('welcome', { i: 0 })`, 3200], ['welcome3', `API.replace('welcome', { i: 2 })`, 1500],
   ['home', `S.onb = true; API.tab('home')`, 2500], ['home-scroll', `q('.scr').scrollTo(0, 420)`, 900],
-  ['symptom', `API.go('sym', { x: 'nose' })`], ['product', `API.go('product', { k: 'para' })`], ['product-drawn', `API.go('product', { k: 'saline' })`],
+  ['symptom', `API.go('sym', { x: 'nose' })`], ['product', `API.go('product', { k: 'para' })`], ['product-supp', `API.go('product', { k: 'magne' })`], ['leaflet', `API.go('leaflet', { k: 'para' })`], ['leaflet-gen', `API.go('leaflet', { k: 'gel' })`],
   ['question', `API.go('q', { k: 'para', i: 1, ans: ['next'] })`], ['result-ok', `API.go('res', { kind: 'ok', k: 'para' })`],
   ['result-stop', `API.go('res', { kind: 'stop', k: 'para' })`], ['result-no', `API.go('res', { kind: 'no', k: 'ibu' })`],
   ['checkout', `API.go('res', { kind: 'ok', k: 'para' }); setTimeout(() => SC.checkout('para'), 500)`, 1600],
