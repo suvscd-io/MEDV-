@@ -1,0 +1,240 @@
+// MEDV app v4: shell, navigation, transitions, map modes, settings, desktop presentation.
+import { S, save, resetState, night, activeOrder, API } from './state.js';
+import { setLang, t, isRTL } from './i18n.js';
+import * as M from './map.js';
+import { SCR, checkout, qrSvg, langSeg } from './screens.js';
+import { P, questions, logo } from './kit.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const html = document.documentElement, app = $('#app'), stackEl = $('#stack'), tabsEl = $('#tabs'), mapEl = $('#map'), modalEl = $('#modal'), toastEl = $('#toast');
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const INSTALL_URL = 'https://suvscd-io.github.io/MEDV-/';
+const topWin = (() => { try { return window.top === window; } catch (e) { return false; } })();
+let stack = [], curDef = null, curEl = null, mapModeNow = null, deferredInstall = null;
+
+/* ---------- Feedback ---------- */
+let toastT = 0;
+API.toast = msg => { toastEl.textContent = msg; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 2600); };
+API.haptic = p => { if (S.haptic && navigator.vibrate) try { navigator.vibrate(p); } catch (e) {} };
+let ac = null;
+API.sound = kind => {
+  if (!S.sound) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const now = ac.currentTime + 0.01, notes = { door: [[523.25, 0], [783.99, 0.1], [1046.5, 0.2]], pay: [[659.25, 0], [987.77, 0.11]], ready: [[880, 0], [1318.5, 0.09]] }[kind] || [];
+    for (const [f, d] of notes) {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, now + d); g.gain.exponentialRampToValueAtTime(0.11, now + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, now + d + 0.6);
+      o.connect(g).connect(ac.destination); o.start(now + d); o.stop(now + d + 0.65);
+    }
+  } catch (e) { /* no audio */ }
+};
+API.canInstall = () => !!deferredInstall;
+
+/* ---------- Modal sheet ---------- */
+API.modal = (inner, mount) => {
+  modalEl.innerHTML = `<div class="scrim"></div><div class="card" role="dialog" aria-modal="true">${inner}</div>`;
+  modalEl.querySelector('.scrim').onclick = () => API.closeModal();
+  requestAnimationFrame(() => modalEl.classList.add('on'));
+  mount?.(modalEl.querySelector('.card'));
+};
+API.closeModal = instant => {
+  const c = modalEl.querySelector('.card'); if (!c) return;
+  if (instant) { modalEl.classList.remove('on'); modalEl.innerHTML = ''; return; }
+  c.classList.add('out'); modalEl.classList.remove('on'); setTimeout(() => { modalEl.innerHTML = ''; }, 380);
+};
+
+/* ---------- Theme, language, clock ---------- */
+function applyTheme() {
+  const dark = S.theme === 'dark' || (S.theme === 'auto' && night());
+  app.dataset.theme = dark ? 'dark' : 'light'; html.classList.toggle('dk', dark);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#07081A' : '#FFFFFF');
+  M.setTheme(dark ? 'dark' : 'light');
+}
+function applyLang() {
+  setLang(S.lang); html.lang = S.lang; html.dir = isRTL() ? 'rtl' : 'ltr';
+  M.setLang(S.lang); M.relabel(); renderTabs(); renderIntro();
+}
+const clock = () => { const d = new Date(), c = $('#clock'); if (c) c.textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+/* ---------- Tab bar ---------- */
+const TABS = [['home', 'tabHome', '<path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/>'], ['map', 'tabMap', '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>'],
+  ['orders', 'tabBoxes', '<path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M10 6v2.5M10 11v2M10 15.5V18"/>'], ['me', 'tabMe', '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>']];
+function renderTabs() {
+  tabsEl.innerHTML = `<span class="lit"></span>` + TABS.map(([id, k, d]) => `<button data-a="tab" data-v="${id}" aria-label="${t(k)}"><svg class="ic" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg><span>${t(k)}</span>${id === 'orders' && activeOrder() ? '<i class="badge"></i>' : ''}</button>`).join('');
+  setTab(curDef?.tab);
+}
+function setTab(id) {
+  const i = TABS.findIndex(x => x[0] === id);
+  tabsEl.querySelectorAll('button').forEach((b, n) => { b.classList.toggle('on', n === i); b.toggleAttribute('aria-current', n === i); });
+  const lit = tabsEl.querySelector('.lit'); if (lit) lit.style.transform = `translateX(${(isRTL() ? -1 : 1) * Math.max(0, i) * 100}%)`;
+  if (lit) lit.style.insetInlineStart = '0';
+  if (lit) lit.style.left = isRTL() ? 'auto' : '0'; if (lit) lit.style.right = isRTL() ? '0' : 'auto';
+}
+
+/* ---------- Map modes ---------- */
+function heroCam(first) {
+  const H = app.clientHeight, heroH = Math.max(330, H * 0.47);
+  M.camera(M.CAM.hero(), { padding: { top: 190, bottom: Math.max(0, H - heroH - 10), left: 0, right: 0 }, duration: first ? 0 : 1500, breathe: true });
+}
+function mapMode(mode, first) {
+  mapEl.classList.toggle('dim', !mode);
+  mapEl.style.pointerEvents = mode === 'explore' ? 'auto' : 'none';
+  const changed = mode !== mapModeNow; mapModeNow = mode;
+  if (!M.getMap()) return;
+  if (mode === 'hero') { M.markersShown(true); if (changed || first) { M.clearRoute(); heroCam(first); M.showRoute('a', { delay: first ? 900 : 500 }); M.select('a'); } }
+  else if (mode === 'explore') { M.markersShown(true); if (changed) { M.stopOrbit(); M.clearRoute(); M.select(null); M.camera(M.CAM.explore(), { duration: 1300, padding: { top: 120, bottom: 180, left: 0, right: 0 } }); } }
+  else M.stopOrbit();
+}
+
+/* ---------- Navigation ---------- */
+function build() {
+  const top = stack[stack.length - 1];
+  try { return SCR[top.id](top.p || {}); } catch (e) { console.error(e); stack = [{ id: 'home' }]; return SCR.home(); }
+}
+function swap(def, keepScroll) {
+  const y = keepScroll ? curEl?.scrollTop : 0;
+  try { curDef?.unmount?.(curEl); } catch (e) {}
+  const el = document.createElement('div');
+  el.className = 'scr' + (def.cls ? ' ' + def.cls : '') + (def.tab ? ' tabbed' : '');
+  el.innerHTML = def.html;
+  stackEl.replaceChildren(el); curEl = el; curDef = def;
+  tabsEl.classList.toggle('hide', !def.tab); setTab(def.tab);
+  app.classList.toggle('v-home', def.map === 'hero'); app.classList.toggle('v-map', def.map === 'explore');
+  $('.status')?.classList.toggle('on-dark', !!def.dark || app.dataset.theme === 'dark');
+  mapMode(def.map);
+  try { def.mount?.(el); } catch (e) { console.error(e); }
+  if (keepScroll && y) el.scrollTop = y;
+}
+function render(dir, keepScroll) {
+  const def = build();
+  API.closeModal(true);
+  if (dir && document.startViewTransition && !reduced()) {
+    html.classList.add('vt-' + dir);
+    try {
+      const tr = document.startViewTransition(() => swap(def));
+      tr.finished.finally(() => { html.classList.remove('vt-' + dir); document.querySelectorAll('[style*="view-transition-name"]').forEach(e => { if (!e.closest('.phero')) e.style.viewTransitionName = ''; }); });
+    } catch (e) { html.classList.remove('vt-' + dir); swap(def); }
+  } else { swap(def, keepScroll); if (dir) curEl.classList.add('enter'); }
+}
+API.go = (id, p = {}, dir = 'push') => { stack.push({ id, p }); if (topWin) history.pushState({ n: stack.length }, ''); render(dir); };
+API.replace = (id, p = {}, dir = 'push') => { stack[stack.length - 1] = { id, p }; render(dir); };
+API.back = () => {
+  if (stack.length > 1) { if (topWin && history.state?.n === stack.length) { history.back(); return; } stack.pop(); render(['pass', 'door'].includes(stack[stack.length]?.id) ? 'down' : 'pop'); }
+  else API.tab('home');
+};
+API.tab = (id, p = {}) => { stack = [{ id, p }]; render('tab'); };
+API.rerender = () => render(null, true);
+addEventListener('popstate', () => { if (stack.length > 1) { const leaving = stack.pop(); render(['pass', 'door'].includes(leaving.id) ? 'down' : 'pop'); } });
+
+function openProduct(k, from) {
+  if (!P[k]) return;
+  if (P[k].lv === 'no') return API.go('res', { kind: 'no', k });
+  const v = from?.querySelector('img, svg.box');
+  if (v && document.startViewTransition && !reduced()) v.style.viewTransitionName = 'hero';
+  API.go('product', { k });
+}
+function choose(k, mach) {
+  if (P[k].lv === 'no') return API.go('res', { kind: 'no', k });
+  if (questions(k).length) return API.go('q', { k, i: 0, ans: [] });
+  checkout(k, mach);
+}
+function setSetting(k, v, btn) {
+  const seg = btn?.closest('.seg');
+  if (seg) {
+    const bs = [...seg.querySelectorAll('button')], i = bs.indexOf(btn), n = bs.length;
+    bs.forEach(b => b.classList.toggle('on', b === btn));
+    seg.querySelector('i').style.insetInlineStart = `calc(3px + (100% - 6px) / ${n} * ${i})`;
+  }
+  API.haptic(8);
+  setTimeout(() => {
+    S[k] = v; save();
+    if (k === 'lang') applyLang();
+    if (k === 'theme' || k === 'scen') applyTheme();
+    if (k === 'scen') clock();
+    API.rerender();
+  }, 240);
+}
+
+/* ---------- Clicks ---------- */
+const parseX = x => { if (x == null) return {}; if (x[0] === '{') { try { return JSON.parse(x); } catch (e) { return {}; } } return { x }; };
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  const a = b.dataset.a, v = b.dataset.v, x = b.dataset.x;
+  switch (a) {
+    case 'tab': API.haptic(6); if (curDef?.tab === v && stack.length === 1) { curEl?.scrollTo({ top: 0, behavior: 'smooth' }); return; } API.tab(v); break;
+    case 'push': API.go(v, parseX(x), ['pass', 'door'].includes(v) ? 'up' : 'push'); break;
+    case 'replace': API.replace(v, parseX(x)); break;
+    case 'back': API.back(); break;
+    case 'product': openProduct(v, b); break;
+    case 'place': API.tab('map', { place: v }); break;
+    case 'route': API.tab('map', { route: v }); break;
+    case 'choose': choose(v, b.dataset.m); break;
+    case 'checkout': checkout(v); break;
+    case 'set': setSetting(b.dataset.k, v, b); break;
+    case 'replay': S.onb = false; save(); stack = [{ id: 'welcome', p: {} }]; render('up'); break;
+    case 'reset': resetState(); applyTheme(); renderTabs(); API.toast(t('resetDone')); API.tab('home'); break;
+    case 'install': deferredInstall?.prompt(); deferredInstall = null; break;
+    case 'journey': journey(v); break;
+    case 'video': html.classList.toggle('video'); setTimeout(M.resize, 50); break;
+    case 'dk': S.theme = app.dataset.theme === 'dark' ? 'light' : 'dark'; save(); applyTheme(); API.rerender(); renderIntro(); break;
+  }
+});
+
+/* ---------- Desktop presentation ---------- */
+function journey(j) {
+  const ensureOrder = () => { if (!activeOrder()) { S.orders.unshift({ k: 'para', mach: 'a', door: 2, code: 'K7F29Q', at: Date.now(), until: Date.now() + 30 * 60000, status: 'ready' }); save(); } };
+  const J = {
+    welcome: () => { S.onb = false; return [{ id: 'welcome', p: {} }]; },
+    night: () => { S.scen = 'night'; return [{ id: 'home' }, { id: 'product', p: { k: 'para' } }]; },
+    day: () => { S.scen = 'day'; return [{ id: 'home' }]; },
+    child: () => [{ id: 'home' }, { id: 'q', p: { k: 'para', i: 0, ans: [] } }],
+    danger: () => [{ id: 'home' }, { id: 'q', p: { k: 'para', i: 1, ans: ['next'] } }],
+    no: () => [{ id: 'home' }, { id: 'res', p: { kind: 'no', k: 'ibu' } }],
+    door: () => { ensureOrder(); S.orders[0].status = 'ready'; S.orders[0].until = Date.now() + 30 * 60000; return [{ id: 'home' }, { id: 'pass' }, { id: 'door' }]; },
+    map: () => [{ id: 'map', p: { route: 'a' } }]
+  };
+  if (!J[j]) return;
+  S.onb = true; stack = J[j](); save(); applyTheme(); clock(); renderTabs();
+  render('tab');
+}
+function renderIntro() {
+  const el = $('#intro'); if (!el) return;
+  const dark = app.dataset.theme === 'dark';
+  el.innerHTML = `${logo(124)}<h1>${t('ob1T')}</h1><p>${t('introP')}</p>
+    <div class="lsw" role="group" aria-label="Language">${[['fr', 'Français'], ['en', 'English'], ['ar', 'العربية']].map(([v, l]) => `<button data-a="set" data-k="lang" data-v="${v}" class="${S.lang === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="jl">${[['welcome', 'j1'], ['night', 'j2'], ['day', 'j3'], ['map', 'j8'], ['child', 'j4'], ['danger', 'j5'], ['no', 'j6'], ['door', 'j7']].map(([v, k]) => `<button data-a="journey" data-v="${v}"><span>${t(k)}</span><i></i></button>`).join('')}</div>
+    <div class="ctr"><button data-a="video">${t('videoMode')}</button><button data-a="dk">${t(dark ? 'lightBtn' : 'darkBtn')}</button></div>
+    ${INSTALL_URL ? `<div class="iqr"><div class="qrbox">${qrSvg(INSTALL_URL, 'M')}</div><p>${t('scanInstall')}<br><span style="opacity:.6;direction:ltr;unicode-bidi:isolate">${INSTALL_URL.replace(/^https:\/\/|\/$/g, '')}</span></p></div>` : ''}
+    <p class="wnote">${t('wnote')}</p>`;
+  $('#vexit').textContent = t('exitVideo');
+}
+
+/* ---------- Start ---------- */
+function start() {
+  setLang(S.lang); html.lang = S.lang; html.dir = isRTL() ? 'rtl' : 'ltr';
+  app.classList.toggle('desk', innerWidth >= 900);
+  const go = new URLSearchParams(location.search).get('go');
+  stack = !S.onb ? [{ id: 'welcome', p: {} }] : go === 'map' ? [{ id: 'map', p: {} }] : go === 'orders' ? [{ id: 'orders' }] : [{ id: 'home' }];
+  const dark = S.theme === 'dark' || (S.theme === 'auto' && night());
+  const mapNow = () => { if (M.getMap() || !window.maplibregl) return;
+    try {
+      M.initMap(mapEl, {
+        theme: dark ? 'dark' : 'light', lang: S.lang, camera: M.CAM.hero(),
+        label: (id, long) => { const p = M.PLACES[id]; return long ? `${t(M.DUTIES.includes(id) ? 'dutyT' : 'machineT')}, ${p.walk} ${t('min')}` : M.DUTIES.includes(id) ? t('example') : `${p.walk} ${t('min')}`; },
+        onPick: pk => API.onMapPick?.(pk),
+        onRotate: b => API.onRotate?.(b),
+        onReady: () => { const m = mapModeNow; mapModeNow = null; mapMode(m, true); }
+      });
+    } catch (e) { console.warn('map unavailable', e); }
+  };
+  if (window.maplibregl) mapNow(); else window.__mlReady = mapNow;
+  applyTheme(); renderTabs(); renderIntro(); clock(); setInterval(clock, 20000);
+  render(null);
+  addEventListener('resize', () => { app.classList.toggle('desk', innerWidth >= 900); M.resize(); });
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
+  if ('serviceWorker' in navigator && topWin && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});
+  document.body.classList.add('ready');
+}
+start();

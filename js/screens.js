@@ -1,0 +1,633 @@
+// MEDV screens (v4). Each screen returns { html, cls, tab, map, mount }.
+// Honesty rules: machines and duty pharmacies are examples on real streets; real pharmacies come from open data and are not partners.
+import { t, L, lang, money, dist } from './i18n.js';
+import { icon, logo, heart, heartPaths, P, CATS, questions, pname } from './kit.js';
+import { PHOTO, PHOTO_RAIL } from './photos.js';
+import * as M from './map.js';
+import { S, save, night, activeOrder, API } from './state.js';
+import qrcode from '../vendor/qrcode.js';
+
+const { PLACES, PHARMA, MACHINES, DUTIES } = M;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const street = id => { const s = PLACES[id].street; return esc(lang === 'ar' ? (s.ar || s.fr) : (s.fr || s.ar)) || t('theStreet'); };
+const isDuty = id => DUTIES.includes(id);
+const hhmm = d => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-MA' : lang === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }).format(d);
+const eta = min => hhmm(new Date(Date.now() + min * 60000));
+const tag = (k = 'example') => `<span class="tag">${t(k)}</span>`;
+const bar = (title = '', right = '<span style="width:42px"></span>') => `<div class="bar" data-bar><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button><span class="bt">${title}</span>${right}</div>`;
+
+/* ---------- Line icons drawn for v4 ---------- */
+const sv = (d, s = 24, w = 1.7) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const SYMIC = {
+  head: '<path d="M10 14.6V5a2 2 0 1 1 4 0v9.6a4 4 0 1 1-4 0z"/><path d="M12 9v7.5"/>',
+  nose: '<path d="M3.5 9h10a3 3 0 1 0-3-3M3.5 13h14a3 3 0 1 1-3 3M3.5 17h5"/>',
+  stomach: '<path d="M9 3.5v3.5a4 4 0 0 0 4 4h.5a4 4 0 0 1 4 4v.5a5 5 0 0 1-5 5H11a6 6 0 0 1-6-6v-1"/>',
+  cut: '<rect x="2.6" y="8.6" width="18.8" height="6.8" rx="3.4" transform="rotate(-40 12 12)"/><path d="M10.6 10.6h.01M13.4 13.4h.01M13.4 10.6h.01M10.6 13.4h.01"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  back: '<path d="M12 3v18M9 6h6M8.5 10h7M9 14h6M9.5 18h5"/>',
+  tired: '<rect x="3" y="7.5" width="15.5" height="9" rx="2.5"/><path d="M21 10.5v3M6 10.5v3"/>',
+  tests: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>'
+};
+const TURN = {
+  S: '<path d="M12 20V5M6.5 10.5 12 5l5.5 5.5"/>', L: '<path d="M17 20v-7a4 4 0 0 0-4-4H6M10 5 6 9l4 4"/>', R: '<path d="M7 20v-7a4 4 0 0 1 4-4h7M14 5l4 4-4 4"/>',
+  SL: '<path d="M15 20v-6.5L8.5 7M8 12.5V7h5.5"/>', SR: '<path d="M9 20v-6.5L15.5 7M16 12.5V7h-5.5"/>', U: '<path d="M8 20V9a4 4 0 0 1 8 0v4M12.5 10.5 16 14l3.5-3.5"/>',
+  go: '<circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="8"/>', end: '<path d="M6 21V4M6 4h11l-2.2 4 2.2 4H6"/>'
+};
+const crossIc = (s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v5.5h5.5v6H15v5.5H9V15H3.5V9H9z" fill="currentColor"/></svg>`;
+
+/* ---------- Symptoms (the way in) ---------- */
+export const SYM = [
+  { id: 'head', k: 'sHead', p: ['para', 'thermo'] },
+  { id: 'nose', k: 'sNose', p: ['saline', 'lozenge', 'masks'] },
+  { id: 'stomach', k: 'sStomach', p: ['antacid', 'ors'] },
+  { id: 'cut', k: 'sCut', p: ['antisep', 'plaster'] },
+  { id: 'sun', k: 'sSun', p: ['sun', 'aloe'] },
+  { id: 'back', k: 'sBack', p: ['patch'] },
+  { id: 'tired', k: 'sTired', p: ['vitc', 'magne', 'multi'] },
+  { id: 'tests', k: 'sTests', p: ['thermo', 'preg', 'gel', 'masks'] }
+];
+
+/* ---------- Product visuals: real photo when we have one, else a drawn box ---------- */
+const CATC = { pain: '#FF4658', cold: '#2F6FED', stomach: '#12A39A', vit: '#FF9A3C', skin: '#E3A400', aid: '#FF4658', tests: '#0E1133', care: '#7C5CFF' };
+const BOXL = { para: ['Paracétamol', '500 mg'], saline: ['Spray nasal', 'Eau de mer'], lozenge: ['Pastilles', 'Gorge, x 24'], antacid: ['Anti-acide', 'À croquer'], ors: ['Réhydratation', '10 sachets'],
+  vitc: ['Vitamine C', '1000 mg'], magne: ['Magnésium', 'B6'], multi: ['Multivitamines', '30 gélules'], sun: ['Crème solaire', 'SPF 50'], thermo: ['Thermomètre', 'Digital'], preg: ['Test', 'de grossesse'],
+  masks: ['Masques', 'Boîte de 10'], gel: ['Gel mains', '100 ml'], patch: ['Patch', 'chauffant'], plaster: ['Pansements', 'x 20'], antisep: ['Antiseptique', 'Spray'], aloe: ['Aloe vera', 'Gel'] };
+export function boxArt(k, w = 200) {
+  const c = CATC[P[k]?.cat] || '#FF4658', [a, b] = BOXL[k] || [pname(k), ''], id = `bx${k}${w}`;
+  return `<svg class="box" viewBox="0 0 200 170" width="${w}" aria-hidden="true"><defs><linearGradient id="${id}f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#EFEDE8"/></linearGradient>
+<radialGradient id="${id}s"><stop offset="0" stop-color="#0E1133" stop-opacity=".26"/><stop offset="1" stop-color="#0E1133" stop-opacity="0"/></radialGradient></defs>
+<ellipse cx="104" cy="151" rx="84" ry="11" fill="url(#${id}s)"/><path d="M34 44 62 28h106l-28 16z" fill="#F9F8F5"/><path d="M140 44l28-16v104l-28 16z" fill="#E2E0DA"/>
+<rect x="34" y="44" width="106" height="104" fill="url(#${id}f)"/><rect x="34" y="106" width="106" height="15" fill="${c}"/><path d="M140 106l28-16v15l-28 16z" fill="${c}" opacity=".75"/>
+<text x="44" y="70" font-family="Readex Pro, sans-serif" font-weight="600" font-size="${a.length > 11 ? 12 : 14}" fill="#0E1133">${esc(a)}</text><text x="44" y="87" font-family="Readex Pro, sans-serif" font-size="11" fill="#5B5D74">${esc(b)}</text>
+<path d="M44 135h40" stroke="#0E1133" stroke-opacity=".16" stroke-width="3" stroke-linecap="round"/></svg>`;
+}
+const thumb = k => PHOTO[k] ? `<img src="${PHOTO[k].small}" alt="" loading="lazy" decoding="async">` : boxArt(k, 150);
+const levelTag = k => P[k].lv === 'ask' ? `<span class="tag">${t('lvAsk')}</span>` : '';
+const prodRow = k => `<button class="row" data-a="product" data-v="${k}"><span class="th">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${L(P[k].sub)}</span></span><span class="rr"><span class="num" style="color:var(--tx)">${money(P[k].price)}</span></span></button>`;
+const prodCard = k => `<button class="pc" data-a="product" data-v="${k}"><span class="pf">${thumb(k)}</span><b>${pname(k)}</b><span class="num">${money(P[k].price)}</span></button>`;
+const machRow = id => {
+  const p = PLACES[id], duty = isDuty(id);
+  return `<button class="row" data-a="place" data-v="${id}"><span class="ri">${duty ? crossIc(18) : heart(22)}</span><span class="rt"><b>${t(duty ? 'dutyT' : 'machineT')} ${tag()}</b><span>${street(id)}</span></span><span class="tm"><b class="num">${p.walk}</b><span>${t('min')}</span></span></button>`;
+};
+const stockLv = n => n >= 5 ? 3 : n >= 2 ? 2 : n > 0 ? 1 : 0;
+
+/* ---------- QR codes (real, encoded with qrcode-generator, MIT) ---------- */
+export function qrSvg(text, ecc = 'M') {
+  let q; try { q = qrcode(0, ecc); q.addData(text); q.make(); } catch (e) { return `<svg viewBox="0 0 1 1" role="img" aria-label="QR"><rect width="1" height="1" fill="#fff"/></svg>`; }
+  const n = q.getModuleCount(); let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+  return `<svg viewBox="-1 -1 ${n + 2} ${n + 2}" shape-rendering="crispEdges" role="img" aria-label="QR"><rect x="-1" y="-1" width="${n + 2}" height="${n + 2}" fill="#fff"/><path d="${d}" fill="#0E1133"/></svg>`;
+}
+
+/* ---------- Bottom sheet with detents (map) ---------- */
+function makeSheet(sh, detents, onSnap) {
+  const mb = sh.querySelector('.mb');
+  let cur = 0, y = 0, drag = null, hist = [];
+  const full = () => sh.offsetHeight;
+  const ty = h => full() - h;
+  const set = (i, anim = true) => {
+    cur = Math.max(0, Math.min(detents().length - 1, i));
+    sh.classList.toggle('anim', anim); y = ty(detents()[cur]);
+    sh.style.transform = `translateY(${y}px)`;
+    const isFull = cur === detents().length - 1 && detents()[cur] >= full() - 4;
+    sh.classList.toggle('full', isFull); mb.style.touchAction = isFull ? 'pan-y' : 'none';
+    if (!isFull) mb.scrollTop = 0;
+    onSnap?.(cur, detents()[cur]);
+  };
+  sh.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    drag = { sy: e.clientY, y0: y, moved: false }; hist = [[e.clientY, performance.now()]];
+  });
+  sh.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dy = e.clientY - drag.sy;
+    if (!drag.moved) {
+      if (Math.abs(dy) < 7) return;
+      if (sh.classList.contains('full') && !e.target.closest('.mh') && (dy < 0 || mb.scrollTop > 0)) { drag = null; return; }
+      drag.moved = true; sh.setPointerCapture?.(e.pointerId); sh.classList.remove('anim');
+    }
+    const lo = ty(detents()[detents().length - 1]), hi = ty(detents()[0]);
+    let ny = drag.y0 + dy;
+    if (ny < lo) ny = lo - Math.sqrt(lo - ny) * 3; if (ny > hi) ny = hi + Math.sqrt(ny - hi) * 3;
+    y = ny; sh.style.transform = `translateY(${y}px)`;
+    hist.push([e.clientY, performance.now()]); if (hist.length > 5) hist.shift();
+  });
+  const end = () => {
+    if (!drag) return;
+    if (drag.moved) {
+      const [a, b] = [hist[0], hist[hist.length - 1]], v = (b[0] - a[0]) / Math.max(1, b[1] - a[1]);
+      const proj = y + v * 220, ds = detents();
+      let best = 0; ds.forEach((h, i) => { if (Math.abs(ty(h) - proj) < Math.abs(ty(ds[best]) - proj)) best = i; });
+      set(best);
+      const stop = ev => { ev.stopPropagation(); ev.preventDefault(); };
+      sh.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => sh.removeEventListener('click', stop, { capture: true }), 60);
+    }
+    drag = null;
+  };
+  sh.addEventListener('pointerup', end); sh.addEventListener('pointercancel', () => { drag = null; set(cur); });
+  return { set, get cur() { return cur; } };
+}
+
+/* ---------- Screens ---------- */
+export const SCR = {
+  /* First launch */
+  welcome: p => {
+    const i = p.i || 0, last = i === 2;
+    const art = [
+      `<div class="beam"></div><div class="glow"></div><div class="wlogo">${logoAnim(150)}</div>`,
+      `<div class="ob-art">${checksArt()}</div>`,
+      `<div class="ob-art">${machineArt(true)}</div>`
+    ][i];
+    return { cls: 'fixed', dark: true, html: `<div class="wel ${i === 0 ? 'first' : ''}">${i === 0 ? art : ''}
+      <div class="wtop">${langSeg()}</div>${i ? art : ''}
+      <div class="wb"><div class="dots">${[0, 1, 2].map(n => `<i class="${n === i ? 'on' : ''}"></i>`).join('')}</div>
+        <h1>${t(['ob1T', 'ob2T', 'ob3T'][i])}</h1><p>${t(['ob1L', 'ob2L', 'ob3L'][i])}</p>
+        <div class="btns">${last ? `<button class="btn" style="background:#fff;color:#0E1133" data-a="wdone">${t('start')}</button>`
+          : `<button class="btn" style="background:#fff;color:#0E1133" data-a="wnext" data-v="${i + 1}">${t('next')}</button><button class="btn ghost" style="color:#fff;background:rgba(255,255,255,.08)" data-a="wdone">${t('skip')}</button>`}</div></div></div>`,
+      mount: el => {
+        el.querySelector('[data-a=wnext]')?.addEventListener('click', e => { e.stopPropagation(); API.replace('welcome', { i: i + 1 }, 'push'); });
+        el.querySelector('[data-a=wdone]').addEventListener('click', e => { e.stopPropagation(); S.onb = true; save(); API.tab('home'); });
+      } };
+  },
+
+  /* Home: the city is the canvas */
+  home: () => {
+    const n = night(), a = PLACES.a, o = activeOrder();
+    return { tab: 'home', cls: 'clear', map: 'hero', html: `
+      <div class="hero-sp"><button class="hero-go" data-a="tab" data-v="map" aria-label="${t('tapMap')}"></button>
+        <div class="hero-t"><div class="row1">${logo(92)}<button class="ib" data-a="push" data-v="search" aria-label="${t('search')}">${icon('search', 19, 2)}</button></div>
+          <p class="k">${t(n ? 'heroNightP' : 'heroDayP')}</p><h1 class="ttl">${n ? t('heroNightH', { d: dist(a.m) }) : t('heroDayH')}</h1></div></div>
+      <section class="sheet-top">
+        <div class="grab"></div>
+        ${o ? `<button class="row in" data-a="push" data-v="pass" style="padding-inline:var(--pad);border-bottom:1px solid var(--line)"><span class="ri" style="background:var(--btn);color:var(--btntx)">${icon('pass', 20)}</span><span class="rt"><b>${t('yourBox')}, ${t('door')} ${o.door}</b><span>${t(o.status === 'ready' ? 'orderReady' : 'preparing')}, ${street(o.mach)}</span></span><span class="rr">${icon('chev', 18)}</span></button>` : ''}
+        <div class="near"><div class="nt"><div class="big num">${a.walk}<small>${t('min')} ${t('walkMin')}</small></div><p>${t('nearMach', { s: street('a') })} ${tag()}</p></div>
+          <button class="btn sm" data-a="route" data-v="a">${icon('walk', 18, 2)}${t('directions')}</button></div>
+        <div class="hr"></div>
+        <div class="in" style="margin-top:30px"><h2 class="ttl m">${t('whatsWrong')}</h2><p class="p" style="margin-top:8px">${t(n ? 'whatsWrongL' : 'whatsWrongDayL')}</p></div>
+        <div class="sym">${SYM.map(s => `<button data-a="push" data-v="sym" data-x="${s.id}"><span class="si">${sv(SYMIC[s.id], 24)}</span><b>${t(s.k)}</b><em class="num">${s.p.length}</em></button>`).join('')}</div>
+        <div class="sec"><div class="sech"><h2 class="h2">${t(n ? 'railNight' : 'railDay')}</h2><button data-a="push" data-v="search">${t('seeAll')}</button></div>
+          <div class="rail">${PHOTO_RAIL.map(prodCard).join('')}</div></div>
+        <div class="sec"><div class="sech"><h2 class="h2">${t('nearYou')}</h2><button data-a="tab" data-v="map">${t('fMach')}</button></div>
+          <div class="list">${[...MACHINES, ...DUTIES].map(machRow).join('')}</div></div>
+        <div class="in sec"><p class="fine">${t('homeFine')} ${t('exampleNote')}</p></div>
+      </section>`,
+      mount: el => {
+        const ht = el.querySelector('.hero-t'), mapEl = document.getElementById('map');
+        let raf = 0;
+        el.addEventListener('scroll', () => {
+          cancelAnimationFrame(raf);
+          raf = requestAnimationFrame(() => {
+            const y = el.scrollTop;
+            mapEl.style.transform = `translateY(${-Math.min(y, 600) * 0.32}px)`;
+            if (y > 260) M.stopOrbit(); else if (y < 30 && !M.isOrbiting() && !M.getMap()?.isMoving()) M.startOrbit();
+            ht.style.opacity = Math.max(0, 1 - y / 220); ht.style.transform = `translateY(${-y * 0.15}px)`;
+          });
+        }, { passive: true });
+      },
+      unmount: () => { document.getElementById('map').style.transform = ''; } };
+  },
+
+  /* Symptom page */
+  sym: p => {
+    const s = SYM.find(x => x.id === p.x) || SYM[0];
+    return { html: `${bar(t(s.k))}
+      <div class="in reveal" style="padding-top:8px"><span class="ri" style="display:grid;place-items:center;width:56px;height:56px;border-radius:18px;background:var(--fill)">${sv(SYMIC[s.id], 28)}</span>
+        <h1 class="ttl" style="margin-top:18px">${t(s.k)}</h1><p class="lead">${t('symL')}</p></div>
+      <div class="list" style="margin-top:22px;border-top:1px solid var(--line)">${s.p.map(prodRow).join('')}</div>
+      <div class="in sec"><div class="row" style="border:0;padding:16px 18px;border-radius:20px;background:var(--fill)"><span class="rt"><b>${t('symSos')}</b><span>${t('sosL')}</span></span><a class="btn sm" href="tel:141">${t('call141')}</a></div></div>
+      <div class="in sec"><p class="fine">${t('catL')} ${t('exampleList')}</p></div>`, mount: barScroll };
+  },
+
+  /* Product page */
+  product: p => {
+    const k = p.k, x = P[k], ph = PHOTO[k], cat = CATS.find(c => c.id === x.cat);
+    const best = MACHINES.find(m => x.stock[MACHINES.indexOf(m)] > 0) || 'a';
+    return { html: `${bar(pname(k))}
+      <div class="phero">${ph ? `<img src="${ph.src}" alt="${esc(pname(k))}" decoding="async"><a class="credit" href="${ph.url}" target="_blank" rel="noopener">${t('photoBy', { a: `<bdi dir="ltr">${esc(ph.by)}, ${ph.lic}</bdi>` })}</a>` : `<div class="bx">${boxArt(k, 300)}</div>`}</div>
+      <div class="pbody reveal">
+        <p class="k">${cat ? L(cat.name) : ''} ${levelTag(k)}</p>
+        <h1 class="ttl" style="margin-top:8px">${pname(k)}</h1><p class="lead">${L(x.sub)}</p>
+        <div class="price"><div class="big num">${money(x.price)}</div><span>${t('publicPrice')}</span></div>
+        <div class="blk"><h3>${t('whatFor')}</h3><p>${L(x.for)}</p></div>
+        ${x.ask?.length ? `<div class="blk"><h3>${t('askFirstIf')}</h3><ul>${x.ask.map(a => `<li>${L(a)}</li>`).join('')}</ul></div>` : ''}
+        <div class="blk"><h3>${t('stockNear')}</h3><div class="stock">${MACHINES.map((m, i) => `<button class="row" data-a="place" data-v="${m}"><span class="ri">${heart(20)}</span><span class="rt"><b>${street(m)}</b><span>${PLACES[m].walk} ${t('min')} ${t('walkMin')}, ${x.stock[i] ? t('inStock', { n: x.stock[i] }) : t('outStock')}</span></span><span class="rr"><span class="bars l${stockLv(x.stock[i])}"><i></i><i></i><i></i></span></span></button>`).join('')}</div>
+          <p class="fine" style="margin-top:8px">${t('exampleList')}</p></div>
+        ${ph ? `<div class="blk"><p class="fine">${t('photoNote')}</p></div>` : ''}
+      </div>
+      <div class="cta"><button class="btn" data-a="choose" data-v="${k}" data-m="${best}">${x.lv === 'ask' ? t('withPh') : night() ? t('chooseP') : t('orderP')}<b class="num">${money(x.price)}</b></button></div>`,
+      mount: barScroll };
+  },
+
+  /* Safety questions, one per screen */
+  q: p => {
+    const qs = questions(p.k), i = p.i || 0, q = qs[i], ans = p.ans || [];
+    if (!q) return SCR.res({ kind: ans.some(a => a.startsWith('ask')) ? 'ask' : 'ok', k: p.k, why: (ans.find(a => a.startsWith('ask')) || '').slice(4) });
+    return { html: `<div class="bar"><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button><div class="prog">${qs.map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('')}</div><span style="width:42px"></span></div>
+      <div class="qwrap reveal"><p class="k">${t('qStep', { i: i + 1, n: qs.length })}, ${pname(p.k)}</p><h1 class="ttl">${t(q.t)}</h1>
+        ${q.l ? `<div class="qlist blk" style="padding:16px 18px;border:0"><p style="font-size:15.5px;color:var(--tx2)">${t(q.l)}</p></div>` : ''}
+        <div class="ans">${q.o.map(([lab, act]) => `<button data-q="${act}"><i></i>${t(lab)}</button>`).join('')}</div>
+        <p class="fine" style="margin-top:auto;padding:26px 0 24px">${t('qFoot')}</p></div>`,
+      mount: el => el.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => {
+        if (el.dataset.busy) return; el.dataset.busy = 1;
+        b.classList.add('pick'); API.haptic(10);
+        const act = b.dataset.q;
+        setTimeout(() => {
+          if (act === 'stop') API.replace('res', { kind: 'stop', k: p.k }, 'push');
+          else API.replace('q', { k: p.k, i: i + 1, ans: [...ans, act] }, 'push');
+        }, 280);
+      })) };
+  },
+
+  /* Results of the questions, and refusals */
+  res: p => {
+    const k = p.k, x = P[k] || {}, nm = k ? pname(k) : '';
+    const R = {
+      ok: { g: sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 40, 2.2), T: t('okT'), L: t('okL'), b: `<button class="btn w" data-a="checkout" data-v="${k}">${t('continuePay', { p: money(x.price || 0) })}</button>` },
+      ask: { g: icon('phone', 38, 1.8), T: t('askT'), L: `${p.why ? `<b style="color:var(--tx)">${t(p.why)}.</b> ` : ''}${t('askL')}`, b: `<button class="btn w" data-a="push" data-v="call" data-x="${k}">${t('callPh')}</button><button class="btn w ghost" data-a="place" data-v="d">${t('dutyT')}</button>` },
+      stop: { g: icon('info', 40, 1.8), T: t('stopT'), L: t('stopL'), b: `<a class="btn w" href="tel:141">${t('call141')}</a><button class="btn w ghost" data-a="place" data-v="d">${t('dutyT')}</button>`, sos: true },
+      no: { g: icon('cross', 34, 1.8), T: t('noT', { name: nm }), L: t('noL'), b: `<button class="btn w" data-a="push" data-v="call" data-x="${k}">${t('callPh')}</button><button class="btn w ghost" data-a="place" data-v="d">${t('dutyT')}</button>` },
+      yes: { g: sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 40, 2.2), T: t('phYes'), L: t('okL'), b: `<button class="btn w" data-a="checkout" data-v="${k}">${t('continuePay', { p: money(x.price || 0) })}</button>` },
+      advice: { g: crossIc(34), T: t('adviceT'), L: t('adviceL', { d: dist(PLACES.d.m) }), b: `<button class="btn w" data-a="route" data-v="d">${t('directions')}</button><a class="btn w ghost" href="${M.gmaps(PLACES.d.lat, PLACES.d.lon)}" target="_blank" rel="noopener">${t('openGmaps')}</a>` }
+    }[p.kind] || {};
+    return { html: `${bar()}<div class="res reveal"><div class="glyph">${R.g || ''}</div><h1 class="ttl">${R.T}</h1><p class="lead">${R.L}</p>
+      ${R.sos ? `<p class="p" style="margin-top:14px">${t('sosL')}</p>` : ''}<div class="grow"></div><div class="btns">${R.b || ''}</div></div>` };
+  },
+
+  /* Pharmacist call (demo: the person filming chooses the answer) */
+  call: p => ({ cls: 'fixed', dark: true, html: `<div class="call"><p class="k" style="color:rgba(255,255,255,.6)">${t('calling')}</p>
+      <div class="av">${crossIc(44)}</div><h1 class="ttl m" style="color:#fff">${t('dutyT')} ${tag()}</h1><p class="k" style="color:rgba(255,255,255,.6);margin-top:8px" data-st>${t('connecting')}</p>
+      <div class="wave" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="animation-delay:${(i * 0.07).toFixed(2)}s"></i>`).join('')}</div>
+      <div class="ce"><p class="k" style="color:rgba(255,255,255,.66);margin-bottom:12px">${t('callDemo')}</p><div class="btns">
+        <button class="btn" style="background:#fff;color:#0E1133" data-a="replace" data-v="res" data-x='${JSON.stringify({ kind: 'yes', k: p.x })}'>${t('callYes')}</button>
+        <button class="btn ghost" style="color:#fff;background:rgba(255,255,255,.1)" data-a="replace" data-v="res" data-x='${JSON.stringify({ kind: 'advice', k: p.x })}'>${t('callNo')}</button>
+        <button class="btn red" data-a="back">${t('endCall')}</button></div></div></div>`,
+    mount: el => { const s = el.querySelector('[data-st]'); let n = 0; const tmr = setInterval(() => { n++; s.textContent = `${t('connected')}, 0:${String(n).padStart(2, '0')}`; }, 1000); el._stop = () => clearInterval(tmr); },
+    unmount: el => el?._stop?.() }),
+
+  /* Wallet pass */
+  pass: () => {
+    const o = activeOrder();
+    if (!o) return SCR.orders();
+    const ready = o.status === 'ready', left = Math.max(0, o.until - Date.now());
+    return { dark: false, html: `${bar(t('passT'))}
+      <div class="in reveal" style="padding-top:4px"><p class="k">${t(ready ? 'orderReady' : 'preparing')}</p><h1 class="ttl m" style="margin-top:6px">${ready ? t('paidT', { n: o.door }) : t('prepT')}</h1></div>
+      <div class="pass-wrap" style="margin-top:22px"><div class="pass" data-tilt>
+        <div class="hd">${logo(78)}<span style="font-size:13px;opacity:.7">${t('example')}</span></div>
+        <div class="door"><span>${t('door')}</span><b class="num">${o.door}</b></div>
+        <div class="meta"><div><i>${t('passProduct')}</i>${pname(o.k)}</div><div><i>${t('passMach')}</i>${street(o.mach)}</div></div>
+        <div class="qrz"><div class="qrbox">${qrSvg('MEDV-DEMO-' + o.code, 'Q')}</div><div><div class="code num">${o.code.slice(0, 3)} ${o.code.slice(3)}</div><div class="valid">${t('validFor')} <b class="num" data-left>${fmtLeft(left)}</b></div></div></div>
+      </div></div>
+      ${ready ? '' : `<div class="list" style="margin-top:20px">${['prep1', 'prep2', 'prep3'].map((s, i) => `<div class="row" data-prep="${i}" style="opacity:${i ? .35 : 1}"><span class="ri">${i ? icon('clock', 18) : icon('check', 18, 2.2)}</span><span class="rt"><b>${t(s, { n: o.door })}</b></span></div>`).join('')}</div>`}
+      <div class="in" style="margin-top:18px"><p class="p">${t('showQR')}</p><p class="fine" style="margin-top:8px">${t('brightness')} ${t('payFine')}</p></div>
+      <div class="in btns" style="margin:22px 0 calc(26px + var(--safe-b))"><button class="btn w" data-a="push" data-v="door" ${ready ? '' : 'disabled'} data-ready>${t('imHere')}</button><button class="btn w ghost" data-a="route" data-v="${o.mach}">${icon('walk', 18, 2)}${t('directions')}</button></div>`,
+      mount: el => {
+        barScroll(el);
+        const card = el.querySelector('[data-tilt]'), lf = el.querySelector('[data-left]');
+        const tilt = (x, y) => { card.style.transform = `rotateY(${x * 10}deg) rotateX(${-y * 8}deg)`; card.style.setProperty('--sx', `${50 + x * 40}%`); };
+        card.addEventListener('pointermove', e => { const r = card.getBoundingClientRect(); tilt((e.clientX - r.left) / r.width - .5, (e.clientY - r.top) / r.height - .5); });
+        card.addEventListener('pointerleave', () => { card.style.transform = ''; });
+        const ori = e => { if (e.gamma != null) tilt(Math.max(-1, Math.min(1, e.gamma / 30)) / 2, Math.max(-1, Math.min(1, (e.beta - 40) / 30)) / 2); };
+        addEventListener('deviceorientation', ori);
+        let k = 0;
+        const tick = setInterval(() => {
+          lf.textContent = fmtLeft(Math.max(0, o.until - Date.now()));
+          if (o.status !== 'ready') {
+            k++; const st = k < 3 ? 0 : k < 6 ? 1 : 2;
+            el.querySelectorAll('[data-prep]').forEach((r, i) => { r.style.opacity = i <= st ? 1 : .35; r.querySelector('.ri').innerHTML = i < st || (st === 2 && i === 2) ? icon('check', 18, 2.2) : icon('clock', 18); });
+            if (st === 2) { o.status = 'ready'; save(); API.haptic([12, 60, 12]); API.sound('ready'); el.querySelector('[data-ready]').disabled = false; API.toast(t('prep3', { n: o.door })); }
+          }
+        }, 1000);
+        el._stop = () => { clearInterval(tick); removeEventListener('deviceorientation', ori); };
+      },
+      unmount: el => el?._stop?.() };
+  },
+
+  /* At the machine: hold to open the door */
+  door: () => {
+    const o = activeOrder() || S.orders[0];
+    if (!o) return SCR.orders();
+    return { cls: 'ink', dark: true, html: `${bar()}
+      <div class="in" style="text-align:center"><p class="k">${t('machineT')}, ${street(o.mach)}</p><h1 class="ttl m" data-h style="margin-top:6px">${t('holdOpen')}</h1><p class="p" data-l style="margin-top:8px">${t('holdL', { n: o.door })}</p></div>
+      ${machineArt(false, o.door)}
+      <button class="hold" data-hold aria-label="${t('holdOpen')}"><svg viewBox="0 0 136 136"><circle cx="68" cy="68" r="64"/></svg><span>${t('holdOpen')}</span></button>
+      <div class="in" data-after style="display:none;text-align:center;margin-top:26px"><p class="fine" data-cl></p><button class="btn w" style="margin-top:16px" data-a="replace" data-v="done">${t('doneBtn')}</button></div>`,
+      mount: el => {
+        const b = el.querySelector('[data-hold]'), c = b.querySelector('circle'), mach = el.querySelector('.machine');
+        requestAnimationFrame(() => { const me = mach.querySelector('.cell.me'), r = mach.getBoundingClientRect(), q = me.getBoundingClientRect();
+          mach.style.setProperty('--lx', `${q.left - r.left + q.width / 2 + 40}px`); mach.style.setProperty('--ly', `${q.top - r.top + q.height / 2 + 40}px`); });
+        let t0 = 0, raf = 0, done = false;
+        const DUR = 1200;
+        const loop = now => {
+          const k = Math.min(1, (now - t0) / DUR); c.style.strokeDashoffset = 402 * (1 - k);
+          if (k >= 1) return open();
+          if (Math.floor(k * 6) !== Math.floor(((now - 16 - t0) / DUR) * 6)) API.haptic(6);
+          raf = requestAnimationFrame(loop);
+        };
+        const down = e => { if (done) return; e.preventDefault(); b.classList.add('down'); t0 = performance.now(); raf = requestAnimationFrame(loop); };
+        const up = () => { if (done) return; b.classList.remove('down'); cancelAnimationFrame(raf); c.style.transition = 'stroke-dashoffset .4s'; c.style.strokeDashoffset = 402; setTimeout(() => { c.style.transition = ''; }, 420); };
+        const open = () => {
+          done = true; cancelAnimationFrame(raf); API.haptic([20, 40, 30]); API.sound('door');
+          mach.classList.add('open'); b.style.transform = 'scale(0)'; b.style.opacity = 0;
+          el.querySelector('[data-h]').textContent = t('m3T'); el.querySelector('[data-l]').textContent = t('doorOpenT', { n: o.door });
+          const af = el.querySelector('[data-after]'), cl = el.querySelector('[data-cl]'); af.style.display = ''; af.classList.add('reveal');
+          o.status = 'done'; o.doneAt = Date.now(); save();
+          let s = 20; cl.textContent = t('closesIn', { n: s });
+          el._tm = setInterval(() => { s--; cl.textContent = s > 0 ? t('closesIn', { n: s }) : t('m3L'); if (s <= 0) { clearInterval(el._tm); mach.classList.remove('open'); } }, 1000);
+        };
+        b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up);
+        b.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !done) { e.preventDefault(); open(); } });
+        b.addEventListener('contextmenu', e => e.preventDefault());
+      },
+      unmount: el => clearInterval(el?._tm) };
+  },
+
+  done: () => ({ html: `${bar()}<div class="res reveal"><div class="glyph" style="background:none">${heartBig()}</div>
+      <h1 class="ttl">${t(night() ? 'doneT' : 'doneTday')}</h1><p class="lead">${t('doneL', { n: S.orders[0]?.door || 2 })}</p>
+      <div class="sec" style="margin-top:28px"><p class="k">${t('howWasIt')}</p><div class="rate">${['rate1', 'rate2', 'rate3'].map((r, i) => `<button class="${S.rate === i ? 'on' : ''}" data-rate="${i}">${t(r)}</button>`).join('')}</div></div>
+      <div class="sec" style="margin-top:26px;padding:16px 18px;border-radius:20px;background:var(--fill)"><b>${t('worseT')}</b><p class="p" style="margin-top:4px">${t('worseL', { d: dist(PLACES.d.m) })}</p></div>
+      <div class="grow"></div><div class="btns"><button class="btn w" data-a="tab" data-v="home">${t('backHome')}</button></div></div>`,
+    mount: el => el.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', () => { S.rate = +b.dataset.rate; save(); el.querySelectorAll('[data-rate]').forEach(x => x.classList.toggle('on', x === b)); API.haptic(8); })) }),
+
+  /* Map: real streets, real pharmacies, example machines */
+  map: p => ({ tab: 'map', cls: 'clear mapscr', map: 'explore', html: `
+      <div class="mapui"><button class="msearch" data-a="push" data-v="search">${icon('search', 20, 2)}<span>${t('mSearch')}</span></button>
+        <div class="chips" role="group">${[['all', 'fAll'], ['mach', 'fMach'], ['duty', 'fDuty'], ['ph', 'fPharm']].map(([v, k]) => `<button data-f="${v}" class="${(p.f || 'all') === v ? 'on' : ''}">${t(k)}</button>`).join('')}</div>
+        <div class="fabs"><button class="fab" data-a="locate" aria-label="${t('locate')}">${icon('target', 21)}</button><button class="fab" data-a="pitch" aria-label="${t('view3d')}">3D</button><button class="fab" data-a="north" aria-label="${t('compass')}"><svg class="needle" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 15.5 12h-7z" fill="var(--red)"/><path d="M12 21 8.5 12h7z" fill="currentColor" opacity=".35"/></svg></button></div>
+        <span class="credit" data-cr>© OpenStreetMap, Overture</span></div>
+      <div class="msheet" data-sheet><div class="mh"><div class="grab"></div></div><div class="mb"></div></div>`,
+    mount: (el) => mapScreen(el, p), unmount: el => el?._unmount?.() }),
+
+  /* Orders */
+  orders: () => {
+    const o = activeOrder(), past = S.orders.filter(x => x !== o);
+    return { tab: 'orders', html: `<div class="in reveal" style="padding-top:26px"><p class="k">${t('meL')}</p><h1 class="ttl">${t('tabBoxes')}</h1></div>
+      ${o ? `<div class="sec"><div class="sech"><h2 class="h2">${t('activeT')}</h2></div><div class="pass-wrap"><button class="pass" style="width:100%;text-align:start;animation:none" data-a="push" data-v="pass">
+        <div class="hd">${logo(70)}<span style="font-size:13px;opacity:.7">${t(o.status === 'ready' ? 'orderReady' : 'preparing')}</span></div>
+        <div class="door"><span>${t('door')}</span><b class="num">${o.door}</b></div><div class="meta"><div><i>${t('passProduct')}</i>${pname(o.k)}</div><div><i>${t('passMach')}</i>${street(o.mach)}</div></div></button></div></div>`
+      : `<div class="empty reveal">${boxArt('para', 180)}<h2 class="h2">${t('noBox')}</h2><p class="p" style="margin-top:6px">${t('noBoxL')}</p><button class="btn" style="margin-top:20px" data-a="tab" data-v="home">${t('findMedicine')}</button></div>`}
+      <div class="sec"><div class="sech"><h2 class="h2">${t('historyT')}</h2></div><div class="list">
+        ${past.map(x => `<div class="row"><span class="th">${thumb(x.k)}</span><span class="rt"><b>${pname(x.k)}</b><span>${new Date(x.at).toLocaleDateString(lang === 'ar' ? 'ar-MA' : lang)}, ${street(x.mach)}</span></span><span class="rr num">${money(P[x.k].price)}</span></div>`).join('')}
+        ${[['vitc', 'b', 3], ['plaster', 'a', 12]].map(([k, m, d]) => `<div class="row"><span class="th">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${new Date(Date.now() - d * 864e5).toLocaleDateString(lang === 'ar' ? 'ar-MA' : lang, { day: 'numeric', month: 'long' })}, ${street(m)}</span></span><span class="rr num">${money(P[k].price)}</span></div>`).join('')}
+      </div><div class="in"><p class="fine">${t('sampleHist')}</p></div></div>` };
+  },
+
+  /* Profile and settings */
+  me: () => ({ tab: 'me', html: `<div class="in reveal" style="padding-top:26px"><p class="k">${t('meL')}</p><h1 class="ttl">${t('meT')}</h1></div>
+      <div class="sec in"><h2 class="k" style="margin-bottom:10px">${t('language')}</h2>${langSeg()}</div>
+      <div class="sec in"><h2 class="k" style="margin-bottom:10px">${t('appearance')}</h2>${seg('theme', [['light', t('light')], ['dark', t('dark')], ['auto', t('atNight')]], S.theme)}</div>
+      <div class="sec in"><h2 class="k" style="margin-bottom:10px">${t('scenario')}</h2>${seg('scen', [['night', t('night')], ['day', t('day')]], S.scen)}<p class="fine" style="margin-top:10px">${t('scenarioL')}</p></div>
+      <div class="sec list" style="border-top:1px solid var(--line)">
+        <button class="row" data-tg="sound"><span class="rt"><b>${t('sounds')}</b><span>${t('soundsL')}</span></span><span class="tgl ${S.sound ? 'on' : ''}"></span></button>
+        <button class="row" data-tg="haptic"><span class="rt"><b>${t('haptics')}</b><span>${t('hapticsL')}</span></span><span class="tgl ${S.haptic ? 'on' : ''}"></span></button>
+      </div>
+      <div class="sec list" style="border-top:1px solid var(--line)">
+        ${[['help', 'faqT', 'faqL', 'faq'], ['shield', 'privacy', 'privL', 'privacy'], ['photo', 'creditsT', 'creditsL', 'credits'], ['info', 'about', 'aboutS', 'about']].map(([ic, a, b, v]) => `<button class="row" data-a="push" data-v="${v}"><span class="ri">${icon(ic, 20)}</span><span class="rt"><b>${t(a)}</b><span>${t(b)}</span></span><span class="rr">${icon('chev', 18)}</span></button>`).join('')}
+        <a class="row" href="tel:141"><span class="ri">${icon('phone', 20)}</span><span class="rt"><b>${t('emergency')}</b><span>${t('emergencyL')}</span></span><span class="rr">${icon('chev', 18)}</span></a>
+        <button class="row" data-a="install" hidden><span class="ri">${icon('download', 20)}</span><span class="rt"><b>${t('installT')}</b><span>${t('installL')}</span></span></button>
+        <button class="row" data-a="replay"><span class="ri">${icon('door', 20)}</span><span class="rt"><b>${t('replayWelcome')}</b></span></button>
+        <button class="row" data-a="reset"><span class="ri">${icon('close', 20)}</span><span class="rt"><b>${t('resetDemo')}</b></span></button>
+      </div>
+      <div class="in sec"><p class="fine">${t('aboutL')}</p></div>`,
+    mount: el => {
+      el.querySelectorAll('[data-tg]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.tg; S[k] = !S[k]; save(); b.querySelector('.tgl').classList.toggle('on', S[k]); API.haptic(8); }));
+      const ins = el.querySelector('[data-a=install]'); if (API.canInstall()) ins.hidden = false;
+    } }),
+
+  /* Search */
+  search: p => ({ html: `<div class="bar" style="position:sticky"><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button>
+        <label class="srch">${icon('search', 18, 2)}<input type="search" enterkeyhint="search" placeholder="${t('searchPh2')}" value="${esc(p.q || '')}" aria-label="${t('search')}"></label>
+        <button class="ib" data-voice aria-label="${t('voiceSearch')}">${icon('mic', 19)}</button></div>
+      <div data-res></div>`,
+    mount: el => {
+      const inp = el.querySelector('input'), out = el.querySelector('[data-res]');
+      const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const draw = () => {
+        const q = norm(inp.value.trim());
+        if (!q) {
+          out.innerHTML = `<div class="sec" style="margin-top:14px"><div class="sech"><h2 class="h2">${t('inMachines')}</h2></div><div class="list">${Object.keys(P).filter(k => P[k].lv !== 'no').map(prodRow).join('')}</div></div>
+            <div class="sec"><div class="sech"><h2 class="h2">${t('notInMachine')}</h2></div><div class="list">${['ibu', 'antibio', 'codeine'].map(k => `<button class="row" data-a="push" data-v="res" data-x='${JSON.stringify({ kind: 'no', k })}'><span class="ri">${icon('cross', 18)}</span><span class="rt"><b>${pname(k)}</b><span>${t('notInListL')}</span></span><span class="rr">${icon('chev', 18)}</span></button>`).join('')}</div></div>`;
+          return;
+        }
+        const syms = SYM.filter(s => norm(t(s.k)).includes(q));
+        const prods = Object.keys(P).filter(k => norm(pname(k) + ' ' + (P[k].keys || '') + ' ' + L(P[k].sub || '')).includes(q));
+        const ok = prods.filter(k => P[k].lv !== 'no'), no = prods.filter(k => P[k].lv === 'no');
+        out.innerHTML = (syms.length ? `<div class="list" style="margin-top:8px">${syms.map(s => `<button class="row" data-a="push" data-v="sym" data-x="${s.id}"><span class="ri">${sv(SYMIC[s.id], 20)}</span><span class="rt"><b>${t(s.k)}</b></span><span class="rr">${icon('chev', 18)}</span></button>`).join('')}</div>` : '')
+          + (ok.length ? `<div class="sec" style="margin-top:18px"><div class="sech"><h2 class="h2">${t('results')}</h2></div><div class="list">${ok.map(prodRow).join('')}</div></div>` : '')
+          + (no.length ? `<div class="sec" style="margin-top:18px"><div class="list">${no.map(k => `<button class="row" data-a="push" data-v="res" data-x='${JSON.stringify({ kind: 'no', k })}'><span class="ri">${icon('cross', 18)}</span><span class="rt"><b>${pname(k)}</b><span>${t('notInList')}</span></span></button>`).join('')}</div></div>` : '')
+          || `<div class="empty"><p class="p">${t('noResult')}</p></div>`;
+      };
+      inp.addEventListener('input', draw); draw();
+      setTimeout(() => inp.focus({ preventScroll: true }), 420);
+      el.querySelector('[data-voice]').addEventListener('click', () => {
+        API.toast(t('listening'));
+        setTimeout(() => { inp.value = L(['fièvre', 'fever', 'حمى']); draw(); API.toast(t('heard') + ' ' + inp.value); }, 1500);
+      });
+    } }),
+
+  credits: () => ({ html: `${bar(t('creditsT'))}<div class="in reveal"><h1 class="ttl">${t('creditsT')}</h1>
+      <div class="blk"><h3>${t('crPhotos')}</h3><p class="p">${t('crPhotosL')}</p>
+        ${Object.entries(PHOTO).map(([k, x]) => `<a class="crow" href="${x.url}" target="_blank" rel="noopener"><img src="${x.small}" alt=""><span><b>${pname(k)}</b><span><bdi dir="ltr">${esc(x.by)}, ${esc(x.title)}, ${x.lic}</bdi></span></span></a>`).join('')}
+        <p class="fine" style="margin-top:10px"><a class="link" href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, <a class="link" href="https://storage.googleapis.com/openimages/web/index.html" target="_blank" rel="noopener">Open Images</a></p></div>
+      <div class="blk"><h3>${t('crMap')}</h3><p class="p">${t('crMapL')} ${t('bldNote')}</p>
+        <p class="fine" style="margin-top:8px"><a class="link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a class="link" href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a></p></div>
+      <div class="blk"><h3>${t('crEngine')}</h3><p class="p">${t('crEngineL')}</p></div>
+      <div class="blk"><h3>${t('crFont')}</h3><p class="p">${t('crFontL')}</p></div>
+      <div class="blk"><h3>${t('crArt')}</h3><p class="p">${t('crArtL')}</p></div></div>`, mount: barScroll }),
+
+  faq: () => ({ html: `${bar(t('faqT'))}<div class="in reveal"><h1 class="ttl">${t('faqT')}</h1>${[1, 2, 3, 4, 5].map(i => `<div class="blk"><h3 style="font-size:17px;color:var(--tx);font-weight:600">${t('f' + i + 'q')}</h3><p class="p">${t('f' + i + 'a')}</p></div>`).join('')}</div>`, mount: barScroll }),
+  privacy: () => ({ html: `${bar(t('privacy'))}<div class="in reveal"><h1 class="ttl">${t('privacy')}</h1><p class="lead">${t('privL')}</p><div class="blk"><ul>${[1, 2, 3, 4, 5].map(i => `<li>${t('priv' + i)}</li>`).join('')}</ul></div></div>`, mount: barScroll }),
+  about: () => ({ html: `${bar(t('about'))}<div class="in reveal" style="padding-top:10px">${logo(140)}<h1 class="ttl" style="margin-top:24px">${t('ob1T')}</h1><p class="lead">${t('aboutL')}</p><p class="fine" style="margin-top:20px">${t('wnote')}</p></div>`, mount: barScroll })
+};
+
+/* ---------- Checkout (sheet over the page) ---------- */
+export function checkout(k, mach) {
+  const x = P[k];
+  let m = mach && x.stock[MACHINES.indexOf(mach)] > 0 ? mach : MACHINES.find((id, i) => x.stock[i] > 0) || 'a', pay = 'card';
+  const html = () => `<div class="grab" style="margin-top:2px"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 6px"><h2 class="h2">${t('payT')}</h2><button class="ib" data-close style="width:34px;height:34px;background:var(--fill2);box-shadow:none" aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
+    <div class="co-row"><span class="th" style="width:52px;height:52px;border-radius:14px;overflow:hidden;background:#fff;display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--line)">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${L(x.sub)}</span></span></div>
+    <button class="co-row" data-mach style="width:100%"><span class="lbl">${t('pMachine')}</span><span class="rt"><b>${street(m)}</b><span>${PLACES[m].walk} ${t('min')} ${t('walkMin')}, ${t('example').toLowerCase()}</span></span>${icon('chev', 18)}</button>
+    <button class="co-row" data-pay style="width:100%"><span class="lbl">${t('pMethod')}</span><span class="cardmini"></span><span class="rt"><b>${pay === 'card' ? t('bankCard') : t('gpayL')}</b><span>${pay === 'card' ? t('cardEnding') : 'Google Pay'}</span></span>${icon('chev', 18)}</button>
+    <div class="co-tot"><span class="k">${t('total')}</span><span class="big num">${money(x.price)}</span></div>
+    <button class="btn w" data-go>${t('pay', { p: money(x.price) })}</button>
+    <p class="fine" style="margin-top:12px;text-align:center">${t('payFine')}</p>`;
+  API.modal(html(), card => {
+    const wire = () => {
+      card.querySelector('[data-close]').onclick = () => API.closeModal();
+      card.querySelector('[data-mach]').onclick = () => { const av = MACHINES.filter((id, i) => x.stock[i] > 0); m = av[(av.indexOf(m) + 1) % av.length]; card.innerHTML = html(); wire(); API.haptic(6); };
+      card.querySelector('[data-pay]').onclick = () => { pay = pay === 'card' ? 'phone' : 'card'; card.innerHTML = html(); wire(); API.haptic(6); };
+      card.querySelector('[data-go]').onclick = e => {
+        const b = e.currentTarget; b.innerHTML = `<span class="sp"></span>${t('paying')}`; b.disabled = true; API.haptic(10);
+        setTimeout(() => {
+          card.innerHTML = `<div class="payok"><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><circle cx="50" cy="50" r="44"/><path d="m31 51 13 13 26-28"/></svg><h2 class="h2" style="margin-top:16px">${t('paidOk')}</h2><p class="p num" style="margin-top:4px">${money(x.price)}</p></div>`;
+          API.haptic([14, 70, 20]); API.sound('pay');
+          const code = Array.from({ length: 6 }, () => 'ACDEFHJKMNPRTUVWXY34679'[Math.floor(Math.random() * 23)]).join('');
+          const door = [2, 5, 7, 11, 14][Math.floor(Math.random() * 5)];
+          S.orders.unshift({ k, mach: m, door, code, at: Date.now(), until: Date.now() + 30 * 60000, status: night() ? 'ready' : 'prep' });
+          S.orders = S.orders.slice(0, 6); save();
+          setTimeout(() => { API.closeModal(true); API.go('pass', {}, 'up'); }, 1300);
+        }, 1150);
+      };
+    };
+    wire();
+  });
+}
+
+/* ---------- Map screen controller ---------- */
+function mapScreen(el, p) {
+  const sh = el.querySelector('[data-sheet]'), mb = sh.querySelector('.mb'), ui = el.querySelector('.mapui');
+  const H = () => el.clientHeight;
+  let view = { v: 'list', f: p.f || 'all' }, run = null, lastPad = { top: 120, bottom: 176, left: 0, right: 0 };
+  const tabsEl = document.getElementById('tabs'), CLEAR = 92;
+  const peekTo = (sel, extra = 0) => { let r = mb.querySelector(sel); if (!r) return 0; let y = r.offsetHeight; while (r && r !== sh) { y += r.offsetTop; r = r.offsetParent; } return r ? Math.round(y + extra) : 0; };
+  const DET = {
+    list: () => [Math.max(230, peekTo('.list .row', CLEAR + 4)), Math.round(H() * 0.52), sh.offsetHeight],
+    place: () => [Math.max(200, peekTo('.btns', 18)), Math.round(H() * 0.6), sh.offsetHeight],
+    route: () => [Math.max(200, peekTo('.btns', 18)), Math.round(H() * 0.52), sh.offsetHeight],
+    nav: () => [Math.max(132, peekTo('.navbot', 22))] };
+  const sheet = makeSheet(sh, () => DET[view.v](), (i, h) => {
+    lastPad = { top: view.v === 'nav' ? 150 : 120, bottom: Math.round(Math.min(h, H() * 0.6)), left: 0, right: 0 }; M.pad(lastPad, 400);
+    el.querySelector('.fabs').style.opacity = h > H() * 0.62 ? 0 : 1;
+    el.querySelector('[data-cr]').style.bottom = `${Math.min(h, H() * 0.62) + 10}px`;
+  });
+  const show = (v, snap = 1) => {
+    if (['nav', 'arrived'].includes(view.v) && v.v !== 'nav') { M.stopNav(); run = null; el.querySelector('.navtop')?.remove(); el.querySelector('.sim')?.remove(); ui.querySelector('.msearch').style.display = ''; ui.querySelector('.chips').style.display = ''; }
+    view = v; mb.innerHTML = `<div class="mv">${VIEWS[v.v](v)}</div>`; mb.scrollTop = 0;
+    const focus = v.v !== 'list'; tabsEl?.classList.toggle('hide', focus); sh.classList.toggle('solo', focus);
+    p.place = v.v === 'place' ? v.id : undefined; p.route = v.v === 'route' ? v.id : undefined; p.ph = v.v === 'ph' ? v.id : undefined; if (v.v === 'list') p.f = v.f;
+    sheet.set(Math.min(snap, DET[v.v]().length - 1));
+    M.select(v.id && !PHARMA.find(x => x.id === v.id) ? v.id : null);
+  };
+  const VIEWS = {
+    list: v => {
+      const f = v.f, ph = PHARMA.slice(0, 8);
+      return `<div class="in"><h2 class="h2">${t('nearbyT')}</h2></div><div class="list" style="margin-top:6px">
+        ${f === 'all' || f === 'mach' ? MACHINES.map(machRow).join('') : ''}${f === 'all' || f === 'duty' ? DUTIES.map(machRow).join('') : ''}
+        ${f === 'all' || f === 'ph' ? ph.map(x => `<button class="row" data-ph="${x.id}"><span class="ri">${crossIc(16)}</span><span class="rt"><b>${esc(x.name)}</b><span>${t('realPh')}, ${t('notPartner').toLowerCase()}</span></span><span class="tm"><b class="num" style="font-size:17px">${dist(x.m)}</b></span></button>`).join('') : ''}</div>
+        <div class="in" style="margin-top:14px"><p class="fine">${t('exampleNote')} ${t('phDataL')}</p></div>`;
+    },
+    place: v => {
+      const id = v.id, x = PLACES[id], duty = isDuty(id), gm = M.gmaps(x.lat, x.lon);
+      const prods = Object.keys(P).filter(k => P[k].stock && P[k].stock[MACHINES.indexOf(id)] > 0);
+      return `<div class="in"><div class="pl-h"><div style="min-width:0"><p class="k">${tag()}</p><h2 class="ttl m" style="margin-top:8px">${t(duty ? 'dutyT' : 'machineT')}</h2><p class="p" style="margin-top:4px">${street(id)}</p></div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
+        <div class="stats"><div><b class="num">${x.walk} ${t('min')}</b><span>${t('walkMin')}</span></div><div><b class="num">${dist(x.m)}</b><span>${t('distL')}</span></div><div><b>${t('openNow')}</b><span>${duty ? t('night') : night() ? t('open24') : t('day')}</span></div></div>
+        <div class="btns two" style="margin-top:18px"><button class="btn" data-route="${id}">${icon('walk', 18, 2)}${t('directions')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div>
+        ${duty ? `<p class="p" style="margin-top:22px">${t('dutyOpen')}. ${t('dutySheetL')}</p><p class="fine" style="margin-top:12px">${t('dutyNote')}</p>`
+        : `<div style="margin-top:26px"><p class="k">${t('inThisMachine')}</p><div class="thumbs" style="margin-top:12px">${prods.map(k => `<button data-a="product" data-v="${k}"><span class="tb">${thumb(k)}</span>${pname(k)}</button>`).join('')}</div></div>
+           <div class="list" style="margin:14px 0 0">${[['lock', 'inPharmacy'], ['clock', 'cooled'], ['card', 'cashless']].map(([ic, k]) => `<div class="row" style="min-height:52px"><span class="ri" style="background:none">${icon(ic, 20)}</span><span class="rt"><b style="font-size:15.5px">${t(k)}</b></span></div>`).join('')}</div>
+           <p class="fine">${t('exampleNote')}</p>`}</div>`;
+    },
+    ph: v => {
+      const x = PHARMA.find(q => q.id === v.id);
+      return `<div class="in"><div class="pl-h"><div style="min-width:0"><p class="k">${t('realPh')}</p><h2 class="ttl m" style="margin-top:6px">${esc(x.name)}</h2>${x.addr ? `<p class="p" style="margin-top:4px"><bdi>${esc(x.addr)}</bdi></p>` : ''}</div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
+        <div class="stats" style="grid-template-columns:1fr 1fr"><div><b class="num">${dist(x.m)}</b><span>${t('distL')}</span></div><div><b>${t('openData')}</b><span>${t('notPartner')}</span></div></div>
+        <div class="btns" style="margin-top:18px"><a class="btn" href="${M.gmaps(x.lat, x.lon)}" target="_blank" rel="noopener">${t('openGmaps')}${icon('ext', 16)}</a></div>
+        <p class="p" style="margin-top:18px">${t('phSheetL')}</p><p class="fine" style="margin-top:10px">${t('phDataL')}</p></div>`;
+    },
+    route: v => {
+      const id = v.id, x = PLACES[id], duty = isDuty(id), gm = M.gmaps(x.lat, x.lon);
+      return `<div class="in"><div class="pl-h"><div><p class="k">${t(duty ? 'dutyT' : 'machineT')}, ${street(id)}</p><div class="big num" style="margin-top:8px">${x.walk}<small>${t('min')} ${t('walkMin')}</small></div><p class="p" style="margin-top:6px">${dist(x.m)}, ${t('arriveAt', { t: eta(x.walk) })}</p></div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
+        <div class="btns two" style="margin-top:18px"><button class="btn" data-nav="${id}">${t('startWalk')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div>
+        <p class="k" style="margin-top:26px">${t('stepsT')}</p><div class="steps">${stepRows(id)}</div><p class="fine" style="margin-top:10px">${t('routeNote')}</p></div>`;
+    },
+    nav: v => `<div class="in navbot"><div><div class="big num" data-nl>${PLACES[v.id].walk}<small>${t('min')}</small></div><p class="p" data-nd>${dist(PLACES[v.id].m)}</p></div><button class="btn sm red" data-endnav>${t('endNav')}</button></div>`,
+    arrived: v => {
+      const o = activeOrder(), mine = o && o.mach === v.id && !isDuty(v.id);
+      return `<div class="in"><p class="k">${t('machineT')}, ${street(v.id)}</p><h2 class="ttl m" style="margin-top:6px">${t('arrivedT')}</h2><p class="p" style="margin-top:6px">${t(isDuty(v.id) ? 'dutyOpen' : 'arrivedL')}</p>
+        <div class="btns" style="margin-top:18px">${mine ? `<button class="btn w" data-a="push" data-v="door">${t('openMyDoor')}</button>` : isDuty(v.id) ? '' : `<button class="btn w" data-place="${v.id}">${t('seeProducts')}</button>`}<button class="btn w ghost" data-close>${t('close')}</button></div></div>`;
+    }
+  };
+  DET.ph = DET.place; DET.arrived = () => [Math.max(220, peekTo('.btns', 22))];
+  const openPlace = (kind, id) => {
+    API.haptic(6);
+    if (kind === 'pharmacy') { const x = PHARMA.find(q => q.id === id); show({ v: 'ph', id }, 0); M.camera({ center: [x.lon, x.lat], zoom: 17, pitch: 56 }, { duration: 1100, padding: lastPad }); return; }
+    M.clearRoute(); show({ v: 'place', id }, 1); M.camera(M.CAM.place(id), { duration: 1200, padding: lastPad });
+  };
+  const openRoute = id => {
+    show({ v: 'route', id }, 1); M.select(id);
+    M.fitRoute(id, lastPad); M.showRoute(id, { delay: 500 });
+  };
+  const startNav = id => {
+    API.haptic(12); show({ v: 'nav', id }, 0);
+    ui.querySelector('.msearch').style.display = 'none'; ui.querySelector('.chips').style.display = 'none';
+    const top = document.createElement('div'); top.className = 'navtop'; top.innerHTML = `<div class="ar">${sv(TURN.go, 30, 2)}</div><div><b class="num" data-d></b><span data-s></span></div>`; ui.appendChild(top);
+    const sim = document.createElement('span'); sim.className = 'sim'; sim.textContent = t('simWalk'); ui.appendChild(sim);
+    const x = PLACES[id]; let last = -2;
+    run = M.startNav(id, st => {
+      if (st.step !== last) {
+        last = st.step; const s = st.step === -1 ? null : x.steps[st.step];
+        top.querySelector('.ar').innerHTML = sv(s ? TURN[s.t || 'S'] || TURN.S : TURN.end, 30, 2.2);
+        top.querySelector('[data-s]').textContent = s ? stepText(s, id, true) : t(isDuty(id) ? 'stepArriveDuty' : 'stepArrive');
+        API.haptic(8);
+      }
+      top.querySelector('[data-d]').textContent = dist(Math.max(0, Math.round(st.toNext / 10) * 10));
+      const nl = mb.querySelector('[data-nl]'), nd = mb.querySelector('[data-nd]');
+      if (nl) nl.innerHTML = `${Math.max(1, Math.ceil(st.left / 75))}<small>${t('min')}</small>`;
+      if (nd) nd.textContent = t('navLeft', { d: dist(Math.round(st.left / 10) * 10) });
+      if (st.done) {
+        top.querySelector('.ar').innerHTML = sv(TURN.end, 30, 2.2); top.querySelector('[data-s]').textContent = t('arrivedT'); top.querySelector('[data-d]').textContent = '';
+        API.haptic([20, 50, 20]); API.sound('ready');
+        setTimeout(() => { run = null; view = { v: 'arrived', id }; mb.innerHTML = `<div class="mv">${VIEWS.arrived(view)}</div>`; sheet.set(0); }, 600);
+      }
+    });
+  };
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button, a'); if (!b) return;
+    if (b.dataset.f) { el.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b)); show({ v: 'list', f: b.dataset.f }, 1); API.haptic(6); M.camera(M.CAM.explore(), { duration: 900 }); return; }
+    if (b.dataset.ph) return openPlace('pharmacy', b.dataset.ph);
+    if (b.dataset.route) return openRoute(b.dataset.route);
+    if (b.dataset.nav) return startNav(b.dataset.nav);
+    if (b.dataset.place) return openPlace('machine', b.dataset.place);
+    if (b.dataset.endnav !== undefined) { M.stopNav(); M.clearRoute(); show({ v: 'list', f: 'all' }, 0); M.camera(M.CAM.explore(), { duration: 1000 }); return; }
+    if (b.dataset.close !== undefined) { M.clearRoute(); M.stopNav(); show({ v: 'list', f: view.f || 'all' }, 0); M.camera(M.CAM.explore(), { duration: 1000 }); return; }
+    const a = b.dataset.a;
+    if (a === 'place' && !e.defaultPrevented) { e.stopPropagation(); return openPlace(isDuty(b.dataset.v) ? 'duty' : 'machine', b.dataset.v); }
+    if (a === 'locate') { M.camera(M.CAM.you(), { duration: 1000 }); API.toast(t('outOfArea')); }
+    if (a === 'pitch') { const m = M.getMap(); if (m) m.easeTo({ pitch: m.getPitch() > 20 ? 0 : 58, duration: 700 }); b.textContent = m && m.getPitch() > 20 ? '3D' : '2D'; }
+    if (a === 'north') M.getMap()?.easeTo({ bearing: 0, duration: 600 });
+  });
+  API.onMapPick = pk => { if (view.v === 'nav') return; openPlace(pk.kind, pk.id); };
+  API.onRotate = b => { const n = el.querySelector('.needle'); if (n) n.style.transform = `rotate(${-b}deg)`; };
+  requestAnimationFrame(() => {
+    if (p.route && PLACES[p.route]) openRoute(p.route);
+    else if (p.place && PLACES[p.place]) openPlace(isDuty(p.place) ? 'duty' : 'machine', p.place);
+    else if (p.ph && PHARMA.find(x => x.id === p.ph)) openPlace('pharmacy', p.ph);
+    else { show({ v: 'list', f: p.f || 'all' }, 0); }
+  });
+  el._unmount = () => { M.stopNav(); M.clearRoute(); M.select(null); API.onMapPick = null; };
+}
+function stepText(s, id, short) {
+  const raw = s ? (lang === 'ar' ? (s.ar || s.fr) : (s.fr || s.ar)) || '' : '', nm = esc(raw);
+  if (!s.t) return raw ? t('walkStart', { d: dist(s.m), s: nm }) : t('walkStart0', { d: dist(s.m) });
+  const k = { L: 'walkL', R: 'walkR', S: 'walkS', SL: 'slightL', SR: 'slightR', U: 'uTurn' }[s.t] || 'walkS';
+  return raw ? t(k, { s: nm }) : t(k + '0');
+}
+function stepRows(id) {
+  const x = PLACES[id];
+  return x.steps.map(s => `<div class="row"><span class="ri">${sv(TURN[s.t || 'go'] || TURN.S, 22, 2)}</span><span class="rt"><b style="font-size:15.5px">${stepText(s, id)}</b></span><span class="rr num">${dist(s.m)}</span></div>`).join('')
+    + `<div class="row"><span class="ri">${sv(TURN.end, 22, 2)}</span><span class="rt"><b style="font-size:15.5px">${t(isDuty(id) ? 'stepArriveDuty' : 'stepArrive')}</b></span></div>`;
+}
+
+/* ---------- Small pieces ---------- */
+function barScroll(el) {
+  const b = el.querySelector('[data-bar]'); if (!b) return;
+  el.addEventListener('scroll', () => b.classList.toggle('solid', el.scrollTop > 40), { passive: true });
+}
+const fmtLeft = ms => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+export function langSeg() { return seg('lang', [['fr', 'Français'], ['en', 'English'], ['ar', 'العربية']], S.lang); }
+function seg(key, opts, val) {
+  const i = Math.max(0, opts.findIndex(o => o[0] === val));
+  return `<div class="seg" data-seg="${key}" style="--n:${opts.length}">${opts.map(([v, l]) => `<button data-a="set" data-k="${key}" data-v="${v}" class="${v === val ? 'on' : ''}">${l}</button>`).join('')}<i style="width:calc((100% - 6px) / ${opts.length});inset-inline-start:calc(3px + (100% - 6px) / ${opts.length} * ${i})"></i></div>`;
+}
+function logoAnim(w) {
+  return logo(w).replace('class="lg-l"', 'class="lg-l wl-l"').replace('<g class="lg-h">', '<g class="lg-h wl-h">');
+}
+function heartBig() { return `<svg width="84" height="60" viewBox="-51.5 -68 103.01 71" aria-hidden="true" class="hb">${heartPaths()}</svg>`; }
+function checksArt() {
+  const rows = ['qWho', 'qDanger', 'qPreg'].map((k, i) => `<div style="display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.06);animation:up .7s ${0.25 + i * 0.25}s var(--out) both"><span style="display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#fff;color:#0E1133">${icon('check', 16, 2.6)}</span><span style="font-size:14.5px;color:rgba(255,255,255,.85);text-align:start">${t(k)}</span></div>`).join('');
+  return `<div style="width:300px;display:grid;gap:10px">${rows}</div>`;
+}
+export function machineArt(small, door = 2) {
+  const cells = Array.from({ length: 24 }, (_, i) => `<div class="cell ${i + 1 === door ? 'me' : ''}"><div class="lt"></div><div class="bx"></div><div class="dr">${i + 1}</div></div>`).join('');
+  return `<div class="machine ${small ? 'demo' : ''}" style="${small ? 'transform:scale(.78);margin-top:0' : ''}"><div class="mtop">${logo(64)}<span class="scrn">${t('door')} ${door}</span></div><div class="grid24">${cells}</div><div class="spill"></div></div>`;
+}
