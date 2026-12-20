@@ -387,6 +387,7 @@ const D = {
 
   // Presentation panel beside the phone
   introP: ['Un prototype cliquable de l’application MEDV prévue. Touchez le téléphone, ou lancez un parcours.', 'A clickable design of the planned MEDV app. Tap the phone, or start a journey.', 'نموذج تفاعلي لتطبيق MEDV المخطط له. اضغط على الهاتف، أو ابدأ إحدى الرحلات.'],
+  j0: ['L’ouverture de l’app', 'Opening the app', 'فتح التطبيق'],
   j1: ['Premier lancement', 'First launch', 'التشغيل الأول'],
   j2: ['Nuit : acheter un médicament simple', 'Night: buy a simple medicine', 'ليلاً: شراء دواء بسيط'],
   j3: ['Jour : commander, éviter la file', 'Day: order ahead, skip the queue', 'نهاراً: اطلب مسبقاً وتجنب الطابور'],

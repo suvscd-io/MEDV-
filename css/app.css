@@ -22,6 +22,9 @@
 html, body { margin: 0; height: 100%; background: #E9E8E4; }
 body { font: 400 16px/1.5 var(--f); color: var(--tx); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow: hidden; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+/* Like a native app: a long press on a control does not select its text or open a menu */
+button, [data-a], .tabs, .seg, .bar, .msheet .grab, .launch { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+img, svg { -webkit-user-drag: none; }
 a { color: inherit; }
 svg { flex: none; }
 .ic.flip { transform: scaleX(1); }
@@ -164,7 +167,6 @@ html.dk .ctr button { border-color: rgba(255, 255, 255, .2); }
 .btn.w { width: 100%; }
 .btn.ghost { background: var(--fill); color: var(--tx); }
 .btn.line { background: transparent; color: var(--tx); box-shadow: inset 0 0 0 1.5px var(--line2); }
-.btn.red { background: var(--red); color: #fff; }
 .btn.sm { min-height: 44px; padding: 6px 18px; font-size: 15px; white-space: nowrap; }
 .btn b, .btn .num { white-space: nowrap; }
 .btns.two .btn { padding-inline: 14px; }
@@ -458,6 +460,32 @@ html.dk .ctr button { border-color: rgba(255, 255, 255, .2); }
 .dots i.on { width: 22px; background: #fff; }
 .ob-art { position: relative; height: 46%; display: grid; place-items: center; }
 
+/* ---------- Launch: the real logo comes together, then the app opens from the heart ---------- */
+@property --iris { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.launch { position: absolute; inset: 0; z-index: 85; display: grid; place-items: center; background: var(--bg); color: var(--tx); cursor: pointer;
+  --ix: 50%; --iy: 50%; --iris: 0px;
+  -webkit-mask-image: radial-gradient(circle at var(--ix) var(--iy), transparent var(--iris), #000 calc(var(--iris) + .5px));
+  mask-image: radial-gradient(circle at var(--ix) var(--iy), transparent var(--iris), #000 calc(var(--iris) + .5px));
+  animation: lgone 0s 6s both; } /* safety: never stays longer than 6 s, even if a script fails */
+@keyframes lgone { to { visibility: hidden; pointer-events: none; } }
+.launch.gone { display: none; }
+.launch .logo { overflow: visible; margin-top: -4vh; }
+.launch .lg-h { transform-box: view-box; transform-origin: 0 -32.5px; } /* the heart centre, steady while its halves fly in */
+.launch.play .lg-h { animation: lgh 1.45s both; }
+.launch.play .hr { animation: hr .75s var(--spring) both; }
+.launch.play .hp { animation: hp .75s .08s var(--spring) both; }
+.launch.play .lg-l { animation: wl .6s .86s cubic-bezier(.3, 0, .2, 1) both; } /* the word opens in step with the heart, never under it */
+@keyframes lgh {
+  0%, 43% { transform: translate(-122.5px, -13.5px) scale(1.6); animation-timing-function: ease-in-out; }
+  51% { transform: translate(-122.5px, -13.5px) scale(1.78); animation-timing-function: ease-in-out; }
+  59% { transform: translate(-122.5px, -13.5px) scale(1.6); animation-timing-function: cubic-bezier(.3, 0, .2, 1); }
+  100% { transform: none; } }
+.launch.out { pointer-events: none; --iris: var(--iend, 1400px); transition: --iris .62s cubic-bezier(.65, 0, .25, 1); }
+.app.opening .map, .app.opening .stack { animation: opening .8s var(--out) both; }
+@keyframes opening { from { transform: scale(1.05); } }
+.launch.out .lg-l { opacity: 0; transition: opacity .18s; }
+.launch.out .lg-h { animation: none; transform: scale(1.7); opacity: 0; transition: transform .5s var(--out), opacity .26s .04s; }
+
 /* ---------- Toast ---------- */
 .toast { position: absolute; z-index: 80; top: calc(var(--safe-t2, 0px) + 10px); left: 50%; max-width: calc(100% - 32px); transform: translate(-50%, calc(-100% - 80px)); padding: 12px 18px; border-radius: 20px;
   background: #0E1133; color: #fff; font-size: 14.5px; line-height: 1.4; box-shadow: var(--shadow2); transition: transform .6s var(--spring); display: flex; gap: 10px; align-items: center; }
@@ -471,6 +499,7 @@ html.dk .ctr button { border-color: rgba(255, 255, 255, .2); }
 .srch input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 16.5px; color: var(--tx); outline: none; }
 .srch input::placeholder { color: var(--tx3); }
 .call { position: absolute; inset: 0; background: radial-gradient(120% 70% at 50% 0%, #1E2460 0%, #07081A 70%); color: #fff; display: flex; flex-direction: column; align-items: center; padding: calc(var(--safe-t2, 0px) + 40px) 26px calc(30px + var(--safe-b)); text-align: center; }
+.call .tag { color: rgba(255, 255, 255, .78); border-color: rgba(255, 255, 255, .32); } /* the Exemple label must stay readable on the dark call screen */
 .call .av { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .08); margin: 30px 0 18px; position: relative; }
 .call .av::before, .call .av::after { content: ''; position: absolute; inset: -14px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .14); animation: ring2 2.4s var(--out) infinite; }
 .call .av::after { animation-delay: 1.2s; }

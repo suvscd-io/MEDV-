@@ -67,28 +67,28 @@
       "sizes": "1080x2340",
       "type": "image/webp",
       "form_factor": "narrow",
-      "label": "Accueil : une machine ouverte près de vous"
+      "label": "Accueil : une machine ouverte près de vous"
     },
     {
       "src": "screens/2-map.webp",
       "sizes": "1080x2340",
       "type": "image/webp",
       "form_factor": "narrow",
-      "label": "La carte de Casablanca et le chemin à pied"
+      "label": "La carte de la région et le chemin à pied"
     },
     {
       "src": "screens/3-product.webp",
       "sizes": "1080x2340",
       "type": "image/webp",
       "form_factor": "narrow",
-      "label": "Un produit, avec une vraie photo"
+      "label": "Un médicament, son prix public officiel et sa notice"
     },
     {
       "src": "screens/4-machine.webp",
       "sizes": "1080x2340",
       "type": "image/webp",
       "form_factor": "narrow",
-      "label": "La petite porte s’ouvre"
+      "label": "À la machine, l’ascenseur apporte votre boîte"
     }
   ]
 }
