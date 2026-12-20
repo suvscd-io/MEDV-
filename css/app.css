@@ -127,6 +127,11 @@ html.dk .ctr button { border-color: rgba(255, 255, 255, .2); }
 .scr::-webkit-scrollbar { display: none; }
 .scr.clear { background: transparent; }
 .scr.tabbed { padding-bottom: calc(var(--tabh) + var(--safe-b) + 24px); }
+/* Tab screens have no top bar: once scrolled, a soft fade keeps their content away from the clock and the camera */
+.scr.tabbed:not(.mapscr)::before { content: ''; position: sticky; top: calc(-1 * var(--safe-t2, 0px)); z-index: 6; display: block; pointer-events: none;
+  height: calc(var(--safe-t2, 0px) + 20px); margin: calc(-1 * var(--safe-t2, 0px)) 0 -20px; background: linear-gradient(var(--bg) calc(100% - 30px), transparent);
+  animation: topfade linear both; animation-timeline: scroll(nearest); animation-range: 0 90px; }
+@keyframes topfade { from { opacity: 0; } to { opacity: 1; } }
 .scr.ink { --bg: #0B0D24; --glass: rgba(255, 255, 255, .09); --glassline: rgba(255, 255, 255, .12); background: #0B0D24; color: #F3F4FA; --tx: #F3F4FA; --tx2: rgba(243, 244, 250, .66); --tx3: rgba(243, 244, 250, .44); --line: rgba(243, 244, 250, .12); --line2: rgba(243, 244, 250, .22); --fill: rgba(243, 244, 250, .07); --fill2: rgba(243, 244, 250, .12); --btn: #F3F4FA; --btntx: #0E1133; }
 .in { padding-inline: var(--pad); }
 .k { font-size: 14px; font-weight: 500; color: var(--tx2); letter-spacing: .005em; margin: 0; }
@@ -520,7 +525,11 @@ html.dk .ctr button { border-color: rgba(255, 255, 255, .2); }
 .crow span { font-size: 13px; color: var(--tx2); }
 
 /* ---------- View transitions ---------- */
-::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+/* Only the screen, the tab bar and the phone's own clock and camera are captured: the rest of the page stays live.
+   On the desktop the overlay is cut to the phone's rounded screen (--vtc, set in render), so a sliding page never shows outside the phone. */
+:root { view-transition-name: none; }
+.status { view-transition-name: sbar; } .cam { view-transition-name: cam; } .gbar { view-transition-name: gbar; }
+::view-transition { clip-path: var(--vtc, none); }
 ::view-transition-group(scr) { animation-duration: .46s; }
 html.vt-push::view-transition-old(scr) { animation: .46s var(--out) both vtOutL; }
 html.vt-push::view-transition-new(scr) { animation: .46s var(--out) both vtInR; }
