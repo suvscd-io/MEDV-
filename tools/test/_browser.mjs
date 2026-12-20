@@ -4,11 +4,11 @@ import puppeteer from 'puppeteer-core';
 import fs from 'fs';
 const GUESS = { linux: '/usr/bin/google-chrome', darwin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', win32: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' };
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
-export async function open({ width = 390, height = 844, scale = 2 } = {}) {
+export async function open({ width = 390, height = 844, scale = 2, args = [] } = {}) {
   const exe = process.env.CHROME || GUESS[process.platform];
   if (!exe || !fs.existsSync(exe)) throw new Error('Chrome not found: set CHROME=/path/to/chrome');
   // swiftshader flags give WebGL (the 3D map) in headless Chrome on machines without a GPU
-  const browser = await puppeteer.launch({ executablePath: exe, headless: 'new', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await puppeteer.launch({ executablePath: exe, headless: 'new', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...args] });
   const pg = await browser.newPage();
   await pg.setViewport({ width, height, deviceScaleFactor: scale, isMobile: width < 900, hasTouch: width < 900 });
   const logs = [];

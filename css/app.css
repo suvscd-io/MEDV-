@@ -87,7 +87,7 @@ html.dk .ctr button { border-color: rgba(255, 255, 255, .2); }
 .map { position: absolute; inset: 0; z-index: 0; background: #F2F0EB; transition: opacity .5s var(--ease); }
 [data-theme=dark] .map { background: #0B0D21; }
 .map .maplibregl-canvas { outline: none; }
-.map.dim { opacity: 0; pointer-events: none; }
+.map.dim { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .5s var(--ease), visibility 0s .5s; }
 .map.no-mk .mk, .map.no-mk .mk-you { opacity: 0; pointer-events: none; }
 .mapshade { position: absolute; inset: 0 0 auto; height: 260px; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .5s;
   background: linear-gradient(var(--bg) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 36%, transparent 100%); }
@@ -585,3 +585,39 @@ a.btn { text-decoration: none; }
 .big { white-space: nowrap; }
 .price .big { flex: none; }
 .price span { flex: 0 1 150px; min-width: 0; }
+
+/* ---------- Fallback street sketch (js/sketch.js): shown when the phone cannot draw the 3D map ---------- */
+.sk { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity .7s var(--ease); touch-action: none; cursor: grab; }
+.sk.on { opacity: 1; }
+.sk-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sk-svg path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.sk-svg .sk-water { fill: #C5DAEA; } .sk-svg .sk-green { fill: #DDE9D2; }
+.sk-c { stroke: #DAD6CC; } .sk-c.sk-mid, .sk-c.sk-major, .sk-c.sk-hw { stroke: #CFC9BD; }
+.sk-r { stroke: #FFFFFF; } .sk-r.sk-hw { stroke: #FFE5E8; } .sk-c.sk-hw { stroke: #F0BCC3; }
+.sk-c.sk-minor { stroke-width: calc(var(--w) * 5px); } .sk-r.sk-minor { stroke-width: calc(var(--w) * 3.4px); }
+.sk-c.sk-mid { stroke-width: calc(var(--w) * 8.5px); } .sk-r.sk-mid { stroke-width: calc(var(--w) * 6.8px); }
+.sk-c.sk-major { stroke-width: calc(var(--w) * 12px); } .sk-r.sk-major { stroke-width: calc(var(--w) * 10px); }
+.sk-c.sk-hw { stroke-width: calc(var(--w) * 14px); } .sk-r.sk-hw { stroke-width: calc(var(--w) * 12px); }
+[data-sk=dark] .sk-svg .sk-water { fill: #05071A; } [data-sk=dark] .sk-svg .sk-green { fill: #0D1A20; }
+[data-sk=dark] .sk-c { stroke: #0B0D21; } [data-sk=dark] .sk-r { stroke: #1E2246; }
+[data-sk=dark] .sk-r.sk-mid, [data-sk=dark] .sk-r.sk-major { stroke: #2B305E; } [data-sk=dark] .sk-r.sk-hw { stroke: #3E2B52; }
+.sk-route path { stroke-dasharray: 1 1; stroke-dashoffset: 1.001; }
+.sk-route.drawn path, .sk-route.draw path { stroke-dashoffset: 0; }
+.sk-route.draw path { transition: stroke-dashoffset 1.3s var(--out) var(--delay, 0ms); }
+.sk-route .glow { stroke: var(--red); stroke-width: calc(var(--w) * 18px); opacity: .22; }
+.sk-route .case { stroke: #FFFFFF; stroke-width: calc(var(--w) * 10px); }
+.sk-route .line { stroke: var(--red); stroke-width: calc(var(--w) * 6.5px); }
+.sk-route .walked { display: none; stroke: #B9B7C6; stroke-width: calc(var(--w) * 6.5px); }
+.map.navving .sk-route .walked { display: inline; stroke-dasharray: var(--walked, 0) 2; stroke-dashoffset: 0; transition: none; }
+[data-sk=dark] .sk-route .case { stroke: #0B0D21; } [data-sk=dark] .sk-route .glow { opacity: .4; } [data-sk=dark] .sk-route .walked { stroke: #3A3E66; }
+.sk-mks { position: absolute; inset: 0; pointer-events: none; }
+.sk-mk { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.sk-mk > * { position: absolute; left: 0; top: 0; pointer-events: auto; }
+.sk-mk.b > * { translate: -50% -100%; }
+.sk-mk.c > * { translate: -50% -50%; }
+.sk .mk-you { transform: rotate(var(--rot, 0deg)); pointer-events: none; }
+.sk-ph { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #0E1133; color: #fff; box-shadow: 0 0 0 2px #fff, 0 3px 8px rgba(14, 17, 51, .28); transition: opacity .3s; }
+.sk-ph::before { content: ''; position: absolute; inset: -11px; }
+[data-sk=dark] .sk-ph { background: #F3F4FA; color: #0E1133; box-shadow: 0 0 0 2px #0B0D21, 0 3px 8px rgba(0, 0, 0, .5); }
+.map.no-mk .sk-ph { opacity: 0; pointer-events: none; }
+html.map-sketch .fab[data-a=pitch] { display: none; }
