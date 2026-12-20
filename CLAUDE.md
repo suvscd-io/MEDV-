@@ -105,6 +105,5 @@ Not tested on a real Android phone yet.
 
 - Slow phones: on a phone (not the desktop panel) the first slow orbit of the home map measures the frame rate. Under 22 frames a second, or with 2 GB of memory or less, the map switches to lite mode for good on that phone (flat buildings, tilt 42 degrees at most, no orbit, pixel ratio 1.5). Not yet measured on a real low-end phone.
 - Some products use drawings instead of photos (saline, lozenges, antacid, oral rehydration salts, magnesium, pregnancy test, masks, heat patch, antiseptic).
-- The "you can take it" result screen and the door screen have empty space and could carry more emotion.
 - The pharmacist dashboard demo (second part of the plan) is not started.
 - iPhone install is not designed yet (Android first).

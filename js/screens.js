@@ -221,11 +221,11 @@ export const SCR = {
   /* Safety questions, one per screen */
   q: p => {
     const qs = questions(p.k), i = p.i || 0, q = qs[i], ans = p.ans || [];
-    if (!q) return SCR.res({ kind: ans.some(a => a.startsWith('ask')) ? 'ask' : 'ok', k: p.k, why: (ans.find(a => a.startsWith('ask')) || '').slice(4) });
+    if (!q) return SCR.res({ kind: ans.some(a => a.startsWith('ask')) ? 'ask' : 'ok', k: p.k, why: (ans.find(a => a.startsWith('ask')) || '').slice(4), picked: p.picked });
     return { html: `<div class="bar"><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button><div class="prog">${qs.map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('')}</div><span style="width:44px"></span></div>
       <div class="qwrap reveal"><p class="k">${t('qStep', { i: i + 1, n: qs.length })}, ${pname(p.k)}</p><h1 class="ttl">${t(q.t)}</h1>
         ${q.l ? `<div class="qlist blk" style="padding:16px 18px;border:0"><p style="font-size:15.5px;color:var(--tx2)">${t(q.l)}</p></div>` : ''}
-        <div class="ans">${q.o.map(([lab, act]) => `<button data-q="${act}"><i></i>${t(lab)}</button>`).join('')}</div>
+        <div class="ans">${q.o.map(([lab, act]) => `<button data-q="${act}" data-l="${lab}"><i></i>${t(lab)}</button>`).join('')}</div>
         <p class="fine" style="margin-top:auto;padding:26px 0 24px">${t('qFoot')}</p></div>`,
       mount: el => el.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => {
         if (el.dataset.busy) return; el.dataset.busy = 1;
@@ -233,7 +233,7 @@ export const SCR = {
         const act = b.dataset.q;
         setTimeout(() => {
           if (act === 'stop') API.replace('res', { kind: 'stop', k: p.k }, 'push');
-          else API.replace('q', { k: p.k, i: i + 1, ans: [...ans, act] }, 'push');
+          else API.replace('q', { k: p.k, i: i + 1, ans: [...ans, act], picked: [...(p.picked || []), b.dataset.l] }, 'push');
         }, 280);
       })) };
   },
@@ -249,6 +249,7 @@ export const SCR = {
       yes: { g: sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 40, 2.2), T: t('phYes'), L: t('okL'), b: `<button class="btn w" data-a="checkout" data-v="${k}">${t('continuePay', { p: money(x.price || 0) })}</button>` },
       advice: { g: crossIc(34), T: t('adviceT'), L: t('adviceL', { d: dist(PLACES.d.m) }), b: `<button class="btn w" data-a="route" data-v="d">${t('directions')}</button><a class="btn w ghost" href="${M.gmaps(PLACES.d.lat, PLACES.d.lon)}" target="_blank" rel="noopener">${t('openGmaps')}</a>` }
     }[p.kind] || {};
+    if (p.kind === 'ok' || p.kind === 'yes') return { html: `${bar()}<div class="res ok">${okView(k, p)}<div class="grow"></div><div class="btns">${R.b}</div></div>` };
     return { html: `${bar()}<div class="res reveal"><div class="glyph">${R.g || ''}</div><h1 class="ttl">${R.T}</h1><p class="lead">${R.L}</p>
       ${R.sos ? `<p class="p" style="margin-top:14px">${t('sosL')}</p>` : ''}<div class="grow"></div><div class="btns">${R.b || ''}</div></div>` };
   },
@@ -306,33 +307,44 @@ export const SCR = {
   door: () => {
     const o = activeOrder() || S.orders[0];
     if (!o) return SCR.orders();
-    return { cls: 'ink', dark: true, html: `${bar()}
-      <div class="in" style="text-align:center"><p class="k">${t('machineT')}, ${street(o.mach)}</p><h1 class="ttl m" data-h style="margin-top:6px">${t('holdOpen')}</h1><p class="p" data-l style="margin-top:8px">${t('holdL', { n: o.door })}</p></div>
-      ${machineArt(false, o.door)}
-      <button class="hold" data-hold aria-label="${t('holdOpen')}"><svg viewBox="0 0 136 136"><circle cx="68" cy="68" r="64"/></svg><span>${t('holdOpen')}</span></button>
-      <div class="in" data-after style="display:none;text-align:center;margin-top:26px"><p class="fine" data-cl></p><button class="btn w" style="margin-top:16px" data-a="replace" data-v="done">${t('doneBtn')}</button></div>`,
+    return { cls: 'ink fixed', dark: true, html: `<div class="dscr">${bar()}
+      <div class="in dhead"><p class="k">${t('machineT')}, ${street(o.mach)}</p><h1 class="ttl m" data-h>${t('holdOpen')}</h1><p class="p" data-l>${t('holdL', { n: o.door })}</p></div>
+      <div class="dstage"><div class="aura" aria-hidden="true"></div>${machineArt(false, o.door)}</div>
+      <div class="dfoot">
+        <button class="hold" data-hold aria-label="${t('holdOpen')}"><svg viewBox="0 0 136 136" aria-hidden="true"><circle cx="68" cy="68" r="64"/></svg><span>${t('holdOpen')}</span></button>
+        <div class="after" data-after hidden><div class="cdrow" role="timer"><svg class="cd" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16"/><circle class="tp" cx="20" cy="20" r="16" pathLength="100"/></svg><p class="p" data-cl></p></div>
+          <button class="btn w" data-a="replace" data-v="done">${t('doneBtn')}</button></div>
+      </div></div>`,
       mount: el => {
-        const b = el.querySelector('[data-hold]'), c = b.querySelector('circle'), mach = el.querySelector('.machine');
-        requestAnimationFrame(() => { const me = mach.querySelector('.cell.me'), r = mach.getBoundingClientRect(), q = me.getBoundingClientRect();
-          mach.style.setProperty('--lx', `${q.left - r.left + q.width / 2 + 40}px`); mach.style.setProperty('--ly', `${q.top - r.top + q.height / 2 + 40}px`); });
+        const b = el.querySelector('[data-hold]'), c = b.querySelector('circle'), mach = el.querySelector('.machine'), scr = el.querySelector('.dscr');
+        const light = () => { const me = mach.querySelector('.cell.me'), r = mach.getBoundingClientRect(), q = me.getBoundingClientRect(), z = r.width / mach.offsetWidth || 1;
+          mach.style.setProperty('--lx', `${(q.left - r.left + q.width / 2) / z + 40}px`); mach.style.setProperty('--ly', `${(q.top - r.top + q.height / 2) / z + 40}px`); };
+        requestAnimationFrame(light);
         let t0 = 0, raf = 0, done = false;
         const DUR = 1200;
+        // while the finger stays down, the door light comes on and the door eases ajar
         const loop = now => {
-          const k = Math.min(1, (now - t0) / DUR); c.style.strokeDashoffset = 402 * (1 - k);
+          const k = Math.min(1, (now - t0) / DUR); c.style.strokeDashoffset = 402 * (1 - k); mach.style.setProperty('--k', k.toFixed(3));
           if (k >= 1) return open();
           if (Math.floor(k * 6) !== Math.floor(((now - 16 - t0) / DUR) * 6)) API.haptic(6);
           raf = requestAnimationFrame(loop);
         };
-        const down = e => { if (done) return; e.preventDefault(); b.classList.add('down'); t0 = performance.now(); raf = requestAnimationFrame(loop); };
-        const up = () => { if (done) return; b.classList.remove('down'); cancelAnimationFrame(raf); c.style.transition = 'stroke-dashoffset .4s'; c.style.strokeDashoffset = 402; setTimeout(() => { c.style.transition = ''; }, 420); };
+        const down = e => { if (done) return; e.preventDefault(); b.classList.add('down'); mach.classList.add('holding'); t0 = performance.now(); raf = requestAnimationFrame(loop); };
+        const up = () => { if (done) return; b.classList.remove('down'); mach.classList.remove('holding'); mach.style.setProperty('--k', 0); cancelAnimationFrame(raf); c.style.transition = 'stroke-dashoffset .4s'; c.style.strokeDashoffset = 402; setTimeout(() => { c.style.transition = ''; }, 420); };
+        const swapText = (sel, txt) => { const n = el.querySelector(sel); n.textContent = txt; n.classList.remove('swap'); void n.offsetWidth; n.classList.add('swap'); };
         const open = () => {
           done = true; cancelAnimationFrame(raf); API.haptic([20, 40, 30]); API.sound('door');
-          mach.classList.add('open'); b.style.transform = 'scale(0)'; b.style.opacity = 0;
-          el.querySelector('[data-h]').textContent = t('m3T'); el.querySelector('[data-l]').textContent = t('doorOpenT', { n: o.door });
-          const af = el.querySelector('[data-after]'), cl = el.querySelector('[data-cl]'); af.style.display = ''; af.classList.add('reveal');
+          mach.classList.remove('holding'); mach.classList.add('open'); scr.classList.add('opened'); b.classList.add('gone'); b.disabled = true;
+          swapText('[data-h]', t('m3T')); swapText('[data-l]', t('doorOpenT', { n: o.door }));
+          const af = el.querySelector('[data-after]'), cl = el.querySelector('[data-cl]'); af.hidden = false;
           o.status = 'done'; o.doneAt = Date.now(); save();
           let s = 20; cl.textContent = t('closesIn', { n: s });
-          el._tm = setInterval(() => { s--; cl.textContent = s > 0 ? t('closesIn', { n: s }) : t('m3L'); if (s <= 0) { clearInterval(el._tm); mach.classList.remove('open'); } }, 1000);
+          el._tm = setInterval(() => {
+            s--; if (s > 0) { cl.textContent = t('closesIn', { n: s }); return; }
+            // the door has closed: the header says so and the countdown steps aside
+            clearInterval(el._tm); mach.classList.remove('open'); scr.classList.remove('opened'); scr.classList.add('shut');
+            swapText('[data-h]', t('doorShutT', { n: o.door })); swapText('[data-l]', t('doorShutL')); el.querySelector('.cdrow').classList.add('gone'); API.haptic(10);
+          }, 1000);
         };
         b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up);
         b.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !done) { e.preventDefault(); open(); } });
@@ -614,6 +626,17 @@ function stepRows(id) {
   const x = PLACES[id];
   return x.steps.map(s => `<div class="row"><span class="ri">${sv(TURN[s.t || 'go'] || TURN.S, 22, 2)}</span><span class="rt"><b style="font-size:15.5px">${stepText(s, id)}</b></span><span class="rr num">${dist(s.m)}</span></div>`).join('')
     + `<div class="row"><span class="ri">${sv(TURN.end, 22, 2)}</span><span class="rt"><b style="font-size:15.5px">${t(isDuty(id) ? 'stepArriveDuty' : 'stepArrive')}</b></span></div>`;
+}
+
+/* ---------- "You can take it": a seal, what was checked, and the box waiting in the machine ---------- */
+const tick = (s = 16) => `<svg class="tk" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1"/></svg>`;
+function okView(k, p) {
+  const x = P[k], qs = questions(k), m = MACHINES.find((id, i) => x.stock[i] > 0) || 'a';
+  const rows = p.kind === 'yes' ? [] : qs.map((q, i) => p.picked?.[i] ? [t(p.picked[i]), t(q.t)] : [t(q.t), '']);
+  return `<div class="seal" aria-hidden="true"><i></i><i></i><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="40"/><path d="m27 43 10 10 20-21" pathLength="1"/></svg></div>
+    <h1 class="ttl">${p.kind === 'yes' ? t('phYes') : t('okT')}</h1><p class="lead">${t('okL')}</p>
+    ${rows.length ? `<p class="k ckh">${t('yourAnswers')}</p><div class="checks">${rows.map(([a, b], i) => `<div class="ck" style="--i:${i}"><span class="cm">${tick(15)}</span><span class="ct"><b>${a}</b>${b ? `<span>${b}</span>` : ''}</span></div>`).join('')}</div>` : ''}
+    <div class="okbox" style="--i:${rows.length}"><span class="th">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${heart(15)} ${t('machineT')}, ${street(m)}, ${PLACES[m].walk} ${t('min')} ${t('walkMin')}</span></span><b class="num pr">${money(x.price)}</b></div>`;
 }
 
 /* ---------- Small pieces ---------- */
