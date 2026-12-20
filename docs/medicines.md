@@ -1,0 +1,35 @@
+# Medicine information in the MEDV demo: sources
+
+Read on 20 December 2026. Not yet checked by a pharmacist of the team: please check every line before the videos.
+The app shows a short summary (`js/leaflets.js`). The leaflet in the box always comes first.
+
+## Medicines (official leaflet and official Moroccan price)
+
+Leaflet: official French patient leaflet (notice) of a product with the same substance and dose, from the public
+medicines database of the French agency ANSM. Price: official public price in Morocco (PPV) from the list of the
+Moroccan medicines agency AMMPS (https://www.ammps.gov.ma/recherche-medicaments). The price can change with the brand.
+
+| App product | Substance and dose | Leaflet used (notice date) | Price in the app (AMMPS reference) |
+|---|---|---|---|
+| Paracetamol 500 mg, box of 20 | paracetamol 500 mg | DOLIPRANE 500 mg, comprimé, CIS 63368332 (25/08/2025) | 9.60 DH, DOLIPRANE 500 mg comprimé sécable, box of 20. Other brands, box of 20: 9.30 to 9.50 DH |
+| Throat lozenges, honey and lemon, box of 24 | amylmetacresol 0.6 mg, 2,4-dichlorobenzyl alcohol 1.2 mg | STREPSILS MIEL CITRON, pastille à sucer, CIS 62009928 (17/12/2021) | 61.70 DH, STREPSILS MIEL CITRON, box of 24 |
+| Chewable antacid, box of 40 | aluminium hydroxide 400 mg, magnesium hydroxide 400 mg | MAALOX MAUX D'ESTOMAC 400 mg/400 mg, comprimé à croquer, CIS 62245483 (01/07/2023) | 22.80 DH, NEUTRAL 400 mg/400 mg, box of 40 |
+| Vitamin C 1000 mg, 20 effervescent tablets | ascorbic acid 1000 mg | VITAMINE C UPSA EFFERVESCENTE 1000 mg, CIS 63509669 (25/08/2025) | 24.80 DH, VITAMINE C 1000, box of 20 (VITA C 1000: 25.10 DH) |
+| Skin antiseptic, 45 ml | hexamidine 0.1 % (contains alcohol) | HEXOMEDINE 1 POUR MILLE, solution pour application cutanée, CIS 69323760 (20/06/2023) | 13.10 DH, HEXOMEDINE, bottle of 45 ml |
+
+Leaflet links: `https://base-donnees-publique.medicaments.gouv.fr/medicament/<CIS>/extrait`
+
+## Changes made after reading the official sources
+
+- Paracetamol: box of 20 (the usual box in Morocco), price 9.60 DH instead of the old example 15 DH.
+- Lozenges: pregnancy or breastfeeding now stops the purchase (the leaflet says not advised in pregnancy, must not be used when breastfeeding).
+- Antacid: Rennie is listed by AMMPS as not sold in Morocco, so the app uses aluminium and magnesium hydroxide (sold as NEUTRAL).
+- Magnesium B6: the MAGNE B6 tablet is listed by AMMPS as withdrawn in Morocco, and the medicine is only for a lack of magnesium confirmed by a doctor. The app now shows a food supplement, with general advice only.
+- Antiseptic: the chlorhexidine sprays are not sold in Morocco (AMMPS). The app uses hexamidine 0.1 % (HEXOMEDINE), which contains alcohol (the old "alcohol-free" text was removed).
+- Vitamin C: for adults and children over 15, one tablet a day at most, not late in the day, one month at most.
+
+## Other products (no official leaflet or price)
+
+Saline nose spray, oral rehydration salts, magnesium and multivitamin supplements, sun cream, thermometer, pregnancy test,
+masks, hand gel, heat patch, plasters, aloe vera gel: general advice written by the MEDV team, which sends people to the
+leaflet in the box. Prices are indicative, to be confirmed by the pharmacy.

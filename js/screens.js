@@ -2,7 +2,8 @@
 // Honesty rules: machines and duty pharmacies are examples on real streets; real pharmacies come from open data and are not partners.
 import { t, L, lang, money, dist } from './i18n.js';
 import { icon, logo, heart, heartPaths, P, CATS, questions, pname, LANES, laneName, laneOf } from './kit.js';
-import { PHOTO, PHOTO_RAIL } from './photos.js';
+import { pack, packTint, PCOL } from './packs.js';
+import { LEAF, PRICE_SRC } from './leaflets.js';
 import * as M from './map.js';
 import { S, save, night, activeOrder, API } from './state.js';
 import qrcode from '../vendor/qrcode.js';
@@ -47,21 +48,9 @@ export const SYM = [
   { id: 'tests', k: 'sTests', p: ['thermo', 'preg', 'gel', 'masks'] }
 ];
 
-/* ---------- Product visuals: real photo when we have one, else a drawn box ---------- */
-const CATC = { pain: '#FF4658', cold: '#2F6FED', stomach: '#12A39A', vit: '#FF9A3C', skin: '#E3A400', aid: '#FF4658', tests: '#0E1133', care: '#7C5CFF' };
-const BOXL = { para: ['Paracétamol', '500 mg'], saline: ['Spray nasal', 'Eau de mer'], lozenge: ['Pastilles', 'Gorge, x 24'], antacid: ['Anti-acide', 'À croquer'], ors: ['Réhydratation', '10 sachets'],
-  vitc: ['Vitamine C', '1000 mg'], magne: ['Magnésium', 'B6'], multi: ['Multivitamines', '30 gélules'], sun: ['Crème solaire', 'SPF 50'], thermo: ['Thermomètre', 'Digital'], preg: ['Test', 'de grossesse'],
-  masks: ['Masques', 'Boîte de 10'], gel: ['Gel mains', '100 ml'], patch: ['Patch', 'chauffant'], plaster: ['Pansements', 'x 20'], antisep: ['Antiseptique', 'Spray'], aloe: ['Aloe vera', 'Gel'] };
-export function boxArt(k, w = 200) {
-  const c = CATC[P[k]?.cat] || '#FF4658', [a, b] = BOXL[k] || [pname(k), ''], id = `bx${k}${w}`;
-  return `<svg class="box" viewBox="0 0 200 170" width="${w}" aria-hidden="true"><defs><linearGradient id="${id}f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#EFEDE8"/></linearGradient>
-<radialGradient id="${id}s"><stop offset="0" stop-color="#0E1133" stop-opacity=".26"/><stop offset="1" stop-color="#0E1133" stop-opacity="0"/></radialGradient></defs>
-<ellipse cx="104" cy="151" rx="84" ry="11" fill="url(#${id}s)"/><path d="M34 44 62 28h106l-28 16z" fill="#F9F8F5"/><path d="M140 44l28-16v104l-28 16z" fill="#E2E0DA"/>
-<rect x="34" y="44" width="106" height="104" fill="url(#${id}f)"/><rect x="34" y="106" width="106" height="15" fill="${c}"/><path d="M140 106l28-16v15l-28 16z" fill="${c}" opacity=".75"/>
-<text x="44" y="70" font-family="Readex Pro, sans-serif" font-weight="600" font-size="${a.length > 11 ? 12 : 14}" fill="#0E1133">${esc(a)}</text><text x="44" y="87" font-family="Readex Pro, sans-serif" font-size="11" fill="#5B5D74">${esc(b)}</text>
-<path d="M44 135h40" stroke="#0E1133" stroke-opacity=".16" stroke-width="3" stroke-linecap="round"/></svg>`;
-}
-const thumb = k => PHOTO[k] ? `<img src="${PHOTO[k].small}" alt="" loading="lazy" decoding="async">` : boxArt(k, 150);
+/* ---------- Product visuals: MEDV pack pictures on a light tint of the product colour ---------- */
+const thumb = (k, w = 150) => `<i class="pkb" style="--tint:${packTint(k)}">${pack(k, w)}</i>`;
+const RAIL = ['para', 'lozenge', 'vitc', 'saline', 'antisep', 'plaster', 'sun', 'thermo'];
 const levelTag = k => P[k].lv === 'ask' ? `<span class="tag">${t('lvAsk')}</span>` : '';
 const prodRow = k => `<button class="row" data-a="product" data-v="${k}"><span class="th">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${L(P[k].sub)}</span></span><span class="rr"><span class="num" style="color:var(--tx)">${money(P[k].price)}</span></span></button>`;
 const prodCard = k => `<button class="pc" data-a="product" data-v="${k}"><span class="pf">${thumb(k)}</span><b>${pname(k)}</b><span class="num">${money(P[k].price)}</span></button>`;
@@ -178,7 +167,7 @@ export const SCR = {
         <div class="in" style="margin-top:30px"><h2 class="ttl m">${t('whatsWrong')}</h2><p class="p" style="margin-top:8px">${t(n ? 'whatsWrongL' : 'whatsWrongDayL')}</p></div>
         <div class="sym">${SYM.map(s => `<button data-a="push" data-v="sym" data-x="${s.id}"><span class="si">${sv(SYMIC[s.id], 24)}</span><b>${t(s.k)}</b><em class="num">${s.p.length}</em></button>`).join('')}</div>
         <div class="sec"><div class="sech"><h2 class="h2">${t(n ? 'railNight' : 'railDay')}</h2><button data-a="push" data-v="search">${t('seeAll')}</button></div>
-          <div class="rail">${PHOTO_RAIL.map(prodCard).join('')}</div></div>
+          <div class="rail">${RAIL.map(prodCard).join('')}</div></div>
         <div class="sec"><div class="sech"><h2 class="h2">${t('nearYou')}</h2><button data-a="tab" data-v="map">${t('fMach')}</button></div>
           <div class="list">${[...MACHINES, ...DUTIES].map(machRow).join('')}</div></div>
         <div class="in sec"><p class="fine">${t('homeFine')} ${t('exampleNote')}</p></div>
@@ -212,22 +201,52 @@ export const SCR = {
 
   /* Product page */
   product: p => {
-    const k = p.k, x = P[k], ph = PHOTO[k], cat = CATS.find(c => c.id === x.cat);
+    const k = p.k, x = P[k], lf = LEAF[k] || {}, cat = CATS.find(c => c.id === x.cat);
     const ms = byWalk(MACHINES), best = bestMach(k) || ms[0];
     return { html: `${bar(pname(k))}
-      <div class="phero">${ph ? `<img src="${ph.src}" alt="${esc(pname(k))}" decoding="async"><a class="credit" href="${ph.url}" target="_blank" rel="noopener">${t('photoBy', { a: `<bdi dir="ltr">${esc(ph.by)}, ${ph.lic}</bdi>` })}</a>` : `<div class="bx">${boxArt(k, 300)}</div>`}</div>
+      <div class="phero" style="--tint:${packTint(k)}"><div class="bx">${pack(k, 300)}</div></div>
       <div class="pbody reveal">
         <p class="k">${cat ? L(cat.name) : ''} ${levelTag(k)}</p>
         <h1 class="ttl" style="margin-top:8px">${pname(k)}</h1><p class="lead">${L(x.sub)}</p>
-        <div class="price"><div class="big num">${money(x.price)}</div><span>${t('publicPrice')}</span></div>
-        <div class="blk"><h3>${t('whatFor')}</h3><p>${L(x.for)}</p></div>
+        <div class="price"><div class="big num">${money(x.price)}</div><span>${t(x.ppv ? 'publicPrice' : 'freePrice')}</span></div>
+        <div class="blk"><h3>${t('whatFor')}</h3><p>${L(x.for)}</p>${doseCard(lf)}
+          <button class="row lfopen" data-a="push" data-v="leaflet" data-x='${JSON.stringify({ k })}'><span class="ri">${icon('text', 20)}</span><span class="rt"><b>${t('readFull')}</b><span>${lf.gen ? t('readFullGen') : t('readFullMed', { d: lf.date })}</span></span><span class="rr">${icon('chev', 18)}</span></button></div>
         ${x.ask?.length ? `<div class="blk"><h3>${t('askFirstIf')}</h3><ul>${x.ask.map(a => `<li>${L(a)}</li>`).join('')}</ul></div>` : ''}
         <div class="blk"><h3>${t('stockNear')}</h3><div class="stock">${ms.map(m => { const n = stockOf(k, m); return `<button class="row" data-a="place" data-v="${m}"><span class="ri">${heart(20)}</span><span class="rt"><b>${street(m)}</b><span>${PLACES[m].walk} ${t('min')} ${t('walkMin')}, ${n ? t('inStock', { n }) : t('outStock')}</span></span><span class="rr"><span class="bars l${stockLv(n)}"><i></i><i></i><i></i></span></span></button>`; }).join('')}</div>
           <p class="fine" style="margin-top:8px">${t('exampleList')}</p></div>
-        ${ph ? `<div class="blk"><p class="fine">${t('photoNote')}</p></div>` : ''}
+        <div class="blk"><p class="fine">${t('packNote')}</p></div>
       </div>
       <div class="cta"><button class="btn" data-a="choose" data-v="${k}" data-m="${best}">${x.lv === 'ask' ? t('withPh') : night() ? t('chooseP') : t('orderP')}<b class="num">${money(x.price)}</b></button></div>`,
       mount: barScroll };
+  },
+
+  /* The simple leaflet, from the official one (medicines) or general advice (other products) */
+  leaflet: p => {
+    const k = p.k in P ? p.k : 'para', x = P[k], lf = LEAF[k] || { gen: true, use: x.for, how: [] };
+    const list = (h, a, cls = '') => a?.length ? `<section class="blk ${cls}"><h3>${h}</h3><ul>${a.map(i => `<li>${L(i)}</li>`).join('')}</ul></section>` : '';
+    const para = (h, v, cls = '') => v ? `<section class="blk ${cls}"><h3>${h}</h3><p>${L(v)}</p></section>` : '';
+    return { html: `${bar(t('lfT'))}
+      <div class="in reveal lf">
+        <div class="lf-hd">${thumb(k, 112)}<div><p class="k">${t(lf.gen ? 'lfGenK' : 'lfK')}</p><h1 class="ttl m">${pname(k)}</h1><p class="p">${L(x.sub)}</p></div></div>
+        ${lf.act ? `<p class="lf-act">${L(lf.act)}</p>` : ''}
+        ${doseCard(lf)}
+        ${para(t('whatFor'), lf.use)}
+        ${list(t('lfHow'), lf.how)}
+        ${list(t('lfNever'), lf.never, 'lf-mark')}
+        ${list(t(lf.gen ? 'lfCare' : 'lfAsk'), lf.ask)}
+        ${para(t('lfPreg'), lf.preg)}
+        ${list(t('lfStop'), lf.stop, 'lf-mark')}
+        ${para(t('lfSide'), lf.side)}
+        ${para(t('lfKeep'), lf.keep)}
+        ${lf.over ? `<section class="blk"><h3>${t('lfOver')}</h3><p>${L(lf.over)}</p><a class="btn sm" style="margin-top:14px" href="tel:141">${icon('phone', 17, 2)}${t('call141')}</a></section>` : ''}
+        ${lf.supp ? `<section class="blk"><p>${t('lfSupp')}</p></section>` : ''}
+        <section class="lf-src"><h3>${t('lfSrcH')}</h3>
+          <p>${lf.gen ? t('lfGen') : t('lfSrc', { r: `<bdi>${esc(lf.ref)}</bdi>`, d: lf.date })}</p>
+          <p>${x.ppv && lf.ppv ? t('lfPpv', { p: `<bdi>${esc(lf.ppv)}</bdi>` }) : t('freePrice') + '.'}</p>
+          <p>${t('lfBox')}</p>
+          <div class="lf-links">${lf.url ? `<a class="link" href="${lf.url}" target="_blank" rel="noopener">${t('lfOpen')} ${icon('ext', 14)}</a>` : ''}${x.ppv ? `<a class="link" href="${PRICE_SRC}" target="_blank" rel="noopener">${t('lfPrices')} ${icon('ext', 14)}</a>` : ''}</div>
+        </section>
+      </div>`, mount: barScroll };
   },
 
   /* Safety questions, one per screen */
@@ -399,7 +418,7 @@ export const SCR = {
       ${o ? `<div class="sec"><div class="sech"><h2 class="h2">${t('activeT')}</h2></div><div class="pass-wrap"><button class="pass" style="width:100%;text-align:start;animation:none" data-a="push" data-v="pass">
         <div class="hd">${logo(70)}<span style="font-size:13px;opacity:.7">${t(o.status !== 'ready' ? 'preparing' : o.paid ? 'orderReady' : 'heldShort')}</span></div>
         <div class="pin"><span>${t('pinL')}</span><b class="num" dir="ltr">${pinFmt(o.pin)}</b></div><div class="meta"><div><i>${t('passProduct')}</i>${pname(o.k)}</div><div><i>${t('passMach')}</i>${street(o.mach)}</div></div></button></div></div>`
-      : `<div class="empty reveal">${boxArt('para', 180)}<h2 class="h2">${t('noBox')}</h2><p class="p" style="margin-top:6px">${t('noBoxL')}</p><button class="btn" style="margin-top:20px" data-a="tab" data-v="home">${t('findMedicine')}</button></div>`}
+      : `<div class="empty reveal">${pack('para', 180)}<h2 class="h2">${t('noBox')}</h2><p class="p" style="margin-top:6px">${t('noBoxL')}</p><button class="btn" style="margin-top:20px" data-a="tab" data-v="home">${t('findMedicine')}</button></div>`}
       <div class="sec"><div class="sech"><h2 class="h2">${t('historyT')}</h2></div><div class="list">
         ${past.map(x => `<div class="row"><span class="th">${thumb(x.k)}</span><span class="rt"><b>${pname(x.k)}</b><span>${new Date(x.at).toLocaleDateString(lang === 'ar' ? 'ar-MA' : lang)}, ${street(x.mach)}</span></span><span class="rr num">${money(P[x.k].price)}</span></div>`).join('')}
         ${[['vitc', 'b', 3], ['plaster', 'a', 12]].map(([k, m, d]) => `<div class="row"><span class="th">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${new Date(Date.now() - d * 864e5).toLocaleDateString(lang === 'ar' ? 'ar-MA' : lang, { day: 'numeric', month: 'long' })}, ${street(m)}</span></span><span class="rr num">${money(P[k].price)}</span></div>`).join('')}
@@ -460,9 +479,9 @@ export const SCR = {
     } }),
 
   credits: () => ({ html: `${bar(t('creditsT'))}<div class="in reveal"><h1 class="ttl">${t('creditsT')}</h1>
-      <div class="blk"><h3>${t('crPhotos')}</h3><p class="p">${t('crPhotosL')}</p>
-        ${Object.entries(PHOTO).map(([k, x]) => `<a class="crow" href="${x.url}" target="_blank" rel="noopener"><img src="${x.small}" alt=""><span><b>${pname(k)}</b><span><bdi dir="ltr">${esc(x.by)}, ${esc(x.title)}, ${x.lic}</bdi></span></span></a>`).join('')}
-        <p class="fine" style="margin-top:10px"><a class="link" href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, <a class="link" href="https://storage.googleapis.com/openimages/web/index.html" target="_blank" rel="noopener">Open Images</a></p></div>
+      <div class="blk"><h3>${t('crPacks')}</h3><p class="p">${t('crPacksL')}</p></div>
+      <div class="blk"><h3>${t('crMed')}</h3><p class="p">${t('crMedL')}</p>
+        <p class="fine" style="margin-top:8px"><a class="link" href="https://base-donnees-publique.medicaments.gouv.fr/" target="_blank" rel="noopener">ANSM</a>, <a class="link" href="${PRICE_SRC}" target="_blank" rel="noopener">AMMPS</a></p></div>
       <div class="blk"><h3>${t('crMap')}</h3><p class="p">${t('crMapL')} ${t('bldNote')}</p>
         <p class="fine" style="margin-top:8px"><a class="link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a class="link" href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a></p></div>
       <div class="blk"><h3>${t('crEngine')}</h3><p class="p">${t('crEngineL')}</p></div>
@@ -543,13 +562,23 @@ function helpSheet() {
 
 /* ---------- The leaflet: in the app, by email (the person's own email app), printed by the machine ---------- */
 function leafletText(k) {
-  const x = P[k];
-  return [t('mailIntro'), '', pname(k), L(x.sub), '', t('whatFor'), L(x.for), ...(x.ask?.length ? ['', t('askFirstIf'), ...x.ask.map(a => `- ${L(a)}`)] : []), '', t('payFine')].join('\n');
+  const x = P[k], lf = LEAF[k] || { gen: true, use: x.for }, li = a => (a || []).map(i => `- ${L(i)}`);
+  const sec = (h, lines) => lines.length ? ['', h, ...lines] : [];
+  return [t('mailIntro'), '', pname(k), L(x.sub), ...(lf.act ? [L(lf.act)] : []),
+    ...(lf.card ? ['', ...lf.card.map(([v, l]) => `${L(v)} ${L(l)}`)] : []),
+    ...sec(t('whatFor'), [L(lf.use)]), ...sec(t('lfHow'), li(lf.how)), ...sec(t('lfNever'), li(lf.never)),
+    ...sec(t(lf.gen ? 'lfCare' : 'lfAsk'), li(lf.ask)), ...sec(t('lfPreg'), lf.preg ? [L(lf.preg)] : []), ...sec(t('lfStop'), li(lf.stop)),
+    ...sec(t('lfKeep'), lf.keep ? [L(lf.keep)] : []), '',
+    (lf.gen ? t('lfGen') : t('lfSrc', { r: lf.ref, d: lf.date })) + (lf.url ? ' ' + lf.url : ''), t('lfBox'), '', t('payFine')].join('\n');
+}
+// The dose at a glance: the key numbers of the official leaflet
+function doseCard(lf) {
+  return lf.card ? `<div class="dose n${lf.card.length}">${lf.card.map(([v, l]) => `<div><b class="num">${L(v)}</b><span>${L(l)}</span></div>`).join('')}</div>` : '';
 }
 const mailtoLeaflet = o => `mailto:${String(o.email).replace(/[^\w.@+-]/g, '')}?subject=${encodeURIComponent(t('mailSubject', { n: pname(o.k) }))}&body=${encodeURIComponent(leafletText(o.k))}`;
 function leafletBlock(o) {
   return `<div class="sec lfbox"><p class="k">${t('yourLeaflet')}</p><div class="list">
-    <button class="row" data-a="product" data-v="${o.k}"><span class="ri">${icon('text', 20)}</span><span class="rt"><b>${t('readLeaflet')}</b><span>${t('lfAppL')}</span></span><span class="rr">${icon('chev', 18)}</span></button>
+    <button class="row" data-a="push" data-v="leaflet" data-x='${JSON.stringify({ k: o.k })}'><span class="ri">${icon('text', 20)}</span><span class="rt"><b>${t('readLeaflet')}</b><span>${t('lfAppL')}</span></span><span class="rr">${icon('chev', 18)}</span></button>
     ${o.email ? `<a class="row" href="${mailtoLeaflet(o)}"><span class="ri">${icon('mail', 20)}</span><span class="rt"><b>${t('mailLeaflet', { e: `<bdi>${esc(o.email)}</bdi>` })}</b><span>${t('mailLeafletL')}</span></span><span class="rr">${icon('ext', 16)}</span></a>` : ''}
     ${o.paper && o.status === 'done' ? `<div class="row"><span class="ri">${icon('print', 20)}</span><span class="rt"><b>${t('paperDone')}</b><span>${t('paperDoneL')}</span></span></div>` : ''}</div></div>`;
 }
@@ -729,7 +758,7 @@ function checksArt() {
 }
 /* ---------- The MEDV machine (example): glass front, spiral lanes with many boxes each, a lift, a tray ---------- */
 const PKSHAPE = { saline: 'bt', gel: 'bt', antisep: 'bt', magne: 'jr', multi: 'jr', aloe: 'jr', vitc: 'tb', sun: 'tb' };
-const pk = (k, d) => `<b class="pk ${PKSHAPE[k] || ''}" style="--c:${CATC[P[k].cat]};--d:${d}"></b>`;
+const pk = (k, d) => `<b class="pk ${PKSHAPE[k] || ''}" style="--c:${PCOL[k]};--d:${d}"></b>`;
 const VMSCR = { idle: () => heart(30), scan: () => icon('scan', 26, 1.8), pay: () => icon('card', 26, 1.8), ok: () => icon('check', 28, 2.4) };
 export function machineArt(o = {}) {
   const m = o.mach || 'a', li = LANES.findIndex((x, i) => laneName(i) === o.lane), k = o.k || LANES[Math.max(0, li)];
