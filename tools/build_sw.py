@@ -2,8 +2,8 @@
 Run from anywhere after any change to the app:  python3 tools/build_sw.py"""
 import hashlib, json, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKIP_DIRS = {'tools', 'screens', '.git', '.github'}
-SKIP_FILES = {'sw.js', 'README.md', '.nojekyll', 'CNAME'}
+SKIP_DIRS = {'tools', 'screens', '.git', '.github', 'node_modules', 'test-shots'}
+SKIP_FILES = {'sw.js', 'README.md', 'CLAUDE.md', '.nojekyll', 'CNAME', '.gitignore', 'package.json', 'package-lock.json'}
 files, h = [], hashlib.sha256()
 for d, dirs, names in os.walk(ROOT):
     dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS and not x.startswith('.'))

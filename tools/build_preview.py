@@ -15,8 +15,8 @@ OUT = os.path.abspath(sys.argv[1]); KEEP_LINK = '--install-link' in sys.argv
 ML = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/'
 RTL = 'https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js'
 QR = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'
-SKIP_DIRS = {'tools', 'screens', 'vendor', '.git', '.github'}
-SKIP_FILES = {'sw.js', 'README.md', 'manifest.webmanifest', '.nojekyll'}
+SKIP_DIRS = {'tools', 'screens', 'vendor', '.git', '.github', 'node_modules', 'test-shots'}
+SKIP_FILES = {'sw.js', 'README.md', 'CLAUDE.md', 'manifest.webmanifest', '.nojekyll', '.gitignore'}
 
 def swap(path, pairs):
     p = os.path.join(OUT, path); s = open(p, encoding='utf-8').read()
