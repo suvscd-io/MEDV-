@@ -14,7 +14,7 @@ const isDuty = id => DUTIES.includes(id);
 const hhmm = d => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-MA' : lang === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }).format(d);
 const eta = min => hhmm(new Date(Date.now() + min * 60000));
 const tag = (k = 'example') => `<span class="tag">${t(k)}</span>`;
-const bar = (title = '', right = '<span style="width:42px"></span>') => `<div class="bar" data-bar><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button><span class="bt">${title}</span>${right}</div>`;
+const bar = (title = '', right = '<span style="width:44px"></span>') => `<div class="bar" data-bar><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button><span class="bt">${title}</span>${right}</div>`;
 
 /* ---------- Line icons drawn for v4 ---------- */
 const sv = (d, s = 24, w = 1.7) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -222,7 +222,7 @@ export const SCR = {
   q: p => {
     const qs = questions(p.k), i = p.i || 0, q = qs[i], ans = p.ans || [];
     if (!q) return SCR.res({ kind: ans.some(a => a.startsWith('ask')) ? 'ask' : 'ok', k: p.k, why: (ans.find(a => a.startsWith('ask')) || '').slice(4) });
-    return { html: `<div class="bar"><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button><div class="prog">${qs.map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('')}</div><span style="width:42px"></span></div>
+    return { html: `<div class="bar"><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button><div class="prog">${qs.map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('')}</div><span style="width:44px"></span></div>
       <div class="qwrap reveal"><p class="k">${t('qStep', { i: i + 1, n: qs.length })}, ${pname(p.k)}</p><h1 class="ttl">${t(q.t)}</h1>
         ${q.l ? `<div class="qlist blk" style="padding:16px 18px;border:0"><p style="font-size:15.5px;color:var(--tx2)">${t(q.l)}</p></div>` : ''}
         <div class="ans">${q.o.map(([lab, act]) => `<button data-q="${act}"><i></i>${t(lab)}</button>`).join('')}</div>
@@ -497,6 +497,7 @@ function mapScreen(el, p) {
     p.place = v.v === 'place' ? v.id : undefined; p.route = v.v === 'route' ? v.id : undefined; p.ph = v.v === 'ph' ? v.id : undefined; if (v.v === 'list') p.f = v.f;
     sheet.set(Math.min(snap, DET[v.v]().length - 1));
     M.select(v.id && !PHARMA.find(x => x.id === v.id) ? v.id : null);
+    API.syncBack?.();
   };
   const VIEWS = {
     list: v => {
@@ -567,7 +568,7 @@ function mapScreen(el, p) {
       if (st.done) {
         top.querySelector('.ar').innerHTML = sv(TURN.end, 30, 2.2); top.querySelector('[data-s]').textContent = t('arrivedT'); top.querySelector('[data-d]').textContent = '';
         API.haptic([20, 50, 20]); API.sound('ready');
-        setTimeout(() => { run = null; view = { v: 'arrived', id }; mb.innerHTML = `<div class="mv">${VIEWS.arrived(view)}</div>`; sheet.set(0); }, 600);
+        setTimeout(() => { run = null; view = { v: 'arrived', id }; mb.innerHTML = `<div class="mv">${VIEWS.arrived(view)}</div>`; sheet.set(0); API.syncBack?.(); }, 600);
       }
     });
   };
@@ -587,6 +588,13 @@ function mapScreen(el, p) {
     if (a === 'north') M.north();
   });
   API.onMapPick = pk => { if (view.v === 'nav') return; openPlace(pk.kind, pk.id); };
+  API.screenBack = {
+    can: () => view.v !== 'list',
+    go: () => {
+      if (view.v === 'route' && PLACES[view.id]) return openPlace(isDuty(view.id) ? 'duty' : 'machine', view.id);
+      M.stopNav(); M.clearRoute(); show({ v: 'list', f: view.f || 'all' }, 0); M.camera(M.CAM.explore(), { duration: 1000 });
+    }
+  };
   API.onRotate = b => { const n = el.querySelector('.needle'); if (n) n.style.transform = `rotate(${-b}deg)`; };
   requestAnimationFrame(() => {
     if (p.route && PLACES[p.route]) openRoute(p.route);
@@ -594,7 +602,7 @@ function mapScreen(el, p) {
     else if (p.ph && PHARMA.find(x => x.id === p.ph)) openPlace('pharmacy', p.ph);
     else { show({ v: 'list', f: p.f || 'all' }, 0); }
   });
-  el._unmount = () => { M.stopNav(); M.clearRoute(); M.select(null); API.onMapPick = null; };
+  el._unmount = () => { M.stopNav(); M.clearRoute(); M.select(null); API.onMapPick = null; API.screenBack = null; };
 }
 function stepText(s, id, short) {
   const raw = s ? (lang === 'ar' ? (s.ar || s.fr) : (s.fr || s.ar)) || '' : '', nm = esc(raw);

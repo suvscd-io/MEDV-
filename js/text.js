@@ -1,6 +1,6 @@
 // Texts added in v4: [French, English, Arabic]. Merged into the dictionary by i18n.js.
 export const T4 = {
-  whatsWrong: ['Qu’est-ce qui ne va pas ?', 'What’s wrong?', 'بماذا تشعر؟'],
+  whatsWrong: ['Qu’est-ce qui ne va pas ?', 'What’s wrong?', 'بماذا تشعر؟'],
   whatsWrongL: ['Choisissez, et voyez ce que la machine peut vous donner ce soir.', 'Pick one, and see what the machine can give you tonight.', 'اختر، وشاهد ما يمكن أن تقدمه لك الآلة الليلة.'],
   whatsWrongDayL: ['Choisissez, et commandez avant d’arriver.', 'Pick one, and order before you arrive.', 'اختر، واطلب قبل أن تصل.'],
   sHead: ['Mal de tête ou fièvre', 'Headache or fever', 'صداع أو حمى'],
@@ -32,7 +32,7 @@ export const T4 = {
   locate: ['Ma position', 'My location', 'موقعي'],
   view3d: ['Vue 3D', '3D view', 'عرض ثلاثي الأبعاد'],
   compass: ['Nord en haut', 'North up', 'الشمال إلى الأعلى'],
-  outOfArea: ['Démo : position d’exemple à Maârif, Casablanca.', 'Demo: example location in Maarif, Casablanca.', 'عرض: موقع تجريبي في المعاريف، الدار البيضاء.'],
+  outOfArea: ['Démo : position d’exemple à Maârif, Casablanca.', 'Demo: example location in Maarif, Casablanca.', 'عرض: موقع تجريبي في المعاريف، الدار البيضاء.'],
   arriveAt: ['arrivée vers {t}', 'arrive around {t}', 'الوصول حوالي {t}'],
   startWalk: ['Démarrer', 'Start', 'ابدأ'],
   stepsT: ['Étapes', 'Steps', 'الخطوات'],
@@ -87,8 +87,8 @@ export const T4 = {
   resetDone: ['Démo réinitialisée', 'Demo reset', 'تمت إعادة ضبط العرض'],
   aboutS: ['Hult Prize EMSI Casablanca', 'Hult Prize EMSI Casablanca', 'جائزة هالت، EMSI الدار البيضاء'],
   voiceSearch: ['Chercher à voix haute', 'Search by voice', 'البحث بالصوت'],
-  noResult: ['Rien trouvé. Essayez un symptôme, comme « fièvre ».', 'Nothing found. Try a symptom, like “fever”.', 'لم نجد شيئاً. جرّب عَرَضاً مثل «حمى».'],
-  bldNote: ['Hauteur des bâtiments : réelle quand elle est connue, sinon estimée.', 'Building heights: real when known, otherwise estimated.', 'ارتفاع المباني: حقيقي عند توفره، وإلا فهو تقديري.'],
+  noResult: ['Rien trouvé. Essayez un symptôme, comme « fièvre ».', 'Nothing found. Try a symptom, like “fever”.', 'لم نجد شيئاً. جرّب عَرَضاً مثل «حمى».'],
+  bldNote: ['Hauteur des bâtiments : réelle quand elle est connue, sinon estimée.', 'Building heights: real when known, otherwise estimated.', 'ارتفاع المباني: حقيقي عند توفره، وإلا فهو تقديري.'],
   crEngine: ['Moteur de carte et codes', 'Map engine and codes', 'محرك الخريطة والرموز'],
   crEngineL: ['Carte dessinée avec MapLibre GL JS (licence BSD), texte arabe de la carte avec mapbox-gl-rtl-text (licence BSD), codes QR avec qrcode-generator (licence MIT). Tuiles de la carte, style, itinéraires et écrans faits par MEDV.', 'Map drawn with MapLibre GL JS (BSD licence), Arabic map text with mapbox-gl-rtl-text (BSD licence), QR codes with qrcode-generator (MIT licence). Map tiles, style, routes and screens made by MEDV.', 'الخريطة مرسومة باستخدام MapLibre GL JS (رخصة BSD)، والنص العربي على الخريطة باستخدام mapbox-gl-rtl-text (رخصة BSD)، ورموز QR باستخدام qrcode-generator (رخصة MIT). مربعات الخريطة والتصميم والمسارات والشاشات من إعداد MEDV.'],
   scanInstall: ['Scannez avec un téléphone Android pour installer l’application.', 'Scan with an Android phone to install the app.', 'امسح الرمز بهاتف أندرويد لتثبيت التطبيق.']

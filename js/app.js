@@ -36,13 +36,13 @@ API.canInstall = () => !!deferredInstall;
 API.modal = (inner, mount) => {
   modalEl.innerHTML = `<div class="scrim"></div><div class="card" role="dialog" aria-modal="true">${inner}</div>`;
   modalEl.querySelector('.scrim').onclick = () => API.closeModal();
-  requestAnimationFrame(() => modalEl.classList.add('on'));
+  requestAnimationFrame(() => { modalEl.classList.add('on'); syncBack(); });
   mount?.(modalEl.querySelector('.card'));
 };
 API.closeModal = instant => {
   const c = modalEl.querySelector('.card'); if (!c) return;
-  if (instant) { modalEl.classList.remove('on'); modalEl.innerHTML = ''; return; }
-  c.classList.add('out'); modalEl.classList.remove('on'); setTimeout(() => { modalEl.innerHTML = ''; }, 380);
+  if (instant) { modalEl.classList.remove('on'); modalEl.innerHTML = ''; syncBack(); return; }
+  c.classList.add('out'); modalEl.classList.remove('on'); syncBack(); setTimeout(() => { modalEl.innerHTML = ''; }, 380);
 };
 
 /* ---------- Theme, language, clock ---------- */
@@ -75,8 +75,11 @@ function setTab(id) {
 
 /* ---------- Map modes ---------- */
 function heroCam(first) {
-  const H = app.clientHeight, heroH = Math.max(330, H * 0.47);
-  M.camera(M.CAM.hero(), { padding: { top: 190, bottom: Math.max(0, H - heroH - 10), left: 0, right: 0 }, duration: first ? 0 : 1500, breathe: true });
+  const H = app.clientHeight, sp = curEl?.querySelector('.hero-sp'), ht = curEl?.querySelector('.hero-t');
+  const top0 = app.getBoundingClientRect().top, heroB = sp ? sp.getBoundingClientRect().bottom - top0 : Math.max(330, H * 0.47);
+  // the route sits between the bottom of the title and the top of the sheet; the machine pin stands about 56 px above its point
+  const top = ht ? Math.round(ht.getBoundingClientRect().bottom - top0 + 56) : 190;
+  M.camera(M.CAM.hero(), { padding: { top: Math.min(top, heroB - 120), bottom: Math.max(0, Math.round(H - heroB + 22)), left: 0, right: 0 }, duration: first ? 0 : 1500, breathe: true });
 }
 function mapMode(mode, first) {
   mapEl.classList.toggle('dim', !mode);
@@ -106,6 +109,7 @@ function swap(def, keepScroll) {
   mapMode(def.map);
   try { def.mount?.(el); } catch (e) { console.error(e); }
   if (keepScroll && y) el.scrollTop = y;
+  syncBack();
 }
 function render(dir, keepScroll) {
   const def = build();
@@ -118,15 +122,43 @@ function render(dir, keepScroll) {
     } catch (e) { html.classList.remove('vt-' + dir); swap(def); }
   } else { swap(def, keepScroll); if (dir) curEl.classList.add('enter'); }
 }
-API.go = (id, p = {}, dir = 'push') => { stack.push({ id, p }); if (topWin) history.pushState({ n: stack.length }, ''); render(dir); };
+API.go = (id, p = {}, dir = 'push') => { stack.push({ id, p }); render(dir); };
 API.replace = (id, p = {}, dir = 'push') => { stack[stack.length - 1] = { id, p }; render(dir); };
-API.back = () => {
-  if (stack.length > 1) { if (topWin && history.state?.n === stack.length) { history.back(); return; } stack.pop(); render(['pass', 'door'].includes(stack[stack.length]?.id) ? 'down' : 'pop'); }
-  else API.tab('home');
-};
+const popPage = () => { const leaving = stack.pop(); render(['pass', 'door'].includes(leaving.id) ? 'down' : 'pop'); };
+API.back = () => { if (stack.length > 1) popPage(); else API.tab('home'); };
 API.tab = (id, p = {}) => { stack = [{ id, p }]; render('tab'); };
 API.rerender = () => render(null, true);
-addEventListener('popstate', () => { if (stack.length > 1) { const leaving = stack.pop(); render(['pass', 'door'].includes(leaving.id) ? 'down' : 'pop'); } });
+API.where = () => stack.map(s => s.id).join('>');
+
+/* ---------- Android back button (and browser back) ----------
+   While there is something to close inside the app (a sheet, a page, a map card, another tab), one extra history
+   entry is kept. Back then closes that one thing instead of leaving the app. On the home page with nothing open,
+   back leaves the app as Android users expect. */
+let trapped = topWin && history.state?.medv === 1, skipPop = false, syncT = 0;
+const modalOn = () => modalEl.classList.contains('on');
+const welcomeStep = () => stack.length === 1 && stack[0].id === 'welcome' ? stack[0].p?.i || 0 : 0;
+const canGoBack = () => modalOn() || stack.length > 1 || !!API.screenBack?.can() || welcomeStep() > 0 || (!!curDef?.tab && curDef.tab !== 'home');
+function syncBack() {
+  if (!topWin || syncT) return;
+  syncT = setTimeout(() => {
+    syncT = 0;
+    const need = canGoBack();
+    if (need && !trapped) { history.pushState({ medv: 1 }, ''); trapped = true; }
+    else if (!need && trapped) { trapped = false; skipPop = true; history.back(); }
+  }, 0);
+}
+API.syncBack = syncBack;
+function backStep() {
+  if (modalOn()) return API.closeModal();
+  if (API.screenBack?.can()) return API.screenBack.go();
+  if (stack.length > 1) return popPage();
+  if (welcomeStep() > 0) return API.replace('welcome', { i: welcomeStep() - 1 }, 'pop');
+  if (curDef?.tab && curDef.tab !== 'home') return API.tab('home');
+}
+addEventListener('popstate', () => {
+  if (skipPop) { skipPop = false; return; }
+  trapped = false; API.haptic(6); backStep(); syncBack();
+});
 
 function openProduct(k, from) {
   if (!P[k]) return;
