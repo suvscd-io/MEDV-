@@ -195,6 +195,34 @@ const SECTIONS = {
     await pg.screenshot({ path: OUT + 'r6-ask-fr.png' });
     noErrors(logs, 'product');
     await browser.close();
+  },
+
+  // A Doses tab in place of "My boxes": each medicine with dose rules, the next dose once one is logged; the demo keeps My boxes
+  doses: async () => {
+    for (const [lang, theme] of [['fr', 'light'], ['ar', 'dark']]) {
+      const { browser, pg, logs } = await opened({ width: 390, height: 844, scale: 1 });
+      await boot(pg, BASE + '?launch=0', { lang, theme }); await sleep(3000);
+      let r = await run(pg, `const b = qa('#tabs button'); return { third: b[2]?.dataset.v, label: b[2]?.getAttribute('aria-label'), want: I.t('tabDoses') };`);
+      check(r.third === 'doses' && r.label === r.want, `doses ${lang}: the third tab is Doses (${JSON.stringify(r)})`);
+      await run(pg, `API.tab('doses');`); await sleep(1500);
+      r = await run(pg, `const { DOSE } = await import(new URL('js/leaflets.js', document.baseURI).href);
+        return { rows: qa('.scr [data-v=dose]').map(b => JSON.parse(b.dataset.x).k).sort().join(), want: Object.keys(DOSE).sort().join(), on: q('#tabs button[aria-current]')?.dataset.v, dir: document.documentElement.dir };`);
+      check(r.rows === r.want && r.on === 'doses', `doses ${lang}: every medicine with dose rules is listed (${JSON.stringify(r)})`);
+      check(r.dir === (lang === 'ar' ? 'rtl' : 'ltr'), `doses ${lang}: direction`);
+      await run(pg, `API.go('dose', { k: 'para' });`); await sleep(1200);
+      await run(pg, `q('.scr [data-took="1"]').click();`); await sleep(800);
+      await run(pg, `API.tab('doses');`); await sleep(1200);
+      r = await run(pg, `const row = qa('.scr [data-v=dose]').find(b => JSON.parse(b.dataset.x).k === 'para'); return { txt: row?.innerText || '', want: I.t('dgWait', { h: '' }).trim().split(' ')[0] };`);
+      check(r.txt.includes(r.want), `doses ${lang}: a logged dose shows when the next one is possible (${JSON.stringify(r)})`);
+      await pg.screenshot({ path: OUT + `r7-doses-${lang}-${theme}.png` });
+      noErrors(logs, `doses ${lang}`);
+      await browser.close();
+    }
+    const d = await opened({ width: 390, height: 844, scale: 1 });
+    await boot(d.pg, DEMO + '?launch=0'); await sleep(3000);
+    const r = await run(d.pg, `return qa('#tabs button')[2]?.dataset.v;`);
+    check(r === 'orders', `doses: the demo keeps My boxes (${r})`);
+    await d.browser.close();
   }
 };
 

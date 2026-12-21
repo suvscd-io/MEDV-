@@ -594,6 +594,19 @@ export const SCR = {
     mount: (el) => mapScreen(el, p), unmount: el => el?._unmount?.() }),
 
   /* Orders */
+  /* The real app's third tab: each medicine with dose rules (official leaflets), and where each one stands */
+  doses: () => {
+    const row = k => {
+      const has = S.dose?.[k]?.log?.length, st = has ? doseOf(k) : null, live = st && st.log.length;
+      const who = live && st.g.fam && st.g.fam !== 'me' ? (S.family || []).find(f => f.id === st.g.fam)?.name : '';
+      const s = !live ? t('dsNone') : st.ok ? t('dgNow') : t('dgWait', { h: `<span class="num">${hhmm(new Date(st.next))}</span>` });
+      return `<button class="row" data-a="push" data-v="dose" data-x='${JSON.stringify({ k })}'><span class="th">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${s}${who ? `, <bdi>${esc(who)}</bdi>` : ''}</span></span>${live ? `<span class="ri dgri${st.ok ? ' ok' : ''}">${icon(st.ok ? 'check' : 'clock', 18, 2)}</span>` : `<span class="rr">${icon('chev', 18)}</span>`}</button>`;
+    };
+    return { tab: 'doses', html: `<div class="in reveal" style="padding-top:26px"><p class="k">${t('dgT')}</p><h1 class="ttl">${t('tabDoses')}</h1><p class="lead">${t('dsL')}</p></div>
+      <div class="sec"><div class="list" style="border-top:1px solid var(--line)">${Object.keys(DOSE).map(row).join('')}</div></div>
+      <div class="in sec"><p class="fine">${t('dsFine')}</p></div>` };
+  },
+
   orders: () => {
     const o = activeOrder(), past = S.orders.filter(x => x !== o);
     return { tab: 'orders', html: `<div class="in reveal" style="padding-top:26px"><p class="k">${t('meL')}</p><h1 class="ttl">${t('tabBoxes')}</h1></div>

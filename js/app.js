@@ -83,7 +83,8 @@ const clock = () => { const d = new Date(), c = $('#clock'); if (c) c.textConten
 
 /* ---------- Tab bar ---------- */
 const TABS = [['home', 'tabHome', '<path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/>'], ['map', 'tabMap', '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>'],
-  ['orders', 'tabBoxes', '<path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M10 6v2.5M10 11v2M10 15.5V18"/>'], ['me', 'tabMe', '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>']];
+  DEMO ? ['orders', 'tabBoxes', '<path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M10 6v2.5M10 11v2M10 15.5V18"/>']
+    : ['doses', 'tabDoses', '<path d="M10.5 20.5a5 5 0 0 1-7-7l6-6a5 5 0 0 1 7 7z"/><path d="m7.5 10.5 6 6"/>'], ['me', 'tabMe', '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>']];
 function renderTabs() {
   tabsEl.innerHTML = `<span class="lit"></span>` + TABS.map(([id, k, d]) => `<button data-a="tab" data-v="${id}" aria-label="${t(k)}"><svg class="ic" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg><span>${t(k)}</span>${id === 'orders' && activeOrder() ? '<i class="badge"></i>' : ''}</button>`).join('');
   setTab(curDef?.tab);

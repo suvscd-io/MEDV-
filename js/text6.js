@@ -240,4 +240,8 @@ export const T6 = {
   rStopT: ['N’attendez pas', 'Please do not wait', 'لا تنتظر'],
   rStopL: ['Ce que vous décrivez demande un médecin maintenant.', 'What you described needs a doctor now.', 'ما وصفته يحتاج إلى طبيب الآن.'],
   rGoPh: ['Aller à la pharmacie la plus proche', 'Walk to the nearest pharmacy', 'امشِ إلى أقرب صيدلية'],
+  tabDoses: ['Prises', 'Doses', 'الجرعات'],
+  dsL: ['Les médicaments qui ont une règle de prise dans leur notice officielle. Notez chaque prise, pour vous ou un proche.', 'Medicines with a dose rule in their official leaflet. Log each dose, for you or someone close.', 'الأدوية التي لها قاعدة جرعات في نشرتها الرسمية. سجّل كل جرعة، لك أو لأحد أقاربك.'],
+  dsNone: ['Aucune prise notée', 'No dose logged', 'لا توجد جرعة مسجلة'],
+  dsFine: ['Tout reste sur ce téléphone. Les règles viennent des notices officielles.', 'Everything stays on this phone. The rules come from the official leaflets.', 'كل شيء يبقى على هذا الهاتف. القواعد مأخوذة من النشرات الرسمية.'],
 };
