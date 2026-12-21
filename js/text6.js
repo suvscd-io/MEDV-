@@ -31,4 +31,13 @@ export const T6 = {
   posDeniedL: ['Vous pouvez l’autoriser dans les réglages du navigateur, ou choisir une ville.', 'You can allow it in the browser settings, or choose a town.', 'يمكنك السماح به في إعدادات المتصفح، أو اختيار مدينة.'],
   posNoneL: ['Le téléphone ne trouve pas votre position pour le moment. Réessayez dehors, ou choisissez une ville.', 'The phone cannot find your position for now. Try again outside, or choose a town.', 'لا يجد الهاتف موقعك حالياً. حاول مجدداً في الخارج، أو اختر مدينة.'],
   retry: ['Réessayer', 'Try again', 'حاول مجدداً'],
+  // Map with the real position only
+  posUnusedL: ['Pour la machine la plus proche et le chemin à pied. Elle reste sur ce téléphone.', 'For the nearest machine and the walking route. It stays on this phone.', 'لأقرب آلة ولمسار المشي. يبقى على هذا الهاتف.'],
+  posAcc: ['Précision {m}. Elle reste sur ce téléphone.', 'Accurate to {m}. It stays on this phone.', 'الدقة {m}. يبقى على هذا الهاتف.'],
+  posRough: ['Précision faible pour le moment, dehors elle s’améliore vite.', 'Low precision for now, outside it improves quickly.', 'دقة ضعيفة حالياً، في الخارج تتحسن بسرعة.'],
+  posImproving: ['Votre position s’affine. Le chemin s’affiche dès qu’elle est assez précise.', 'Your position is getting more precise. The route shows as soon as it is good enough.', 'يتم تحسين دقة موقعك. يظهر المسار فور أن يصبح دقيقاً بما يكفي.'],
+  posLowUsed: ['Précision faible : le chemin part de la meilleure position trouvée.', 'Low precision: the route starts from the best position found.', 'دقة ضعيفة: يبدأ المسار من أفضل موقع تم العثور عليه.'],
+  posStop: ['Ne plus utiliser', 'Stop using it', 'إيقاف الاستعمال'],
+  posRouteL: ['Pour le chemin à pied jusqu’à cette machine. Votre position reste sur ce téléphone.', 'For the walking route to this machine. Your position stays on this phone.', 'لمسار المشي إلى هذه الآلة. يبقى موقعك على هذا الهاتف.'],
+  townL: ['Ville', 'Town', 'المدينة'],
 };

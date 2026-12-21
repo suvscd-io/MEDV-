@@ -103,7 +103,7 @@ function mapMode(mode, first) {
     M.markersShown(true);
     if (changed || first) {
       const hid = M.heroId(); M.clearRoute(); heroCam(first); M.select(hid);
-      M.ensureRoute(hid).then(p => { if (p && mapModeNow === 'hero') M.showRoute(hid, { delay: first ? 900 : 500 }); });
+      M.waitGood().then(() => M.ensureRoute(hid)).then(p => { if (p && mapModeNow === 'hero' && M.heroId() === hid) M.showRoute(hid, { delay: first ? 900 : 500 }); });
     }
   }
   else if (mode === 'explore') { M.markersShown(true); if (changed) { M.stopOrbit(); M.clearRoute(); M.select(null); M.camera(M.CAM.explore(), { duration: 1300, padding: { top: 120, bottom: 180, left: 0, right: 0 } }); } }

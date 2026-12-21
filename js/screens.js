@@ -230,6 +230,9 @@ function makeSheet(sh, detents, onSnap) {
 }
 
 /* ---------- Screens ---------- */
+// Home hero: the walk to the nearest machine (or the straight line when it is far), the same figures as the map label
+const nearBig = id => { const a = PLACES[id]; return a.far ? line(id) : `${a.walk}<small>${t('min')} ${t('walkMin')}</small>`; };
+const heroTitle = id => { const a = PLACES[id]; return night() ? t('heroNightH', { d: a.far ? line(id) : dist(a.m) }) : t('heroDayH'); };
 export const SCR = {
   /* First launch */
   welcome: p => {
@@ -259,13 +262,13 @@ export const SCR = {
     return { tab: 'home', cls: 'clear', map: 'hero', html: `
       <div class="hero-sp"><button class="hero-go" data-a="tab" data-v="map" aria-label="${t('tapMap')}"></button>
         <div class="hero-t"><div class="row1">${logo(92)}<span class="r1r"><button class="hpill" data-a="push" data-v="help" aria-label="${t('helpNight')}">${crossIc(12)}${t('helpBtn')}</button><button class="ib" data-a="push" data-v="search" aria-label="${t('search')}">${icon('search', 19, 2)}</button></span></div>
-          <p class="k">${t(n ? 'heroNightP' : 'heroDayP')}</p><h1 class="ttl">${n ? t('heroNightH', { d: a.far ? line(hid) : dist(a.m) }) : t('heroDayH')}</h1></div></div>
+          <p class="k">${t(n ? 'heroNightP' : 'heroDayP')}</p><h1 class="ttl">${heroTitle(hid)}</h1></div></div>
       <section class="sheet-top">
         <div class="grab"></div>
         ${o ? orderRow(o) : ''}
         ${doseRow()}
-        <div class="near"><div class="nt"><div class="big num">${a.far ? line(hid) : `${a.walk}<small>${t('min')} ${t('walkMin')}</small>`}</div><p>${t('nearMach', { s: where(hid) })} ${tag()}</p></div>
-          <button class="btn sm" data-a="route" data-v="${hid}">${icon('walk', 18, 2)}${t('directions')}</button></div>
+        <div class="near"><div class="nt"><div class="big num">${nearBig(hid)}</div><p>${t('nearMach', { s: where(hid) })} ${tag()}</p></div>
+          ${a.far ? `<a class="btn sm" href="${M.gmaps(a.lat, a.lon, 'driving')}" target="_blank" rel="noopener">${t('gmapsShort')}${icon('ext', 16)}</a>` : `<button class="btn sm" data-a="route" data-v="${hid}">${icon('walk', 18, 2)}${t('directions')}</button>`}</div>
         <div class="hr"></div>
         <div class="in" style="margin-top:30px"><h2 class="ttl m">${t('whatsWrong')}</h2><p class="p" style="margin-top:8px">${t(n ? 'whatsWrongL' : 'whatsWrongDayL')}</p></div>
         <div class="sym">${SYM.map(s => `<button data-a="push" data-v="sym" data-x="${s.id}"><span class="si">${sv(SYMIC[s.id], 24)}</span><b>${t(s.k)}</b><em class="num">${s.p.length}</em></button>`).join('')}</div>
@@ -277,6 +280,11 @@ export const SCR = {
       </section>`,
       mount: el => {
         const ht = el.querySelector('.hero-t'), mapEl = document.getElementById('map');
+        el._off = M.onHere(() => {
+          if (!M.known()) return API.toHome();
+          const h = M.heroId(), b = el.querySelector('.near .big'), tt = el.querySelector('.hero-t .ttl');
+          if (h === hid) { if (b) b.innerHTML = nearBig(h); if (tt) tt.textContent = heroTitle(h); }
+        });
         let raf = 0;
         el.addEventListener('scroll', () => {
           cancelAnimationFrame(raf);
@@ -288,7 +296,7 @@ export const SCR = {
           });
         }, { passive: true });
       },
-      unmount: () => { document.getElementById('map').style.transform = ''; } };
+      unmount: el => { el?._off?.(); document.getElementById('map').style.transform = ''; } };
   },
 
   /* Symptom page */
@@ -728,13 +736,38 @@ function leafletBlock(o) {
 /* ---------- Map screen controller ---------- */
 function statsHtml(id) {
   const x = PLACES[id], open = `<div><b>${t('openNow')}</b><span>${night() ? t('open24') : t('day')}</span></div>`;
+  if (x.m == null) { const w = TOWNS.find(q => q.id === M.townOf(id)); return `<div class="stats" data-stats style="grid-template-columns:1fr 1fr"><div><b>${esc(lang === 'ar' ? w.ar : w.fr)}</b><span>${t('townL')}</span></div>${open}</div>`; }
   return x.far ? `<div class="stats" data-stats style="grid-template-columns:1fr 1fr"><div><b class="num">${line(id)}</b><span>${t('lineL')}</span></div>${open}</div>`
     : `<div class="stats" data-stats><div><b class="num">${x.walk} ${t('min')}</b><span>${t('walkMin')}</span></div><div><b class="num">${dist(x.m)}</b><span>${t('distL')}</span></div>${open}</div>`;
+}
+// Where the distances start from: nothing yet (a button to use the position), the real position with its precision, or the presentation's example
+function posCard() {
+  const live = M.isLive(), known = M.known(), err = M.posError();
+  if (!known) {
+    if (M.locating()) return `<div class="poscard posrow"><span class="dpulse" aria-hidden="true"><i></i></span><div class="rt"><b>${t('posSearching')}</b><span>${t('posSearchingL')}</span></div></div>`;
+    return `<div class="poscard posrow"><i class="pdot" aria-hidden="true"></i><div class="rt"><b>${t(err ? 'posNoT' : 'hnNoPos')}</b><span>${t(err === 'denied' ? 'posDeniedL' : err ? 'posNoneL' : 'posUnusedL')}</span>
+      ${M.isSketch() ? '' : `<button class="btn sm" data-a="askpos">${icon('target', 18, 2)}${t(err ? 'retry' : 'useMyPos')}</button>`}</div></div>`;
+  }
+  if (!live) return `<div class="poscard posrow"><i class="pdot" aria-hidden="true"></i><div class="rt"><b>${t('posDemo')}</b><span>${t('posDemoL')}</span>
+    ${M.isSketch() ? '' : `<button class="btn sm" data-pos>${t('useMyPos')}</button>`}</div></div>`;
+  const acc = Math.max(5, Math.round(M.accuracy() / 5) * 5), rough = M.accuracy() > M.GOOD_ACC, out = !M.inRegion(M.here());
+  return `<div class="poscard posrow live${rough ? ' rough' : ''}"><i class="pdot" aria-hidden="true"></i><div class="rt"><b>${t('posLive')}</b><span data-acc>${out ? t('locOut') : rough ? `<bdi>±${dist(acc)}</bdi>. ${t('posRough')}` : t('posAcc', { m: `<bdi>±${dist(acc)}</bdi>` })}</span>
+    <button class="btn sm ghost" data-pos>${t(M.presenting() ? 'backDemo' : 'posStop')}</button></div></div>`;
+}
+// Machines and pharmacies to list: those of the chosen town first, then by distance from you (or from the town, or Casablanca)
+function listed(town, n) {
+  const ref = M.here() || TOWNS.find(w => w.id === (town || 'casablanca'))?.c || TOWNS[0].c;
+  const by = ll => (a, b) => M.meters(ll, M.placeLL(a)) - M.meters(ll, M.placeLL(b));
+  const inTown = town ? M.machinesIn(town).sort(by(ref)) : [];
+  const ms = [...inTown, ...MACHINES.filter(m => !inTown.includes(m)).sort(by(ref))].slice(0, Math.max(n, Math.min(inTown.length, 10)));
+  const near = town ? TOWNS.find(w => w.id === town).c : ref;
+  const ph = PHARMA.slice().sort((a, b) => M.meters(near, [a.lon, a.lat]) - M.meters(near, [b.lon, b.lat])).slice(0, 8);
+  return { ms, ph };
 }
 function mapScreen(el, p) {
   const sh = el.querySelector('[data-sheet]'), mb = sh.querySelector('.mb'), ui = el.querySelector('.mapui');
   const H = () => el.clientHeight;
-  let view = { v: 'list', f: p.f || 'all' }, run = null, lastPad = { top: 120, bottom: 176, left: 0, right: 0 };
+  let view = { v: 'list', f: p.f || 'all', town: p.town }, run = null, lastPad = { top: 120, bottom: 176, left: 0, right: 0 };
   const tabsEl = document.getElementById('tabs'), CLEAR = 92;
   const peekTo = (sel, extra = 0) => { let r = mb.querySelector(sel); if (!r) return 0; let y = r.offsetHeight; while (r && r !== sh) { y += r.offsetTop; r = r.offsetParent; } return r ? Math.round(y + extra) : 0; };
   const DET = {
@@ -751,21 +784,20 @@ function mapScreen(el, p) {
     if (['nav', 'arrived'].includes(view.v) && v.v !== 'nav') { M.stopNav(); run = null; el.querySelector('.navtop')?.remove(); el.querySelectorAll('.sim').forEach(x => x.remove()); ui.querySelector('.msearch').style.display = ''; ui.querySelector('.chips').style.display = ''; }
     view = v; mb.innerHTML = `<div class="mv">${VIEWS[v.v](v)}</div>`; mb.scrollTop = 0;
     const focus = v.v !== 'list'; tabsEl?.classList.toggle('hide', focus); sh.classList.toggle('solo', focus);
-    p.place = v.v === 'place' ? v.id : undefined; p.route = v.v === 'route' ? v.id : undefined; p.ph = v.v === 'ph' ? v.id : undefined; if (v.v === 'list') p.f = v.f;
+    p.place = v.v === 'place' ? v.id : undefined; p.route = v.v === 'route' ? v.id : undefined; p.ph = v.v === 'ph' ? v.id : undefined; if (v.v === 'list') { p.f = v.f; p.town = v.town; }
     sheet.set(Math.min(snap, DET[v.v]().length - 1));
     M.select(v.id && !PHARMA.find(x => x.id === v.id) ? v.id : null);
     API.syncBack?.();
   };
   const VIEWS = {
     list: v => {
-      const f = v.f, ph = PHARMA.slice(0, 8), live = M.isLive();
-      const ms = f === 'mach' ? M.nearest(MACHINES, 10) : f === 'all' ? M.nearest(MACHINES, 4) : [];
+      const f = v.f, live = M.isLive(), tw = v.town && TOWNS.find(w => w.id === v.town);
+      const { ms: all, ph } = listed(v.town, f === 'mach' ? 10 : 4), ms = f === 'ph' ? [] : all;
       const towns = [['region', t('regionAll')], ...TOWNS.map(w => [w.id, esc(lang === 'ar' ? w.ar : w.fr)])];
-      return `<div class="in"><div class="nh"><h2 class="h2">${t('nearbyT')}</h2><button class="poschip${live ? ' live' : ''}" data-chip><i class="pdot" aria-hidden="true"></i>${t(live ? 'locate' : 'posDemo')}</button></div></div>
+      const title = tw ? esc(lang === 'ar' ? tw.ar : tw.fr) : M.known() ? t('nearbyT') : t('discMachT');
+      return `<div class="in"><div class="nh"><h2 class="h2">${title}</h2><button class="poschip${live ? ' live' : ''}" data-chip><i class="pdot" aria-hidden="true"></i>${t('locate')}</button></div>${posCard()}</div>
         <div class="list" style="margin-top:6px">${ms.map(machRow).join('')}
-        ${f === 'all' || f === 'ph' ? ph.map(x => `<button class="row" data-ph="${x.id}"><span class="ri">${crossIc(16)}</span><span class="rt"><b>${esc(x.name)}</b><span>${t('realPh')}, ${t('notPartner').toLowerCase()}</span></span><span class="tm"><b class="num" style="font-size:17px">${dist(x.m)}</b></span></button>`).join('') : ''}</div>
-        <div class="in"><div class="posrow${live ? ' live' : ''}"><i class="pdot" aria-hidden="true"></i><div class="rt"><b>${t(live ? 'posLive' : 'posDemo')}</b><span>${live ? t('posLiveL', { m: dist(Math.max(5, Math.round(M.accuracy() / 5) * 5)) }) : t('posDemoL')}</span>
-          ${M.isSketch() ? '' : `<button class="btn sm${live ? ' ghost' : ''}" data-pos>${t(live ? 'backDemo' : 'useMyPos')}</button>`}</div></div></div>
+        ${f === 'all' || f === 'ph' ? ph.map(x => `<button class="row" data-ph="${x.id}"><span class="ri">${crossIc(16)}</span><span class="rt"><b>${esc(x.name)}</b><span>${t('realPh')}, ${t('notPartner').toLowerCase()}</span></span>${x.m == null ? `<span class="rr">${icon('chev', 18)}</span>` : `<span class="tm"><b class="num" style="font-size:17px">${dist(x.m)}</b></span>`}</button>`).join('') : ''}</div>
         ${M.isSketch() ? '' : `<div class="in towns"><h3 class="h2" style="font-size:19px">${t('regionT')}</h3><div class="tw">${towns.map(([id, n]) => `<button data-town="${id}">${n}</button>`).join('')}</div><p class="fine">${t('regionL')}</p></div>`}
         <div class="in" style="margin-top:14px"><p class="fine">${t('exampleNote')} ${t('phDataL')}</p></div>`;
     },
@@ -775,6 +807,7 @@ function mapScreen(el, p) {
       return `<div class="in"><div class="pl-h"><div style="min-width:0"><p class="k">${tag()}</p><h2 class="ttl m" style="margin-top:8px">${t('machineT')}</h2><p class="p" style="margin-top:4px">${where(id)}</p></div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
         ${statsHtml(id)}
         ${x.far ? `<p class="p" style="margin-top:16px"><b style="color:var(--tx)">${t('farT')}.</b> ${t('farL', { d: line(id) })}</p><div class="btns" style="margin-top:14px"><a class="btn" href="${gm}" target="_blank" rel="noopener">${t('gmapsGo')}${icon('ext', 16)}</a></div>`
+        : x.m == null ? `<div class="btns two" style="margin-top:18px"><button class="btn" data-askroute="${id}">${icon('walk', 18, 2)}${t('directions')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div><p class="fine" style="margin-top:10px">${t('posRouteL')}</p>`
         : `<div class="btns two" style="margin-top:18px"><button class="btn" data-route="${id}">${icon('walk', 18, 2)}${t('directions')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div>`}
         ${`<div style="margin-top:26px"><p class="k">${t('inThisMachine')}</p><div class="thumbs" style="margin-top:12px">${prods.map(k => `<button data-a="product" data-v="${k}"><span class="tb">${thumb(k)}</span>${pname(k)}<em class="num">${t('inStock', { n: stockOf(k, id) })}</em>${heldHere(k, id) ? `<em class="mine">${t('holdT')}</em>` : ''}</button>`).join('')}</div></div>
            <div class="list" style="margin:14px 0 0">${[['lock', 'inPharmacy'], ['clock', 'cooled'], ['card', 'cashless']].map(([ic, k]) => `<div class="row" style="min-height:52px"><span class="ri" style="background:none">${icon(ic, 20)}</span><span class="rt"><b style="font-size:15.5px">${t(k)}</b></span></div>`).join('')}</div>
@@ -783,15 +816,16 @@ function mapScreen(el, p) {
     ph: v => {
       const x = PHARMA.find(q => q.id === v.id);
       return `<div class="in"><div class="pl-h"><div style="min-width:0"><p class="k">${t('realPh')}</p><h2 class="ttl m" style="margin-top:6px">${esc(x.name)}</h2>${x.addr ? `<p class="p" style="margin-top:4px"><bdi>${esc(x.addr)}</bdi></p>` : ''}</div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
-        <div class="stats" style="grid-template-columns:1fr 1fr"><div><b class="num">${dist(x.m)}</b><span>${t('distL')}</span></div><div><b>${t('openData')}</b><span>${t('notPartner')}</span></div></div>
+        <div class="stats" style="grid-template-columns:1fr 1fr">${x.m == null ? '' : `<div><b class="num">${dist(x.m)}</b><span>${t('lineL')}</span></div>`}<div><b>${t('openData')}</b><span>${t('notPartner')}</span></div></div>
         <div class="btns" style="margin-top:18px"><a class="btn" href="${M.gmaps(x.lat, x.lon)}" target="_blank" rel="noopener">${t('openGmaps')}${icon('ext', 16)}</a></div>
         <p class="p" style="margin-top:18px">${t('phSheetL')}</p><p class="fine" style="margin-top:10px">${t('phDataL')}</p></div>`;
     },
     route: v => {
-      const id = v.id, x = PLACES[id], gm = M.gmaps(x.lat, x.lon);
+      // In the presentation the example walk is a simulation, and its button says so
+      const id = v.id, x = PLACES[id], gm = M.gmaps(x.lat, x.lon), demo = M.presenting() && !M.isLive();
       return `<div class="in"><div class="pl-h"><div><p class="k">${t('machineT')}, ${street(id)}</p><div class="big num" style="margin-top:8px">${x.walk}<small>${t('min')} ${t('walkMin')}</small></div><p class="p" style="margin-top:6px">${dist(x.m)}, ${t('arriveAt', { t: eta(x.walk) })}</p></div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
-        <div class="btns two" style="margin-top:18px"><button class="btn" data-nav="${id}">${t('startWalk')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div>
-        ${M.isLive() ? `<button class="link simlink" data-sim="${id}">${t('simulate')}</button>` : ''}
+        <div class="btns two" style="margin-top:18px"><button class="btn" data-nav="${id}"${demo ? ` data-sim="${id}"` : ''}>${t(demo ? 'simulate' : 'startWalk')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div>
+        ${M.presenting() && M.isLive() ? `<button class="link simlink" data-sim="${id}">${t('simulate')}</button>` : ''}
         <p class="k" style="margin-top:26px">${t('stepsT')}</p><div class="steps">${stepRows(id)}</div><p class="fine" style="margin-top:10px">${t('routeNote')}</p></div>`;
     },
     nav: v => `<div class="in navbot"><div><div class="big num" data-nl>${PLACES[v.id].walk}<small>${t('min')}</small></div><p class="p" data-nd>${dist(PLACES[v.id].m)}</p></div><button class="btn sm" data-endnav>${t('endNav')}</button></div>`,
@@ -807,13 +841,22 @@ function mapScreen(el, p) {
     if (kind === 'pharmacy') { const x = PHARMA.find(q => q.id === id); show({ v: 'ph', id }, 0); M.camera({ center: [x.lon, x.lat], zoom: 17, pitch: 56 }, { duration: 1100, padding: lastPad }); return; }
     M.clearRoute(); show({ v: 'place', id }, 1); M.camera(M.CAM.place(id), { duration: 1200, padding: lastPad });
     // From your real position the walk is first estimated, then measured on the streets
-    if (PLACES[id].est && !PLACES[id].far) M.ensureRoute(id).then(q => { if (q && view.v === 'place' && view.id === id) { const st = mb.querySelector('[data-stats]'); if (st) st.outerHTML = statsHtml(id); } });
+    if (PLACES[id].est && !PLACES[id].far) M.ensureRoute(id); // the sheet updates itself (M.onHere)
   };
   let routeTok = 0;
   const openRoute = async id => {
     const x = PLACES[id], tok = ++routeTok;
-    if (x.far) return openPlace('machine', id);
-    if (!x.route) {
+    if (x.far || x.m == null) return openPlace('machine', id);
+    // A rough fix: wait up to FIX_WAIT for a precise one before drawing, and say so
+    if (M.isLive() && M.accuracy() > M.GOOD_ACC) {
+      if (view.v !== 'place' || view.id !== id) openPlace('machine', id);
+      const go = mb.querySelector('[data-route]');
+      if (go) { go.disabled = true; go.innerHTML = `<span class="sp" aria-hidden="true"></span>${t('directions')}`; go.parentElement.insertAdjacentHTML('afterend', `<p class="fine" role="status" style="margin-top:10px">${t('posImproving')}</p>`); }
+      const good = await M.waitGood();
+      if (tok !== routeTok || !el.isConnected) return;
+      if (!good) API.toast(t('posLowUsed'));
+    }
+    if (!x.route || x.est) {
       const slow = setTimeout(() => API.toast(t('routing')), 300);
       const q = await M.ensureRoute(id); clearTimeout(slow);
       if (tok !== routeTok || !el.isConnected) return;
@@ -857,18 +900,26 @@ function mapScreen(el, p) {
   const offHere = M.onHere(() => {
     if (!el.isConnected) return;
     if (view.v === 'list') { const y = mb.scrollTop; mb.innerHTML = `<div class="mv">${VIEWS.list(view)}</div>`; mb.scrollTop = y; }
-    else if (view.v === 'place') { const st = mb.querySelector('[data-stats]'); if (st) st.outerHTML = statsHtml(view.id); }
+    else if (view.v === 'place' || view.v === 'ph') { const y = mb.scrollTop; mb.innerHTML = `<div class="mv">${VIEWS[view.v](view)}</div>`; mb.scrollTop = y; }
   });
+  // Each new fix: the precision line of the position card
+  const offFix = M.onFix(() => { const a = mb.querySelector('.poscard [data-acc]'); if (a && view.v === 'list' && M.isLive()) { const c = mb.querySelector('.poscard'); c.outerHTML = posCard(); } });
   el.addEventListener('click', e => {
     const b = e.target.closest('button, a'); if (!b) return;
     if (b.dataset.f) { el.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b)); show({ v: 'list', f: b.dataset.f }, 1); API.haptic(6); M.camera(M.CAM.explore(), { duration: 900 }); return; }
     if (b.dataset.ph) return openPlace('pharmacy', b.dataset.ph);
     if (b.dataset.route) return openRoute(b.dataset.route);
     if (b.dataset.nav) return startNav(b.dataset.nav);
+    // Directions before the position is known: ask for it, then the route
+    if (b.dataset.askroute) { const id = b.dataset.askroute; return API.askPosition().then(r => { if (r === 'live' && el.isConnected) openRoute(id); }); }
     if (b.dataset.sim) return startNav(b.dataset.sim, true);
     if (b.dataset.chip !== undefined) { if (M.isLive()) M.camera(M.CAM.you(), { duration: 1000, padding: lastPad }); else askLocate(); return; }
     if (b.dataset.pos !== undefined) { if (M.isLive()) { M.useDemo(); M.camera(M.CAM.explore(), { duration: 1200, padding: lastPad }); } else askLocate(); return; }
-    if (b.dataset.town) { API.haptic(6); M.camera(b.dataset.town === 'region' ? M.CAM.region() : M.CAM.town(b.dataset.town), { duration: 1800, padding: lastPad }); return; }
+    if (b.dataset.town) {
+      API.haptic(6); const tw = b.dataset.town === 'region' ? undefined : b.dataset.town;
+      show({ v: 'list', f: view.f || 'all', town: tw }, sheet.cur); mb.scrollTop = 0;
+      M.camera(tw ? M.CAM.town(tw) : M.CAM.region(), { duration: 1800, padding: lastPad }); return;
+    }
     if (b.dataset.place) return openPlace('machine', b.dataset.place);
     if (b.dataset.endnav !== undefined) { M.stopNav(); M.clearRoute(); show({ v: 'list', f: 'all' }, 0); M.camera(M.CAM.explore(), { duration: 1000 }); return; }
     if (b.dataset.close !== undefined) { M.clearRoute(); M.stopNav(); show({ v: 'list', f: view.f || 'all' }, 0); M.camera(M.CAM.explore(), { duration: 1000 }); return; }
@@ -891,11 +942,11 @@ function mapScreen(el, p) {
     if (p.route && PLACES[p.route]) openRoute(p.route);
     else if (p.place && PLACES[p.place]) openPlace('machine', p.place);
     else if (p.ph && PHARMA.find(x => x.id === p.ph)) openPlace('pharmacy', p.ph);
-    else { show({ v: 'list', f: p.f || 'all' }, 0); }
-    // Opened from a town of Discover: fly there once
-    if (p.town) { M.camera(p.town === 'region' ? M.CAM.region() : M.CAM.town(p.town), { duration: 1800, padding: lastPad }); p.town = undefined; }
+    else { show({ v: 'list', f: p.f || 'all', town: p.town }, 0); }
+    // Opened on a town (from Discover): fly there once
+    if (p.town && !p.flown) { p.flown = 1; M.camera(M.CAM.town(p.town), { duration: 1800, padding: lastPad }); }
   });
-  el._unmount = () => { offHere(); M.stopNav(); M.clearRoute(); M.select(null); API.onMapPick = null; API.screenBack = null; };
+  el._unmount = () => { offHere(); offFix(); M.stopNav(); M.clearRoute(); M.select(null); API.onMapPick = null; API.screenBack = null; };
 }
 function stepText(s, id, short) {
   const raw = s ? (lang === 'ar' ? (s.ar || s.fr) : (s.fr || s.ar)) || '' : '', nm = esc(raw);

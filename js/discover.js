@@ -76,7 +76,6 @@ export function askPosition() {
       card.parentElement.querySelector('.scrim').addEventListener('click', () => end('later'));
       card.querySelector('[data-allow]').onclick = () => {
         API.closeModal(); API.haptic(8);
-        if (M.presenting()) { M.useDemo(); end('live'); return; }
         M.locate().then(r => {
           if (r === 'live') { API.toast(t('locOn')); API.haptic(10); }
           else API.toast(t({ outside: 'locOut', denied: 'locDenied', sketch: 'locSketch' }[r] || 'locNone'));

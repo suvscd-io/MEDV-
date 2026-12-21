@@ -2,7 +2,7 @@
 // Usage: node tools/test/v6.mjs http://localhost:8000/ test-shots/ [section]   (no section: all of them)
 // Prints "OK: <section>" for each section that passes, exits 1 if anything fails.
 import fs from 'fs';
-import { open, boot, sleep, gps, YOU } from './_browser.mjs';
+import { open, boot, sleep, gps, walkGps, YOU } from './_browser.mjs';
 const BASE = process.argv[2] || 'http://localhost:8000/', OUT = process.argv[3] || 'test-shots/', ONLY = process.argv[4];
 fs.mkdirSync(OUT, { recursive: true });
 const fails = [];
@@ -130,6 +130,94 @@ const SECTIONS = {
     r = await run(pg, `return { hero: !!q('.hero-sp'), you: vis(q('.mk-you')) };`);
     check(r.hero && r.you, 'discover-wait: the map shows once the fix arrives');
     noErrors(logs, 'discover-wait');
+  },
+
+  // No position yet: the map lists streets and towns, no minutes, and the position card comes first
+  'map-unknown': async () => {
+    const { pg, logs } = await opened({ width: 412, height: 915, scale: 1, gps: false });
+    await boot(pg, BASE + '?launch=0'); await sleep(2000);
+    await run(pg, `API.tab('map');`); await sleep(2500);
+    let r = await run(pg, `const mv = q('.msheet .mv'), card = mv?.querySelector('.poscard'), list = mv?.querySelector('.list');
+      const rows = qa('.msheet .list .row');
+      return { card: !!card, ask: !!card?.querySelector('[data-a=askpos]'), first: !!card && !!list && !!(card.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING),
+        rows: rows.length, tm: qa('.msheet .tm').length, min: mv.textContent.includes(' ' + I.t('min')), nul: /null|NaN|undefined/.test(mv.textContent),
+        where: rows.filter(x => x.dataset.v).every(x => x.querySelector('.rt span')?.textContent.length > 3), sim: !!q('[data-sim]') };`);
+    check(r.card && r.ask && r.first, 'map-unknown: the position card comes first, with the button that asks for the position');
+    check(r.rows > 0 && r.where, 'map-unknown: the rows say the street and town');
+    check(!r.tm && !r.min, 'map-unknown: no minutes and no distances');
+    check(!r.nul, 'map-unknown: no null or NaN shown');
+    check(!r.sim, 'map-unknown: no simulated walk on a phone');
+    await pg.screenshot({ path: OUT + 'v6-map-unknown.png' });
+    await run(pg, `q('.msheet .list .row[data-v]').click();`); await sleep(1600);
+    r = await run(pg, `const mv = q('.msheet .mv'); return { nul: /null|NaN|undefined/.test(mv.textContent), ask: !!mv.querySelector('[data-askroute]'), route: !!mv.querySelector('[data-route]'), min: mv.textContent.includes(' ' + I.t('min')) };`);
+    check(!r.nul && !r.min, 'map-unknown: the machine sheet has no distance, no null');
+    check(r.ask && !r.route, 'map-unknown: the machine sheet asks for the position instead of a route');
+    await pg.screenshot({ path: OUT + 'v6-map-unknown-place.png' });
+    await run(pg, `API.tab('map', { town: 'settat' });`); await sleep(2500);
+    r = await run(pg, `const v = q('.msheet .list .row[data-v]')?.dataset.v; return { v, settat: M.machinesIn('settat').includes(v) };`);
+    check(r.settat, `map-unknown: the Settat button lists the Settat machine first (got ${r.v})`);
+    await pg.screenshot({ path: OUT + 'v6-map-town.png' });
+    noErrors(logs, 'map-unknown');
+  },
+
+  // Real position outside the region (Rabat): it stays, machines are far, Google Maps by car, no walking route
+  outside: async () => {
+    const RABAT = [-6.8498, 34.0209];
+    const { pg, logs } = await opened({ width: 412, height: 915, scale: 1, gps: RABAT });
+    await boot(pg, BASE + '?launch=0'); await sleep(4000);
+    let r = await run(pg, `return { here: M.here(), hero: !!q('.hero-sp'), min: (q('.near')?.textContent || '').includes(I.t('min') + ' ') };`);
+    check(r.here && Math.abs(r.here[0] - RABAT[0]) < 0.001, 'outside: the real position stays (no example)');
+    check(r.hero && !r.min, 'outside: Home shows the map with a straight-line distance, no walking minutes');
+    await pg.screenshot({ path: OUT + 'v6-outside-home.png' });
+    await run(pg, `API.tab('map', { place: 'a' });`); await sleep(2500);
+    r = await run(pg, `const mv = q('.msheet .mv'), g = mv.querySelector('a[href*="google.com/maps"]'); return { line: mv.textContent.includes(I.t('lineL')), drive: !!g && g.href.includes('travelmode=driving'), route: !!mv.querySelector('[data-route]') };`);
+    check(r.line && r.drive && !r.route, 'outside: machine sheet with straight-line distance and Google Maps by car, no walking route');
+    await pg.screenshot({ path: OUT + 'v6-outside-place.png' });
+    noErrors(logs, 'outside');
+  },
+
+  // A rough fix (800 m): the card says so; the route waits for a better fix, then draws
+  rough: async () => {
+    const { pg, logs } = await opened({ width: 412, height: 915, scale: 1, gps: false });
+    await gps(pg, YOU, 800);
+    await boot(pg, BASE + '?launch=0'); await sleep(3500);
+    await run(pg, `API.tab('map');`); await sleep(2500);
+    let r = await run(pg, `return { rough: (q('.msheet .poscard')?.textContent || '').includes(I.t('posRough')) };`);
+    check(r.rough, 'rough: the position card says the precision is low');
+    await pg.screenshot({ path: OUT + 'v6-rough.png' });
+    await run(pg, `q('.msheet .list .row[data-v]').click();`); await sleep(1800);
+    await run(pg, `q('.msheet [data-route]').click();`); await sleep(1200);
+    r = await run(pg, `return { wait: document.body.textContent.includes(I.t('posImproving')), nav: !!q('.msheet [data-nav]') };`);
+    check(r.wait && !r.nav, 'rough: the route waits and says the precision is improving');
+    await pg.screenshot({ path: OUT + 'v6-rough-wait.png' });
+    await gps(pg, YOU, 12); await sleep(4000);
+    r = await run(pg, `return { nav: !!q('.msheet [data-nav]') };`);
+    check(r.nav, 'rough: the route draws once the fix is precise');
+    noErrors(logs, 'rough');
+  },
+
+  // A real walk: the phone follows the GPS to the machine; the simulation link only in the presentation
+  walk: async () => {
+    const { pg, logs } = await opened({ width: 412, height: 915, scale: 1 });
+    await boot(pg, BASE + '?launch=0'); await sleep(3500);
+    await run(pg, `API.tab('map', { route: 'a' });`); await sleep(4000);
+    let r = await run(pg, `return { nav: !!q('.msheet [data-nav=a]'), sim: !!q('[data-sim]'), route: M.PLACES.a.route };`);
+    check(r.nav && r.route, 'walk: the route to a is ready');
+    check(!r.sim, 'walk: no simulation link on a phone');
+    if (r.nav && r.route) {
+      await run(pg, `q('.msheet [data-nav=a]').click();`); await sleep(1500);
+      await walkGps(pg, r.route, 250); await sleep(2000);
+      r = await run(pg, `const mv = q('.msheet .mv'); return { arrived: !!mv && mv.textContent.includes(I.t('arrivedT')) };`);
+      check(r.arrived, 'walk: walking with the GPS arrives at the machine');
+      await pg.screenshot({ path: OUT + 'v6-walk-arrived.png' });
+    }
+    noErrors(logs, 'walk');
+    const d = await opened({ width: 1440, height: 900, scale: 1 });
+    await boot(d.pg, BASE + '?launch=0'); await sleep(3500);
+    await run(d.pg, `API.tab('map', { route: 'a' });`); await sleep(4000);
+    r = await run(d.pg, `return { sim: !!q('[data-sim]') };`);
+    check(r.sim, 'walk: the presentation keeps the simulation link');
+    noErrors(d.logs, 'walk desktop');
   }
 };
 

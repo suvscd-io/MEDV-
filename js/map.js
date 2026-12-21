@@ -68,8 +68,9 @@ function refresh(quiet) {
   }
   for (const x of PHARMA) x.m = h ? Math.round(meters(h, [x.lon, x.lat]) / 10) * 10 : null;
   if (h) PHARMA.sort((a, b) => a.m - b.m);
-  if (!quiet) { relabel(); subs.forEach(f => { try { f(); } catch (e) { console.warn(e); } }); }
+  if (!quiet) { relabel(); notify(); }
 }
+const notify = () => subs.forEach(f => { try { f(); } catch (e) { console.warn(e); } });
 refresh(true);
 /** Places of these ids, nearest first (in data order while the position is not known). On the flat fallback sketch, only the places it draws. */
 export const nearest = (ids, n = 99) => ids.filter(id => !sk || DEMO[id]).sort((a, b) => (PLACES[a].m ?? 0) - (PLACES[b].m ?? 0)).slice(0, n);
@@ -416,8 +417,10 @@ export const CAM = {
   hero: () => {
     const h = pos.ll, id = heroId(), a = placeLL(id);
     if (!h) return CAM.town('casablanca');
-    if (!a || PLACES[id].far) return CAM.you();
+    if (!a) return CAM.you();
     const th = bearing(h, a), b = cur.lang === 'ar' ? ((2 * th + 28 + 540) % 360) - 180 : -28, d = meters(h, a);
+    // Far (outside the region, or another town): flat, wide enough to see you and the machine
+    if (PLACES[id].far) return { center: mid(h, a), zoom: Math.max(6.5, 15.4 - Math.log2(Math.max(1, d / 330))), pitch: 0, bearing: 0 };
     return { center: mid(h, a), zoom: Math.min(16.05, 16.05 - Math.log2(Math.max(1, d / 330))), pitch: tilt(62), bearing: b };
   },
   explore: () => pos.live ? { center: pos.ll, zoom: 15.2, pitch: tilt(50), bearing: -14 } : pos.ll ? { center: [YOU[0] + 0.0009, YOU[1] + 0.0002], zoom: 15.35, pitch: tilt(50), bearing: -14 } : CAM.town('casablanca'),
@@ -602,7 +605,8 @@ export function stopNav() {
 
 /* ---------- Your real position (GPS). It stays on this phone: MEDV never sends it anywhere. ---------- */
 const fixSubs = new Set();
-const onFix = f => { fixSubs.add(f); return () => fixSubs.delete(f); };
+/** Called at each new fix of the real position (also when only the precision changed) */
+export const onFix = f => { fixSubs.add(f); return () => fixSubs.delete(f); };
 function circle(ll, r) {
   const kx = Math.cos(rad(ll[1])) * 111320, ky = 110540, c = [];
   for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2; c.push([ll[0] + Math.cos(a) * r / kx, ll[1] + Math.sin(a) * r / ky]); }
@@ -672,7 +676,7 @@ export async function autoLocate() {
 }
 /** Resolves true as soon as the position is precise enough for a walking route, false after ms */
 export function waitGood(ms = FIX_WAIT) {
-  if (pos.live && pos.acc <= GOOD_ACC) return Promise.resolve(true);
+  if (!pos.live || pos.acc <= GOOD_ACC) return Promise.resolve(true); // the example position needs no wait
   return new Promise(res => {
     const done = v => { off(); clearTimeout(tm); res(v); };
     const off = onFix(() => { if (pos.live && pos.acc <= GOOD_ACC) done(true); });
@@ -795,7 +799,7 @@ export async function ensureRoute(id) {
   if (!r || r.m > FAR * 1.6) return null;
   if (meters(from, pos.ll) > 25) return ensureRoute(id); // you moved while it was computed
   Object.assign(p, { route: r.coords, steps: r.steps, m: Math.round(r.m / 10) * 10, walk: Math.max(1, Math.ceil(r.m / 75)), est: false, from });
-  prepRoute(p); relabel();
+  prepRoute(p); relabel(); notify(); // the screens show the measured walk, the same as the map label
   return p;
 }
 

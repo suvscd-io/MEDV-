@@ -1,7 +1,7 @@
 // Full customer journey in French, then dark mode and Arabic, with screenshots.
 // Usage: node tools/test/journey.mjs http://localhost:8000/ test-shots/   (then look at the PNG files)
 import fs from 'fs';
-import { open, sleep } from './_browser.mjs';
+import { open, sleep, walkGps, YOU } from './_browser.mjs';
 const BASE = process.argv[2] || 'http://localhost:8000/', OUT = process.argv[3] || 'test-shots/';
 fs.mkdirSync(OUT, { recursive: true });
 const { browser, pg, logs, click } = await open();
@@ -31,7 +31,9 @@ await click('.thumbs button', 1400); await shot('17-product-from-map');
 await click('[data-a=back]', 2600); await shot('18-back-to-place');
 await click('[data-route=a]', 3000); await shot('19-route');
 await click('[data-nav=a]', 4500); await shot('20-walk');
-await sleep(15000); await shot('21-arrived');
+// The walk follows the phone's position: move the fake GPS along the route to the machine, then put it back
+await walkGps(pg, await pg.evaluate(async () => (await import('/js/map.js')).PLACES.a.route), 250); await sleep(1500); await shot('21-arrived');
+await pg.setGeolocation({ longitude: YOU[0], latitude: YOU[1], accuracy: 12 });
 await click('.msheet [data-close]', 1800);
 await click('.chips [data-f=ph]', 1800); await click('.msheet .row[data-ph]', 2600); await shot('22-pharmacy');
 await click('.msheet [data-close]', 1500);

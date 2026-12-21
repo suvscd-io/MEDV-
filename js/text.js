@@ -173,7 +173,7 @@ export const T4 = {
   crMed: ['Informations sur les médicaments', 'Medicine information', 'معلومات الأدوية'],
   crMedL: ['Notices : base de données publique des médicaments (ANSM, France), pour un produit de même substance et même dose. Prix : liste officielle de l’Agence marocaine du médicament et des produits de santé (AMMPS), lue le 20 décembre 2026. Ces textes ne sont pas encore relus par un pharmacien de l’équipe.', 'Leaflets: public medicines database (ANSM, France), for a product with the same substance and the same dose. Prices: official list of the Moroccan medicines agency (AMMPS), read on 20 December 2026. These texts are not yet checked by a pharmacist of the team.', 'النشرات: قاعدة البيانات العمومية للأدوية (ANSM، فرنسا)، لمنتج بنفس المادة ونفس الجرعة. الأسعار: القائمة الرسمية للوكالة المغربية للأدوية والمنتجات الصحية (AMMPS)، المطلع عليها في 20 دجنبر 2026. لم يراجع هذه النصوص بعد صيدلي من الفريق.'],
   // Version 5 map: the whole region, your real position, routes on the phone
-  posDemo: ['Position d’exemple', 'Example position', 'موقع على سبيل المثال'],
+  posDemo: ['Position d’exemple (présentation)', 'Example position (presentation)', 'موقع مثال (عرض تقديمي)'],
   posDemoL: ['Une rue de Maârif, à Casablanca, choisie pour la démo. Les distances partent d’ici.', 'A street in Maarif, Casablanca, chosen for the demo. Distances start here.', 'شارع في المعاريف بالدار البيضاء، اختير لهذا العرض. تُحسب المسافات من هنا.'],
   lineL: ['en ligne droite', 'in a straight line', 'في خط مستقيم'],
   posLive: ['Votre position réelle', 'Your real position', 'موقعك الحقيقي'],

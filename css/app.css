@@ -1015,3 +1015,9 @@ html.map-sketch .fab[data-a=pitch] { display: none; }
 .disc > * { animation: up .8s var(--out) both; }
 .disc > .dtop { animation: none; }
 .disc > :nth-child(3) { animation-delay: .1s; } .disc > :nth-child(4) { animation-delay: .16s; } .disc > :nth-child(n+5) { animation-delay: .22s; }
+.btn[disabled]:has(.sp) { opacity: .72; }
+.poscard { margin-top: 12px; }
+.poscard .dpulse { width: 22px; height: 22px; margin-top: 2px; }
+.poscard .dpulse::before { width: 10px; height: 10px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--you) 22%, transparent); }
+.poscard .dpulse i { inset: 4px; }
+.posrow.rough .pdot { background: var(--tx3); box-shadow: 0 0 0 3px var(--fill2); }

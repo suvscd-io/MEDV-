@@ -11,6 +11,18 @@ export async function gps(pg, ll = YOU, acc = 12) {
   await pg.browser().defaultBrowserContext().overridePermissions(ORIGIN, ['geolocation']);
   await pg.setGeolocation({ longitude: ll[0], latitude: ll[1], accuracy: acc });
 }
+/** Walk the fake GPS along a list of [lon, lat] points, one fix every stepMs, about every 12 m */
+export async function walkGps(pg, coords, stepMs = 400) {
+  const R = 6371008.8, rad = d => d * Math.PI / 180;
+  const m = (a, b) => { const x = rad(b[0] - a[0]) * Math.cos(rad((a[1] + b[1]) / 2)), y = rad(b[1] - a[1]); return Math.hypot(x, y) * R; };
+  for (let i = 1; i < coords.length; i++) {
+    const a = coords[i - 1], b = coords[i], n = Math.max(1, Math.round(m(a, b) / 12));
+    for (let k = 1; k <= n; k++) {
+      await pg.setGeolocation({ longitude: a[0] + (b[0] - a[0]) * k / n, latitude: a[1] + (b[1] - a[1]) * k / n, accuracy: 8 });
+      await sleep(stepMs);
+    }
+  }
+}
 // gps: the position allowed from the start, [lon, lat] (default: the example point, so Home opens on the map as on a phone
 // that allowed it before), or false to leave the permission unset (Home then shows Discover)
 export async function open({ width = 390, height = 844, scale = 2, args = [], gps: at = YOU } = {}) {
