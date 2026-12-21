@@ -42,7 +42,7 @@ const BRANDS = {
 };
 
 // Little words that say nothing about what is searched
-const STOP = new Set(`de du des la le les un une mal ai jai me mon ma mes au aux et ou pour avec sans en dans sur je tu il elle tres trop peu
+const STOP = new Set(`a y d l j m n de du des la le les un une mal ai jai me mon ma mes au aux et ou pour avec sans en dans sur je tu il elle tres trop peu
   the my have has an of for and in on to with is am im got very
   في عندي من على لي انا عندو عندها بزاف شوية واحد مع 3andi andi fi bzaf`.split(/\s+/).map(w => norm(w)));
 
@@ -77,14 +77,30 @@ function hit(tok, w) {
 const score = (toks, set) => { let n = 0; for (const tk of toks) { let b = 0; for (const w of set) { b = Math.max(b, hit(tk, w)); if (b === 2) break; } n += b; } return n; };
 const ranked = (list, toks) => list.map((e, i) => ({ k: e.k, s: score(toks, e.w), i })).filter(e => e.s > 0).sort((a, b) => b.s - a.s || a.i - b.i).map(e => e.k);
 
+/* ---------- Pain in general ---------- */
+// "mal", "douleur", "وجع" alone say where it hurts only once the next word comes: until then, the four kinds of pain
+const PAIN = new Set(`mal maux douleur douleurs pain pains ache aches hurt hurts sore
+  وجع اوجاع الم الام كيضرني يضرني ضرني kaydarni kayderni kaydrni`.split(/\s+/).map(w => bare(norm(w))));
+const PAIN_SYMS = ['head', 'nose', 'stomach', 'back'];
+
 /* ---------- Search ---------- */
 // syms: symptom ids; prods: products sold in the machine (named first, then those of the symptoms found); no: products never sold
 export function find(q) {
-  const toks = words(q);
-  if (!toks.length) return { syms: [], prods: [], no: [] };
+  const all = norm(q).split(/[^a-z0-9\u0600-\u06FF]+/).filter(Boolean).map(bare);
+  const pain = all.some(w => PAIN.has(w));
+  let toks = words(q).filter(w => !PAIN.has(w));
+  // While typing after "mal de": the first letter of the next word already counts
+  const last = all[all.length - 1], early = pain && !toks.length && last?.length === 1 && !STOP.has(last);
+  if (early) toks = [last];
+  if (!toks.length) return pain ? withProds(PAIN_SYMS, []) : { syms: [], prods: [], no: [] };
   const { prods, syms } = index();
-  const named = ranked(prods, toks), foundSyms = ranked(syms, toks);
+  if (early) return withProds(ranked(syms, toks).filter(id => PAIN_SYMS.includes(id)), []);
+  const named = ranked(prods, [...toks, ...all.filter(w => PAIN.has(w))]), foundSyms = ranked(syms, toks);
+  return withProds(foundSyms, named);
+}
+// The products named first, then those of the symptoms; products never sold go apart
+function withProds(symIds, named) {
   const sold = named.filter(k => P[k].lv !== 'no');
-  for (const id of foundSyms) for (const k of SYM.find(s => s.id === id).p) if (!sold.includes(k)) sold.push(k);
-  return { syms: foundSyms, prods: sold, no: named.filter(k => P[k].lv === 'no') };
+  for (const id of symIds) for (const k of SYM.find(s => s.id === id).p) if (!sold.includes(k)) sold.push(k);
+  return { syms: symIds, prods: sold, no: named.filter(k => P[k].lv === 'no') };
 }

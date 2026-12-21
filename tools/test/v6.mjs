@@ -420,17 +420,17 @@ const SECTIONS = {
       check(!r.dis, 'profile: a valid number allows "Recevoir le code"');
       await pg.screenshot({ path: `${OUT}v6-signin-phone-${lang}-${theme}.png` });
       await run(pg, `q('.siscr [data-send]').click();`); await sleep(1300);
-      r = await run(pg, `const b = q('.siscr .demob'), bx = qa('.siscr .cbx input');
-        return { banner: !!b && b.textContent.includes(I.t('smsDemo')), code: (b?.querySelector('.num')?.textContent || '').replace(/\\D/g, ''), n: bx.length, dir: q('.siscr .cbx')?.getAttribute('dir'), otc: bx[0]?.getAttribute('autocomplete'), num: bx[0]?.inputMode };`);
+      r = await run(pg, `const b = q('.siscr .demob'), bx = qa('.siscr .otp input');
+        return { banner: !!b && b.textContent.includes(I.t('smsDemo')), code: (b?.querySelector('.num')?.textContent || '').replace(/\\D/g, ''), n: bx.length, dir: q('.siscr .otp')?.getAttribute('dir'), otc: bx[0]?.getAttribute('autocomplete'), num: bx[0]?.inputMode };`);
       check(r.banner && /^\d{6}$/.test(r.code), `profile ${lang}: the code screen shows the demo banner and a 6-digit code (${r.code})`);
       check(r.n === 6 && r.dir === 'ltr' && r.otc === 'one-time-code' && r.num === 'numeric', `profile ${lang}: 6 code boxes, left to right, one-time-code (${r.n}, ${r.dir}, ${r.otc}, ${r.num})`);
       await pg.screenshot({ path: `${OUT}v6-signin-code-${lang}-${theme}.png` });
       const code = r.code;
-      await run(pg, `${ev} const bx = qa('.siscr .cbx input'); '000000'.split('').forEach((d, i) => fire(bx[i], d));`); await sleep(700);
-      r = await run(pg, `return { still: !!q('.siscr .cbx'), err: vis(q('.siscr .cerr')), signed: S.me.signed };`);
+      await run(pg, `${ev} const bx = qa('.siscr .otp input'); '000000'.split('').forEach((d, i) => fire(bx[i], d));`); await sleep(700);
+      r = await run(pg, `return { still: !!q('.siscr .otp'), err: vis(q('.siscr .cerr')), signed: S.me.signed };`);
       check(r.still && r.err && !r.signed, 'profile: a wrong code says so and does not sign in');
-      if (lang === 'fr') { await pg.focus('.siscr .cbx input'); await pg.keyboard.type(code, { delay: 40 }); }
-      else await run(pg, `${ev} fire(qa('.siscr .cbx input')[0], arg);`, code); // pasted or filled by the phone
+      if (lang === 'fr') { await pg.focus('.siscr .otp input'); await pg.keyboard.type(code, { delay: 40 }); }
+      else await run(pg, `${ev} fire(qa('.siscr .otp input')[0], arg);`, code); // pasted or filled by the phone
       await sleep(1600);
       r = await run(pg, `return { signed: S.me.signed, phone: S.me.phone, name: q('.mehd .mename')?.textContent, me: !!q('.mehd'), ph: q('.mehd [dir=ltr]')?.textContent || '' };`);
       check(r.signed && r.phone === '0612345678', `profile ${lang}: the right code signs in (${lang === 'fr' ? 'typed' : 'pasted'})`);
@@ -563,6 +563,40 @@ const SECTIONS = {
       await pg.screenshot({ path: `${OUT}v6-tabbar-${w}-${lang}.png`, clip: { x: 0, y: h - 110, width: w, height: 110 } });
       noErrors(logs, `tabbar ${w} ${lang}`);
     }
+  },
+
+  // Checkout: the round tick of each leaflet choice sits in the middle of its chip (a class name used twice once pushed it out)
+  'checkout-chips': async () => {
+    for (const lang of ['fr', 'ar']) {
+      const { pg, logs } = await opened({ width: 393, height: 851, scale: 1 });
+      await boot(pg, BASE + '?launch=0', { lang }); await sleep(2500);
+      await run(pg, `API.go('res', { kind: 'ok', k: 'para' }); setTimeout(() => SC.checkout('para'), 500);`); await sleep(1800);
+      const r = await run(pg, `return qa('#modal .lfc').map(c => { const a = c.getBoundingClientRect(), b = c.querySelector('.cbx, .tk')?.getBoundingClientRect(); return !!b && Math.abs((b.top + b.bottom) / 2 - (a.top + a.bottom) / 2) <= 2 && b.left >= a.left - 0.5 && b.right <= a.right + 0.5; });`);
+      check(r.length >= 3 && r.every(Boolean), `checkout-chips ${lang}: every tick sits in the middle of its chip (${JSON.stringify(r)})`);
+      noErrors(logs, `checkout-chips ${lang}`);
+    }
+  },
+
+  // Map panel: pulled up to full height, the list back at its top, a drag down on the list brings the panel down
+  'sheet-pull': async () => {
+    const { pg, logs } = await opened({ width: 393, height: 851, scale: 1 });
+    const cdp = await pg.target().createCDPSession();
+    await boot(pg, BASE + '?launch=0', { lang: 'fr' }); await sleep(2500);
+    await run(pg, `await M.locate(); API.tab('map');`); await sleep(3000);
+    const sheetTop = () => run(pg, `const s = q('.scr [data-sheet]'); return { top: Math.round(s.getBoundingClientRect().top), full: s.classList.contains('full'), st: s.querySelector('.mb').scrollTop };`);
+    // a swipe up on the panel: full height
+    await cdp.send('Input.synthesizeScrollGesture', { x: 196, y: 700, yDistance: -620, speed: 1400, gestureSourceType: 'touch' }); await sleep(900);
+    let r = await sheetTop();
+    check(r.full, `sheet-pull: a swipe up opens the panel to full height (${JSON.stringify(r)})`);
+    // the list scrolled down, then back to its top, then a drag down on the list
+    await cdp.send('Input.synthesizeScrollGesture', { x: 196, y: 600, yDistance: -300, speed: 1400, gestureSourceType: 'touch' }); await sleep(700);
+    await cdp.send('Input.synthesizeScrollGesture', { x: 196, y: 300, yDistance: 600, speed: 1400, gestureSourceType: 'touch' }); await sleep(700);
+    r = await sheetTop();
+    check(r.st === 0, `sheet-pull: the list is back at its top (${JSON.stringify(r)})`);
+    await cdp.send('Input.synthesizeScrollGesture', { x: 196, y: 300, yDistance: 420, speed: 1000, gestureSourceType: 'touch' }); await sleep(900);
+    r = await sheetTop();
+    check(!r.full && r.top > 300, `sheet-pull: a drag down on the list at its top brings the panel down (${JSON.stringify(r)})`);
+    noErrors(logs, 'sheet-pull');
   }
 };
 

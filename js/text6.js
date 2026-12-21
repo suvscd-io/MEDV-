@@ -191,4 +191,5 @@ export const T6 = {
   dgUnder27: ['Moins de 27 kg : ces comprimés ne conviennent pas. Demandez à un pharmacien une forme pour enfant.', 'Under 27 kg: these tablets are not suitable. Ask a pharmacist for a children’s form.', 'أقل من 27 كغ: هذه الأقراص غير مناسبة. اطلب من الصيدلي شكلاً خاصاً بالأطفال.'],
   dgNoWeight: ['Poids inconnu : choisissez la ligne ci-dessous, ou ajoutez le poids dans le profil.', 'Weight not known: choose the line below, or add the weight in the profile.', 'الوزن غير معروف: اختر السطر أدناه، أو أضف الوزن في الملف الشخصي.'],
   dgFromW: ['{n} kg, d’après le profil', '{n} kg, from the profile', '{n} كغ، حسب الملف الشخصي'],
+  yourDoses: ['Vos prises', 'Your doses', 'جرعاتك'],
 };

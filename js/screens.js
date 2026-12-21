@@ -409,9 +409,9 @@ export const SCR = {
       yes: { g: sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 40, 2.2), T: t('phYes'), L: t('okL'), b: `<button class="btn w" data-a="checkout" data-v="${k}">${t('continuePay', { p: money(x.price || 0) })}</button>` },
       advice: { g: crossIc(34), T: t('adviceT'), L: t('adviceL'), b: `<button class="btn w" data-a="phs">${t('phNearby')}</button><button class="btn w ghost" data-a="tab" data-v="home">${t('backHome')}</button>` }
     }[p.kind] || {};
-    if (p.kind === 'ok' || p.kind === 'yes') return { html: `${bar()}<div class="res ok">${okView(k, p)}<div class="grow"></div><div class="btns">${R.b}</div></div>` };
+    if (p.kind === 'ok' || p.kind === 'yes') return { html: `${bar()}<div class="res ok">${okView(k, p)}<div class="grow"></div><div class="btns">${R.b}</div></div>`, mount: barScroll };
     return { html: `${bar()}<div class="res reveal"><div class="glyph">${R.g || ''}</div><h1 class="ttl">${R.T}</h1><p class="lead">${R.L}</p>${R.X || ''}
-      ${R.sos ? `<p class="p" style="margin-top:14px">${t('sosL')}</p>` : ''}<div class="grow"></div><div class="btns">${R.b || ''}</div></div>` };
+      ${R.sos ? `<p class="p" style="margin-top:14px">${t('sosL')}</p>` : ''}<div class="grow"></div><div class="btns">${R.b || ''}</div></div>`, mount: barScroll };
   },
 
   /* Pharmacist call (demo: the person filming chooses the answer) */
@@ -526,11 +526,11 @@ export const SCR = {
 
   done: () => ({ html: `${bar()}<div class="res reveal"><div class="glyph" style="background:none">${heartBig()}</div>
       <h1 class="ttl">${t(night() ? 'doneT' : 'doneTday')}</h1><p class="lead">${t('doneL')}</p>${S.orders[0] ? leafletBlock(S.orders[0]) : ''}
-      ${S.orders[0] && DOSE[S.orders[0].k] ? `<div class="sec"><div class="list"><button class="row dgopen" data-a="push" data-v="dose" data-x='${JSON.stringify({ k: S.orders[0].k })}'><span class="ri dgri">${icon('clock', 20)}</span><span class="rt"><b>${t('dgOpen')}</b><span>${t('dgOpenL')}</span></span><span class="rr">${icon('chev', 18)}</span></button></div></div>` : ''}
+      ${S.orders[0] && DOSE[S.orders[0].k] ? `<div class="sec lfbox"><p class="k">${t('yourDoses')}</p><div class="list"><button class="row dgopen" data-a="push" data-v="dose" data-x='${JSON.stringify({ k: S.orders[0].k })}'><span class="ri dgri">${icon('clock', 20)}</span><span class="rt"><b>${t('dgOpen')}</b><span>${t('dgOpenL')}</span></span><span class="rr">${icon('chev', 18)}</span></button></div></div>` : ''}
       <div class="sec" style="margin-top:28px"><p class="k">${t('howWasIt')}</p><div class="rate">${['rate1', 'rate2', 'rate3'].map((r, i) => `<button class="${S.rate === i ? 'on' : ''}" data-rate="${i}">${t(r)}</button>`).join('')}</div></div>
       <div class="sec" style="margin-top:26px;padding:16px 18px;border-radius:20px;background:var(--fill)"><b>${t('worseT')}</b><p class="p" style="margin-top:4px">${t('worseL')}</p></div>
       <div class="grow"></div><div class="btns"><button class="btn w" data-a="tab" data-v="home">${t('backHome')}</button></div></div>`,
-    mount: el => el.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', () => { S.rate = +b.dataset.rate; save(); el.querySelectorAll('[data-rate]').forEach(x => x.classList.toggle('on', x === b)); API.haptic(8); })) }),
+    mount: el => { barScroll(el); el.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', () => { S.rate = +b.dataset.rate; save(); el.querySelectorAll('[data-rate]').forEach(x => x.classList.toggle('on', x === b)); API.haptic(8); })); } }),
 
   /* Night help: emergency numbers, where you are (only your real position), the nearest real pharmacies, when to see a doctor */
   help: () => {
@@ -595,11 +595,12 @@ export const SCR = {
   /* Search: understands brand names, Arabic and Darija; real voice search through the phone's speech service */
   search: p => {
     let stop = null;
-    return { html: `<div class="bar sbar" style="position:sticky"><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button>
+    return { html: `<div class="bar sbar" data-bar><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button>
         <label class="srch">${icon('search', 18, 2)}<input type="search" enterkeyhint="search" placeholder="${t('searchShort')}" value="${esc(p.q || '')}" aria-label="${t('searchPh2')}"></label>
         <button class="ib mic" data-voice aria-label="${t('voiceSearch')}" aria-pressed="false"${canListen() ? '' : ' hidden'}>${icon('mic', 19)}</button></div>
       <div data-res></div>`,
     mount: el => {
+      barScroll(el);
       const inp = el.querySelector('input'), out = el.querySelector('[data-res]'), sbar = el.querySelector('.sbar'), mic = el.querySelector('[data-voice]');
       const noRow = (k, sub) => `<button class="row" data-a="push" data-v="res" data-x='${JSON.stringify({ kind: 'no', k })}'><span class="ri">${icon('cross', 18)}</span><span class="rt"><b>${pname(k)}</b><span>${t(sub)}</span></span><span class="rr">${icon('chev', 18)}</span></button>`;
       let on = false;
@@ -1004,9 +1005,11 @@ function okView(k, p) {
 }
 
 /* ---------- Small pieces ---------- */
+// The top bar turns solid once something scrolls under it: at once, or after 40 px over a product picture
 function barScroll(el) {
   const b = el.querySelector('[data-bar]'); if (!b) return;
-  el.addEventListener('scroll', () => b.classList.toggle('solid', el.scrollTop > 40), { passive: true });
+  const at = el.querySelector('.phero') ? 40 : 4;
+  el.addEventListener('scroll', () => b.classList.toggle('solid', el.scrollTop > at), { passive: true });
 }
 const fmtLeft = ms => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 export function langSeg() { return seg('lang', [['fr', 'Français'], ['en', 'English'], ['ar', 'العربية']], S.lang); }

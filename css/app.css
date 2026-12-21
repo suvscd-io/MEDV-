@@ -3,7 +3,7 @@
   --ink: #0E1133; --red: #FF4658; --pink: #FFA6AC; --you: #4C5BFF; --open: #17A673;
   --bg: #FFFFFF; --bg2: #F7F6F3; --bg3: #EFEDE8; --tx: #0E1133; --tx2: rgba(14, 17, 51, .62); --tx3: rgba(14, 17, 51, .42);
   --line: rgba(14, 17, 51, .09); --line2: rgba(14, 17, 51, .16); --fill: rgba(14, 17, 51, .05); --fill2: rgba(14, 17, 51, .08);
-  --glass: rgba(255, 255, 255, .74); --glass2: rgba(255, 255, 255, .9); --glassline: rgba(255, 255, 255, .7);
+  --glass: rgba(255, 255, 255, .74); --glass2: rgba(255, 255, 255, .9); --glassline: rgba(255, 255, 255, .7); --tabbg: rgba(255, 255, 255, .88);
   --btn: #0E1133; --btntx: #FFFFFF; --shadow: 0 1px 2px rgba(14, 17, 51, .06), 0 10px 30px rgba(14, 17, 51, .12);
   --shadow2: 0 2px 6px rgba(14, 17, 51, .08), 0 24px 60px rgba(14, 17, 51, .18);
   --f: 'Readex Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -15,11 +15,11 @@
   --red: #FF5566; --pink: #FFB9BE; --you: #6B78FF;
   --bg: #07081A; --bg2: #0D0F26; --bg3: #14173A; --tx: #F3F4FA; --tx2: rgba(243, 244, 250, .64); --tx3: rgba(243, 244, 250, .42);
   --line: rgba(243, 244, 250, .1); --line2: rgba(243, 244, 250, .18); --fill: rgba(243, 244, 250, .06); --fill2: rgba(243, 244, 250, .1);
-  --glass: rgba(14, 17, 51, .66); --glass2: rgba(20, 23, 58, .92); --glassline: rgba(255, 255, 255, .1);
+  --glass: rgba(14, 17, 51, .66); --glass2: rgba(20, 23, 58, .92); --glassline: rgba(255, 255, 255, .1); --tabbg: rgba(18, 21, 55, .88);
   --btn: #F3F4FA; --btntx: #0E1133; --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .4); --shadow2: 0 2px 8px rgba(0, 0, 0, .4), 0 24px 70px rgba(0, 0, 0, .55);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: #E9E8E4; }
+html, body { margin: 0; height: 100%; background: #E9E8E4; overscroll-behavior: none; }
 body { font: 400 16px/1.5 var(--f); color: var(--tx); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow: hidden; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
 /* Like a native app: a long press on a control does not select its text or open a menu */
@@ -232,7 +232,7 @@ html.dk .ctr button { border-color: rgba(255, 255, 255, .2); }
 
 /* ---------- Tab bar: floating glass ---------- */
 .tabs { position: absolute; z-index: 40; left: 16px; right: 16px; bottom: calc(12px + var(--safe-b)); height: 64px; border-radius: 26px; display: grid; grid-template-columns: repeat(4, 1fr);
-  background: var(--glass); backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8); box-shadow: 0 0 0 1px var(--glassline), var(--shadow);
+  background: var(--tabbg); backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8); box-shadow: 0 0 0 1px var(--glassline), var(--shadow);
   transition: transform .55s var(--out), opacity .35s; view-transition-name: tabs; }
 .tabs.hide { transform: translateY(130%); opacity: 0; pointer-events: none; }
 .tabs button { position: relative; z-index: 1; display: grid; place-items: center; align-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: var(--tx3); transition: color .25s; }
@@ -1146,13 +1146,13 @@ html.map-sketch .fab[data-a=pitch] { display: none; }
 .demob .num { display: inline-block; color: var(--tx); font-size: 17px; font-weight: 600; letter-spacing: .06em; unicode-bidi: isolate; }
 .demob.pop { animation: dpop .5s var(--spring); }
 @keyframes dpop { 40% { transform: scale(1.02); } }
-.cbx { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 26px; direction: ltr; }
-.cbx input { width: 100%; min-width: 0; height: 60px; border: 0; border-radius: 16px; background: var(--fill); font: inherit; font-size: 26px; font-weight: 600; text-align: center; color: var(--tx); outline: none; caret-color: var(--tx); font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow .2s, background .2s; }
-.cbx input:focus { box-shadow: inset 0 0 0 2px var(--tx); background: var(--bg); }
-.cbx.shake { animation: cshake .42s var(--out); }
+.otp { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 26px; direction: ltr; }
+.otp input { width: 100%; min-width: 0; height: 60px; border: 0; border-radius: 16px; background: var(--fill); font: inherit; font-size: 26px; font-weight: 600; text-align: center; color: var(--tx); outline: none; caret-color: var(--tx); font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow .2s, background .2s; }
+.otp input:focus { box-shadow: inset 0 0 0 2px var(--tx); background: var(--bg); }
+.otp.shake { animation: cshake .42s var(--out); }
 @keyframes cshake { 20% { transform: translateX(-8px); } 45% { transform: translateX(7px); } 70% { transform: translateX(-4px); } }
 .silinks { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 10px; }
-@media (max-width: 370px) { .cbx { gap: 6px; } .cbx input { height: 54px; font-size: 23px; border-radius: 14px; } .mename { font-size: 27px; } }
+@media (max-width: 370px) { .otp { gap: 6px; } .otp input { height: 54px; font-size: 23px; border-radius: 14px; } .mename { font-size: 27px; } }
 
 /* What the profile says (health information): ink, never red */
 .hflag { margin-top: 22px; padding: 16px 18px 18px; border-radius: 22px; background: var(--fill); }
@@ -1173,4 +1173,8 @@ html.map-sketch .fab[data-a=pitch] { display: none; }
 .ans .al { display: grid; gap: 3px; }
 .ans .al small { font-size: 13px; font-weight: 400; color: var(--tx2); letter-spacing: 0; }
 .ans button.pick .al small { color: inherit; opacity: .75; }
+/* The search bar stays on top of the results: never see-through */
+.bar.sbar { background: var(--bg); }
+.bar.sbar.solid { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.bar.sbar .ib { background: var(--fill); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 

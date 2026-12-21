@@ -92,5 +92,9 @@ Symptom words in Darija (Arabic and Latin letters): fever سخانة, سخوني
 flu الكريب; nose نيف; belly or stomach الكرش, kerch; bowels المصارن; back الضهر, dhar; tired عيان, العيا, 3yan.
 The full lists, with French, English and Arabic, are `SYMW` in `js/find.js`.
 
+Pain in general: "mal", "douleur", "pain", "ache", وجع, ألم and the Darija كيضرني (kaydarni, "it hurts me"), typed alone, show the four
+kinds of pain the machine helps with (head and fever, nose and throat, stomach, back); the next word narrows it ("mal au v" finds the stomach).
+The list is `PAIN` in `js/find.js`.
+
 Voice search uses the phone's own speech service (in Chrome on Android, Google's). MEDV never receives the voice, only the text,
 which stays on the phone. The app says so before the first use.

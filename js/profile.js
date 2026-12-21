@@ -248,12 +248,12 @@ export const signinScreen = (p = {}) => {
     return { cls: 'siscr', html: `${bar()}
       <div class="in reveal si"><h1 class="ttl">${t('codeT')}</h1><p class="lead">${t('codeFor', { n: `<bdi dir="ltr">${fmtPhone(p.phone)}</bdi>` })}</p>
         <div class="demob" role="note">${icon('info', 18)}<span>${t('smsDemo')} <b class="num" dir="ltr">${codeTxt()}</b></span></div>
-        <div class="cbx" dir="ltr" role="group" aria-label="${t('codeT')}">${[0, 1, 2, 3, 4, 5].map(i => `<input inputmode="numeric" maxlength="6" autocomplete="${i ? 'off' : 'one-time-code'}" aria-label="${t('codeDigit', { i: i + 1 })}">`).join('')}</div>
+        <div class="otp" dir="ltr" role="group" aria-label="${t('codeT')}">${[0, 1, 2, 3, 4, 5].map(i => `<input inputmode="numeric" maxlength="6" autocomplete="${i ? 'off' : 'one-time-code'}" aria-label="${t('codeDigit', { i: i + 1 })}">`).join('')}</div>
         <p class="fine cerr" hidden role="alert">${t('codeBad')}</p>
         <div class="silinks"><button class="link" data-newcode>${t('codeNew')}</button><button class="link" data-a="back">${t('codeChange')}</button></div>
         <div class="btns sibtm"><button class="btn w ghost" data-guest>${t('siGuest')}</button></div></div>`,
     mount: el => {
-      const bx = [...el.querySelectorAll('.cbx input')], cbx = el.querySelector('.cbx'), err = el.querySelector('.cerr');
+      const bx = [...el.querySelectorAll('.otp input')], otp = el.querySelector('.otp'), err = el.querySelector('.cerr');
       const fill = (from, d) => d.split('').forEach((c, j) => { if (bx[from + j]) bx[from + j].value = c; });
       const check = () => {
         const v = bx.map(x => x.value).join('');
@@ -265,7 +265,7 @@ export const signinScreen = (p = {}) => {
           API.tab('me');
         } else {
           err.hidden = false; API.haptic(30);
-          cbx.classList.remove('shake'); void cbx.offsetWidth; cbx.classList.add('shake');
+          otp.classList.remove('shake'); void otp.offsetWidth; otp.classList.add('shake');
           bx.forEach(x => { x.value = ''; }); bx[0].focus();
         }
       };

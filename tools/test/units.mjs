@@ -24,6 +24,15 @@ const SECTIONS = {
     check(find('xyz').prods.length === 0 && find('xyz').syms.length === 0 && find('xyz').no.length === 0, `find('xyz') is empty (got ${JSON.stringify(find('xyz'))})`);
     check(find('').prods.length === 0 && find('   ').syms.length === 0, "find('') is empty");
     check(find('de la').prods.length === 0, 'find: little words alone match nothing');
+    // Pain words alone ("mal", "douleur", "وجع"): the four kinds of pain, while the person is still typing
+    const PAIN4 = ['head', 'nose', 'stomach', 'back'];
+    for (const q of ['mal', 'mal de', 'Mal à', 'douleur', 'pain', 'وجع', 'كيضرني'])
+      check(JSON.stringify(find(q).syms) === JSON.stringify(PAIN4), `find('${q}').syms is the four kinds of pain (got ${JSON.stringify(find(q).syms)})`);
+    check(has(find('mal').prods, 'para') && has(find('mal').prods, 'patch'), 'find: "mal" shows paracetamol and the back patch');
+    check(JSON.stringify(find('mal de g').syms) === JSON.stringify(['nose']), `find('mal de g'): one letter after "mal de" already finds the throat (got ${JSON.stringify(find('mal de g').syms)})`);
+    check(!has(find('mal de g').prods, 'gel'), 'find: "mal de g" does not show hand gel');
+    check(find('mal de tête').syms[0] === 'head' && find('mal au dos').syms[0] === 'back' && find('وجع راس').syms[0] === 'head', 'find: "mal de tête", "mal au dos", "وجع راس" still go to the right place');
+    check(find('g').syms.length === 0 && find('g').prods.length === 0, 'find: one letter alone matches nothing');
     const r = find('kerch');
     check(has(r.prods, 'antacid'), `find: a symptom brings its products (kerch gives ${JSON.stringify(r.prods)})`);
     check(find('doliprane').prods[0] === 'para', 'find: the product named comes first');
