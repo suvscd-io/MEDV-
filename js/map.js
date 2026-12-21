@@ -5,8 +5,12 @@
 import { MAPD } from './mapdata.js';
 import { heart } from './kit.js';
 import { DEMO as IS_DEMO } from './mode.js';
+import { REAL_MACHINES } from './machines.js';
 
-export const YOU = MAPD.you, PLACES = MAPD.places, PHARMA = MAPD.pharmacies, REGION = MAPD.region;
+// The real app shows only the real machines (js/machines.js); the demo shows its example machines
+const real = () => Object.fromEntries(REAL_MACHINES.filter(m => m && m.id && isFinite(m.lon) && isFinite(m.lat))
+  .map(m => [m.id, { ...m, kind: 'm', street: m.street || { fr: '', ar: '' }, area: m.area || null, sells: m.sells || [], pay: m.pay || ['card', 'cash'] }]));
+export const YOU = MAPD.you, PLACES = IS_DEMO ? MAPD.places : real(), PHARMA = MAPD.pharmacies, REGION = MAPD.region;
 const IDS = Object.keys(PLACES);
 export const MACHINES = IDS.filter(k => PLACES[k].kind === 'm');
 // The towns drawn in full detail (see tools/map5/areas.py). Town names are place names, in French and Arabic.
@@ -75,13 +79,28 @@ function refresh(quiet) {
 }
 const notify = () => subs.forEach(f => { try { f(); } catch (e) { console.warn(e); } });
 refresh(true);
+/** A real pharmacy as a destination (walking route, live walk, arrival), kept in PLACES under its own id. Never a machine. */
+export function dest(id) {
+  if (PLACES[id]) return PLACES[id];
+  const x = PHARMA.find(q => q.id === id); if (!x) return null;
+  PLACES[id] = { kind: 'p', lon: x.lon, lat: x.lat, name: x.name, street: { fr: x.addr || x.name, ar: null }, area: null };
+  refresh(true);
+  return PLACES[id];
+}
 /** Places of these ids, nearest first (in data order while the position is not known). On the flat fallback sketch, only the places it draws. */
 export const nearest = (ids, n = 99) => ids.filter(id => !sk || DEMO[id]).sort((a, b) => (PLACES[a].m ?? 0) - (PLACES[b].m ?? 0)).slice(0, n);
 /** The town (id in TOWNS) a place belongs to: the nearest town centre */
 export const townOf = id => { const ll = placeLL(id); let best = TOWNS[0], bd = Infinity; for (const w of TOWNS) { const d = meters(ll, w.c); if (d < bd) { bd = d; best = w; } } return best.id; };
 export const machinesIn = town => MACHINES.filter(id => townOf(id) === town);
 /** The machine the home screen leads to */
-export const heroId = () => pos.live ? nearest(MACHINES, 1)[0] : 'a';
+export const heroId = () => {
+  if (IS_DEMO) return pos.live ? nearest(MACHINES, 1)[0] : 'a';
+  // The real app: a real machine within walking distance, else the nearest real pharmacy
+  if (!pos.ll) return null;
+  const m = nearest(MACHINES, 1)[0];
+  if (m && !PLACES[m].far) return m;
+  return PHARMA[0] ? dest(PHARMA[0].id) && PHARMA[0].id : m ?? null;
+};
 
 /* ---------- Tiles and glyphs: packed files read with fetch (works offline and in sandboxed frames) ---------- */
 // The claude.ai preview serves only text and media files, so its copy (tools/build_preview.py) ships these

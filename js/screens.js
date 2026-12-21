@@ -10,6 +10,7 @@ import qrcode from '../vendor/qrcode.js';
 import { SYM, find } from './find.js';
 import { canListen, listen, VOICE_LANG } from './voice.js';
 import { flags, preAnswer, flowQs } from './health.js';
+import { DEMO } from './mode.js';
 
 const { PLACES, PHARMA, MACHINES, TOWNS } = M;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -23,7 +24,11 @@ const line = id => dist(Math.round(PLACES[id].line / 100) * 100);
 const walkTxt = id => PLACES[id].far ? line(id) : `${PLACES[id].walk} ${t('min')} ${t('walkMin')}`;
 const hhmm = d => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-MA' : lang === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }).format(d);
 const eta = min => hhmm(new Date(Date.now() + min * 60000));
-const tag = (k = 'example') => `<span class="tag">${t(k)}</span>`;
+const tag = (k = 'example') => !DEMO && k === 'example' ? '' : `<span class="tag">${t(k)}</span>`;
+// The name of a destination: a real pharmacy, or a machine on its street
+const destName = id => PLACES[id]?.kind === 'p' ? `<bdi>${esc(PLACES[id].name)}</bdi>` : `${t('machineT')}, ${street(id)}`;
+// The partner pharmacy of a real machine (js/machines.js)
+const phOf = id => PLACES[id]?.pharmacy ? `<bdi>${esc(PLACES[id].pharmacy)}</bdi>` : '';
 const bar = (title = '', right = '<span style="width:44px"></span>') => `<div class="bar" data-bar><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button><span class="bt">${title}</span>${right}</div>`;
 
 /* ---------- Line icons drawn for v4 ---------- */
@@ -57,7 +62,7 @@ const prodCard = k => `<button class="pc" data-a="product" data-v="${k}"><span c
 const machRow = id => {
   const p = PLACES[id];
   const tm = p.m == null ? `<span class="rr">${icon('chev', 18)}</span>` : p.far ? `<span class="tm"><b class="num" style="font-size:17px">${line(id)}</b></span>` : `<span class="tm"><b class="num">${p.walk}</b><span>${t('min')}</span></span>`;
-  return `<button class="row" data-a="place" data-v="${id}"><span class="ri">${heart(22)}</span><span class="rt"><b>${t('machineT')} ${tag()}</b><span>${where(id)}</span></span>${tm}</button>`;
+  return `<button class="row" data-a="place" data-v="${id}"><span class="ri">${heart(22)}</span><span class="rt"><b>${t('machineT')} ${tag()}</b><span>${DEMO ? where(id) : [phOf(id), where(id)].filter(Boolean).join(lang === 'ar' ? '، ' : ', ')}</span></span>${tm}</button>`;
 };
 const stockLv = n => n >= 8 ? 3 : n >= 3 ? 2 : n > 0 ? 1 : 0;
 // Boxes left in a machine: the example stock, minus boxes held for someone (30 minutes) or already taken
@@ -572,7 +577,7 @@ export const SCR = {
   /* Map: real streets, real pharmacies, example machines */
   map: p => ({ tab: 'map', cls: 'clear mapscr', map: 'explore', html: `
       <div class="mapui"><button class="msearch" data-a="push" data-v="search">${icon('search', 20, 2)}<span>${t('mSearch')}</span></button>
-        <div class="chips" role="group">${[['all', 'fAll'], ['mach', 'fMach'], ['ph', 'fPharm']].map(([v, k]) => `<button data-f="${v}" class="${(p.f || 'all') === v ? 'on' : ''}">${t(k)}</button>`).join('')}</div>
+        <div class="chips" role="group"${MACHINES.length ? '' : ' hidden'}>${[['all', 'fAll'], ['mach', 'fMach'], ['ph', 'fPharm']].map(([v, k]) => `<button data-f="${v}" class="${(p.f || 'all') === v ? 'on' : ''}">${t(k)}</button>`).join('')}</div>
         <div class="fabs"><button class="fab" data-a="locate" aria-label="${t('locate')}">${icon('target', 21)}</button><button class="fab" data-a="pitch" aria-label="${t('view3d')}">3D</button><button class="fab" data-a="north" aria-label="${t('compass')}"><svg class="needle" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 15.5 12h-7z" fill="var(--red)"/><path d="M12 21 8.5 12h7z" fill="currentColor" opacity=".35"/></svg></button></div>
         <span class="credit" data-cr>© OpenStreetMap, Overture</span></div>
       <div class="msheet" data-sheet><div class="mh"><div class="grab"></div></div><div class="mb"></div></div>`,
@@ -771,7 +776,7 @@ function leafletBlock(o) {
 
 /* ---------- Map screen controller ---------- */
 function statsHtml(id) {
-  const x = PLACES[id], open = `<div><b>${t('openNow')}</b><span>${night() ? t('open24') : t('day')}</span></div>`;
+  const x = PLACES[id], open = DEMO ? `<div><b>${t('openNow')}</b><span>${night() ? t('open24') : t('day')}</span></div>` : x.hours === '24h' ? `<div><b>${t('h24')}</b><span>${t('hoursL')}</span></div>` : '';
   if (x.m == null) { const w = TOWNS.find(q => q.id === M.townOf(id)); return `<div class="stats" data-stats style="grid-template-columns:1fr 1fr"><div><b>${esc(lang === 'ar' ? w.ar : w.fr)}</b><span>${t('townL')}</span></div>${open}</div>`; }
   return x.far ? `<div class="stats" data-stats style="grid-template-columns:1fr 1fr"><div><b class="num">${line(id)}</b><span>${t('lineL')}</span></div>${open}</div>`
     : `<div class="stats" data-stats><div><b class="num">${x.walk} ${t('min')}</b><span>${t('walkMin')}</span></div><div><b class="num">${dist(x.m)}</b><span>${t('distL')}</span></div>${open}</div>`;
@@ -835,37 +840,43 @@ function mapScreen(el, p) {
         <div class="list" style="margin-top:6px">${ms.map(machRow).join('')}
         ${f === 'all' || f === 'ph' ? ph.map(x => `<button class="row" data-ph="${x.id}"><span class="ri">${crossIc(16)}</span><span class="rt"><b>${esc(x.name)}</b><span>${t('realPh')}, ${t('notPartner').toLowerCase()}</span></span>${x.m == null ? `<span class="rr">${icon('chev', 18)}</span>` : `<span class="tm"><b class="num" style="font-size:17px">${dist(x.m)}</b></span>`}</button>`).join('') : ''}</div>
         ${M.isSketch() ? '' : `<div class="in towns"><h3 class="h2" style="font-size:19px">${t('regionT')}</h3><div class="tw">${towns.map(([id, n]) => `<button data-town="${id}">${n}</button>`).join('')}</div><p class="fine">${t('regionL')}</p></div>`}
-        <div class="in" style="margin-top:14px"><p class="fine">${t('exampleNote')} ${t('phDataL')}</p></div>`;
+        <div class="in" style="margin-top:14px"><p class="fine">${DEMO ? `${t('exampleNote')} ` : ''}${t('phDataL')}</p></div>`;
     },
     place: v => {
       const id = v.id, x = PLACES[id], gm = M.gmaps(x.lat, x.lon, x.far ? 'driving' : 'walking');
-      const prods = Object.keys(P).filter(k => P[k].stock && (stockOf(k, id) > 0 || heldHere(k, id)));
-      return `<div class="in"><div class="pl-h"><div style="min-width:0"><p class="k">${tag()}</p><h2 class="ttl m" style="margin-top:8px">${t('machineT')}</h2><p class="p" style="margin-top:4px">${where(id)}</p></div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
+      // A real machine lists what its pharmacist chose (no live stock yet); the demo, its example stock
+      const prods = DEMO ? Object.keys(P).filter(k => P[k].stock && (stockOf(k, id) > 0 || heldHere(k, id))) : x.sells.filter(k => P[k]);
+      return `<div class="in"><div class="pl-h"><div style="min-width:0"><p class="k">${DEMO ? tag() : phOf(id)}</p><h2 class="ttl m" style="margin-top:8px">${t('machineT')}</h2><p class="p" style="margin-top:4px">${where(id)}</p></div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
         ${statsHtml(id)}
         ${x.far ? `<p class="p" style="margin-top:16px"><b style="color:var(--tx)">${t('farT')}.</b> ${t('farL', { d: line(id) })}</p><div class="btns" style="margin-top:14px"><a class="btn" href="${gm}" target="_blank" rel="noopener">${t('gmapsGo')}${icon('ext', 16)}</a></div>`
         : x.m == null ? `<div class="btns two" style="margin-top:18px"><button class="btn" data-askroute="${id}">${icon('walk', 18, 2)}${t('directions')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div><p class="fine" style="margin-top:10px">${t('posRouteL')}</p>`
         : `<div class="btns two" style="margin-top:18px"><button class="btn" data-route="${id}">${icon('walk', 18, 2)}${t('directions')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div>`}
         ${`<div style="margin-top:26px"><div class="mshh"><p class="k">${t('inThisMachine')}</p><button class="link" data-a="push" data-v="mach" data-x="${id}">${t('seeAll')}</button></div><div class="thumbs" style="margin-top:12px">${prods.slice(0, 8).map(k => `<button data-a="product" data-v="${k}"><span class="tb">${thumb(k)}</span>${pname(k)}<em class="num">${t('inStock', { n: stockOf(k, id) })}</em>${heldHere(k, id) ? `<em class="mine">${t('holdT')}</em>` : ''}</button>`).join('')}</div></div>
-           <div class="list" style="margin:14px 0 0">${[['lock', 'inPharmacy'], ['clock', 'cooled'], ['card', 'cashless']].map(([ic, k]) => `<div class="row" style="min-height:52px"><span class="ri" style="background:none">${icon(ic, 20)}</span><span class="rt"><b style="font-size:15.5px">${t(k)}</b></span></div>`).join('')}</div>
-           <p class="fine">${t('exampleNote')}</p>`}</div>`;
+           ${DEMO ? `<div class="list" style="margin:14px 0 0">${[['lock', 'inPharmacy'], ['clock', 'cooled'], ['card', 'cashless']].map(([ic, k]) => `<div class="row" style="min-height:52px"><span class="ri" style="background:none">${icon(ic, 20)}</span><span class="rt"><b style="font-size:15.5px">${t(k)}</b></span></div>`).join('')}</div>
+           <p class="fine">${t('exampleNote')}</p>` : ''}`}</div>`;
     },
     ph: v => {
-      const x = PHARMA.find(q => q.id === v.id);
+      const x = PHARMA.find(q => q.id === v.id), d = M.dest(v.id), gm = M.gmaps(x.lat, x.lon, d.far ? 'driving' : 'walking');
+      const st = d.m == null ? '' : d.far ? `<div><b class="num">${line(v.id)}</b><span>${t('lineL')}</span></div>` : `<div><b class="num">${d.walk} ${t('min')}</b><span>${t('walkMin')}</span></div><div><b class="num">${dist(d.m)}</b><span>${t('distL')}</span></div>`;
       return `<div class="in"><div class="pl-h"><div style="min-width:0"><p class="k">${t('realPh')}</p><h2 class="ttl m" style="margin-top:6px">${esc(x.name)}</h2>${x.addr ? `<p class="p" style="margin-top:4px"><bdi>${esc(x.addr)}</bdi></p>` : ''}</div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
-        <div class="stats" style="grid-template-columns:1fr 1fr">${x.m == null ? '' : `<div><b class="num">${dist(x.m)}</b><span>${t('lineL')}</span></div>`}<div><b>${t('openData')}</b><span>${t('notPartner')}</span></div></div>
-        <div class="btns" style="margin-top:18px"><a class="btn" href="${M.gmaps(x.lat, x.lon)}" target="_blank" rel="noopener">${t('openGmaps')}${icon('ext', 16)}</a></div>
+        <div class="stats" style="grid-template-columns:repeat(${d.m == null ? 1 : d.far ? 2 : 3},1fr)">${st}<div><b>${t('openData')}</b><span>${t('notPartner')}</span></div></div>
+        ${d.far ? `<p class="p" style="margin-top:16px"><b style="color:var(--tx)">${t('farT')}.</b> ${t('farL', { d: line(v.id) })}</p><div class="btns" style="margin-top:14px"><a class="btn" href="${gm}" target="_blank" rel="noopener">${t('gmapsGo')}${icon('ext', 16)}</a></div>`
+        : d.m == null ? `<div class="btns two" style="margin-top:18px"><button class="btn" data-askroute="${v.id}">${icon('walk', 18, 2)}${t('directions')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div><p class="fine" style="margin-top:10px">${t('posRouteL')}</p>`
+        : `<div class="btns two" style="margin-top:18px"><button class="btn" data-route="${v.id}">${icon('walk', 18, 2)}${t('directions')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div>`}
         <p class="p" style="margin-top:18px">${t('phSheetL')}</p><p class="fine" style="margin-top:10px">${t('phDataL')}</p></div>`;
     },
     route: v => {
       // In the presentation the example walk is a simulation, and its button says so
       const id = v.id, x = PLACES[id], gm = M.gmaps(x.lat, x.lon), demo = M.example() && !M.isLive();
-      return `<div class="in"><div class="pl-h"><div><p class="k">${t('machineT')}, ${street(id)}</p><div class="big num" style="margin-top:8px">${x.walk}<small>${t('min')} ${t('walkMin')}</small></div><p class="p" style="margin-top:6px">${dist(x.m)}, ${t('arriveAt', { t: eta(x.walk) })}</p></div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
+      return `<div class="in"><div class="pl-h"><div><p class="k">${destName(id)}</p><div class="big num" style="margin-top:8px">${x.walk}<small>${t('min')} ${t('walkMin')}</small></div><p class="p" style="margin-top:6px">${dist(x.m)}, ${t('arriveAt', { t: eta(x.walk) })}</p></div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
         <div class="btns two" style="margin-top:18px"><button class="btn" data-nav="${id}"${demo ? ` data-sim="${id}"` : ''}>${t(demo ? 'simulate' : 'startWalk')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div>
         ${M.example() && M.isLive() ? `<button class="link simlink" data-sim="${id}">${t('simulate')}</button>` : ''}
         <p class="k" style="margin-top:26px">${t('stepsT')}</p><div class="steps">${stepRows(id)}</div><p class="fine" style="margin-top:10px">${t('routeNote')}</p></div>`;
     },
     nav: v => `<div class="in navbot"><div><div class="big num" data-nl>${PLACES[v.id].walk}<small>${t('min')}</small></div><p class="p" data-nd>${dist(PLACES[v.id].m)}</p></div><button class="btn sm" data-endnav>${t('endNav')}</button></div>`,
     arrived: v => {
+      if (PLACES[v.id]?.kind === 'p') return `<div class="in"><p class="k">${destName(v.id)}</p><h2 class="ttl m" style="margin-top:6px">${t('arrivedT')}</h2><p class="p" style="margin-top:6px">${t('arrivedPhL')}</p>
+        <div class="btns" style="margin-top:18px"><button class="btn w ghost" data-close>${t('close')}</button></div></div>`;
       const o = activeOrder(), mine = o && o.mach === v.id;
       return `<div class="in"><p class="k">${t('machineT')}, ${street(v.id)}</p><h2 class="ttl m" style="margin-top:6px">${t('arrivedT')}</h2><p class="p" style="margin-top:6px">${t('arrivedL')}</p>
         <div class="btns" style="margin-top:18px">${mine ? `<button class="btn w" data-a="push" data-v="code">${t('openMyDoor')}</button>` : `<button class="btn w" data-place="${v.id}">${t('seeProducts')}</button>`}<button class="btn w ghost" data-close>${t('close')}</button></div></div>`;
@@ -874,18 +885,22 @@ function mapScreen(el, p) {
   DET.ph = DET.place; DET.arrived = () => [Math.max(220, peekTo('.btns', 22))];
   const openPlace = (kind, id) => {
     API.haptic(6);
-    if (kind === 'pharmacy') { const x = PHARMA.find(q => q.id === id); show({ v: 'ph', id }, 0); M.camera({ center: [x.lon, x.lat], zoom: 17, pitch: 56 }, { duration: 1100, padding: lastPad }); return; }
+    if (kind === 'pharmacy') {
+      const x = PHARMA.find(q => q.id === id), d = M.dest(id); show({ v: 'ph', id }, 0); M.camera({ center: [x.lon, x.lat], zoom: 17, pitch: 56 }, { duration: 1100, padding: lastPad });
+      if (d.est && !d.far) M.ensureRoute(id); // the sheet updates itself (M.onHere)
+      return;
+    }
     M.clearRoute(); show({ v: 'place', id }, 1); M.camera(M.CAM.place(id), { duration: 1200, padding: lastPad });
     // From your real position the walk is first estimated, then measured on the streets
     if (PLACES[id].est && !PLACES[id].far) M.ensureRoute(id); // the sheet updates itself (M.onHere)
   };
   let routeTok = 0;
   const openRoute = async id => {
-    const x = PLACES[id], tok = ++routeTok;
-    if (x.far || x.m == null) return openPlace('machine', id);
+    const x = M.dest(id), tok = ++routeTok, kind = x.kind === 'p' ? 'pharmacy' : 'machine', pv = x.kind === 'p' ? 'ph' : 'place';
+    if (x.far || x.m == null) return openPlace(kind, id);
     // A rough fix: wait up to FIX_WAIT for a precise one before drawing, and say so
     if (M.isLive() && M.accuracy() > M.GOOD_ACC) {
-      if (view.v !== 'place' || view.id !== id) openPlace('machine', id);
+      if (view.v !== pv || view.id !== id) openPlace(kind, id);
       const go = mb.querySelector('[data-route]');
       if (go) { go.disabled = true; go.innerHTML = `<span class="sp" aria-hidden="true"></span>${t('directions')}`; go.parentElement.insertAdjacentHTML('afterend', `<p class="fine" role="status" style="margin-top:10px">${t('posImproving')}</p>`); }
       const good = await M.waitGood();
@@ -896,7 +911,7 @@ function mapScreen(el, p) {
       const slow = setTimeout(() => API.toast(t('routing')), 300);
       const q = await M.ensureRoute(id); clearTimeout(slow);
       if (tok !== routeTok || !el.isConnected) return;
-      if (!q) { API.toast(t('routeNone')); return openPlace('machine', id); }
+      if (!q) { API.toast(t('routeNone')); return openPlace(kind, id); }
     }
     show({ v: 'route', id }, 1); M.select(id);
     M.fitRoute(id, lastPad); M.showRoute(id, { delay: 500 });
@@ -915,7 +930,7 @@ function mapScreen(el, p) {
       if (st.step !== last) {
         last = st.step; const s = st.step === -1 ? null : x.steps[st.step];
         top.querySelector('.ar').innerHTML = sv(s ? TURN[s.t || 'S'] || TURN.S : TURN.end, 30, 2.2);
-        top.querySelector('[data-s]').textContent = s ? stepText(s, id, true) : t('stepArrive');
+        top.querySelector('[data-s]').textContent = s ? stepText(s, id, true) : t(x.kind === 'p' ? 'stepArrivePh' : 'stepArrive');
         API.haptic(8);
       }
       top.querySelector('[data-d]').textContent = dist(Math.max(0, Math.round(st.toNext / 10) * 10));
@@ -969,7 +984,7 @@ function mapScreen(el, p) {
   API.screenBack = {
     can: () => view.v !== 'list',
     go: () => {
-      if (view.v === 'route' && PLACES[view.id]) return openPlace('machine', view.id);
+      if (view.v === 'route' && PLACES[view.id]) return openPlace(PLACES[view.id].kind === 'p' ? 'pharmacy' : 'machine', view.id);
       M.stopNav(); M.clearRoute(); show({ v: 'list', f: view.f || 'all' }, 0); M.camera(M.CAM.explore(), { duration: 1000 });
     }
   };
@@ -993,7 +1008,7 @@ function stepText(s, id, short) {
 function stepRows(id) {
   const x = PLACES[id];
   return x.steps.map(s => `<div class="row"><span class="ri">${sv(TURN[s.t || 'go'] || TURN.S, 22, 2)}</span><span class="rt"><b style="font-size:15.5px">${stepText(s, id)}</b></span><span class="rr num">${dist(s.m)}</span></div>`).join('')
-    + `<div class="row"><span class="ri">${sv(TURN.end, 22, 2)}</span><span class="rt"><b style="font-size:15.5px">${t('stepArrive')}</b></span></div>`;
+    + `<div class="row"><span class="ri">${sv(TURN.end, 22, 2)}</span><span class="rt"><b style="font-size:15.5px">${t(x.kind === 'p' ? 'stepArrivePh' : 'stepArrive')}</b></span></div>`;
 }
 
 /* ---------- "You can take it": a seal, what was checked, and the box waiting in the machine ---------- */

@@ -1186,3 +1186,14 @@ html.map-sketch .fab[data-a=pitch] { display: none; }
 /* Voice search example in the desktop presentation: says it is an example */
 .vdemo { display: flex; align-items: flex-start; gap: 10px; margin: 4px var(--pad) 0; padding: 12px 14px; border-radius: 16px; background: var(--fill); font-size: 13.5px; line-height: 1.4; color: var(--tx2); }
 .vdemo svg { flex: none; margin-top: 1px; color: var(--tx); }
+
+/* The real app: the MEDV machines that are coming (none is installed yet), on Home and Discover */
+.coming { position: relative; margin-top: 26px; padding: 22px 22px 24px; border-radius: 26px; background: #0E1133; color: #fff; overflow: hidden; isolation: isolate; }
+.coming::before { content: ''; position: absolute; z-index: -1; inset-inline-end: -60px; top: -70px; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 85, 102, .34), transparent); }
+.coming .ch { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 18px; border-radius: 16px; background: rgba(255, 255, 255, .08); }
+.coming .k { color: #FFB9BE; }
+.coming .h2 { margin-top: 6px; color: #fff; }
+.coming .p { margin-top: 8px; color: rgba(255, 255, 255, .7); }
+[data-theme=dark] .coming { background: #14173A; box-shadow: inset 0 0 0 1px rgba(243, 244, 250, .08); }
+.disc > .in:has(.coming) { margin-top: 6px; }
+.mapui .chips[hidden] { display: none; } /* no machine yet: no filter */

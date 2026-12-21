@@ -4,6 +4,8 @@ import { setLang, t, isRTL, dist } from './i18n.js';
 import * as M from './map.js';
 import { SCR, checkout, qrSvg, langSeg, doseOf } from './screens.js';
 import { discover, askPosition } from './discover.js';
+import { homeReal } from './homereal.js';
+import { DEMO } from './mode.js';
 import { machPage } from './machpage.js';
 import { codeView } from './codeview.js';
 import { meScreen, signinScreen, healthScreen } from './profile.js';
@@ -40,7 +42,8 @@ API.canInstall = () => !!deferredInstall;
 /* ---------- Version 6 screens ---------- */
 // On a phone, Home is Discover until the real position is known (the desktop presentation always has its example position)
 const home0 = SCR.home;
-SCR.home = p => M.known() ? home0(p) : discover(p);
+// Home: the map once the real position is known, Discover before. The real app has its own Home (js/homereal.js).
+SCR.home = p => M.known() ? (DEMO ? home0(p) : homeReal(p)) : discover(p);
 SCR.discover = discover;
 SCR.mach = machPage;
 SCR.code = codeView;

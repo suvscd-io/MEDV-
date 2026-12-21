@@ -74,7 +74,7 @@ const SECTIONS = {
     let { browser, pg, logs } = await opened({ width: 390, height: 844, scale: 1 });
     await boot(pg, BASE + '?launch=0'); await sleep(3500);
     await run(pg, `API.tab('map');`); await sleep(2500);
-    let r = await run(pg, `return { n: M.MACHINES.length, mk: qa('.mk-m').length, rows: qa('.msheet [data-place]').length, chip: !!q('[data-f=mach]') };`);
+    let r = await run(pg, `return { n: M.MACHINES.length, mk: qa('.mk-m').length, rows: qa('.msheet [data-a=place]').length, chip: (q('[data-f=mach]')?.getBoundingClientRect().width || 0) > 0 };`);
     check(r.n === 0 && !r.mk && !r.rows && !r.chip, `machines: no machine, marker, row or filter while the real list is empty (${JSON.stringify(r)})`);
     noErrors(logs, 'machines none');
     await browser.close();
@@ -86,7 +86,7 @@ const SECTIONS = {
     pg.on('request', q => q.url().split('?')[0].endsWith('/js/machines.js') ? q.respond({ status: 200, contentType: 'text/javascript', body: ONE }) : q.continue());
     await boot(pg, BASE + '?launch=0'); await sleep(3500);
     await run(pg, `API.tab('map');`); await sleep(2500);
-    r = await run(pg, `return { n: M.MACHINES.join(), mk: qa('.mk-m').length, rows: qa('.msheet [data-place=casa-1]').length, chip: !!q('[data-f=mach]') };`);
+    r = await run(pg, `return { n: M.MACHINES.join(), mk: qa('.mk-m').length, rows: qa('.msheet [data-a=place][data-v=casa-1]').length, chip: (q('[data-f=mach]')?.getBoundingClientRect().width || 0) > 0 };`);
     check(r.n === 'casa-1' && r.mk === 1 && r.rows >= 1 && r.chip, `machines: the real machine has its marker, row and filter (${JSON.stringify(r)})`);
     await run(pg, `API.go('mach', { x: 'casa-1' });`); await sleep(1500);
     r = await run(pg, `const s = qa('.scr').at(-1).innerText; return { ph: s.includes('Pharmacie Test'), bad: (s.match(arg) || [null])[0] };`, banned.source);
@@ -125,6 +125,42 @@ const SECTIONS = {
     check(r.open && !r.go && r.gm && r.line, `walk-pharmacy: a far pharmacy gives the straight line and Google Maps by car (${JSON.stringify(r)})`);
     noErrors(logs, 'walk-pharmacy');
     await browser.close();
+  },
+
+  // Home is true today: the nearest real pharmacy and its walk, the machines that are coming; Discover before the position
+  home: async () => {
+    for (const [lang, theme] of [['fr', 'light'], ['en', 'light'], ['ar', 'dark']]) {
+      const { browser, pg, logs } = await opened({ width: 390, height: 844, scale: 1 });
+      await boot(pg, BASE + '?launch=0', { lang, theme }); await sleep(4500);
+      let r = await run(pg, `const s = qa('.scr').at(-1), ph = M.PHARMA[0], near = q('.scr .near')?.innerText || '';
+        return { disc: !!q('.scr.dscr'), hero: M.heroId() === ph.id, title: q('.hero-t .ttl')?.textContent || '', want: I.t('rHeroPh', { d: '' }).trim().split(' ')[0],
+          name: near.includes(ph.name), mach: near.includes(I.t('machineT')), go: !!q('.scr .near [data-a=route][data-v="' + ph.id + '"]'),
+          coming: vis(q('.scr .coming')), sym: qa('.scr .sym button').length, rail: qa('.scr .rail .pc').length, help: !!q('.scr .sheet-top [data-v=help]'), dir: document.documentElement.dir };`);
+      check(!r.disc && r.hero && r.title.includes(r.want), `home ${lang}: Home leads to the nearest real pharmacy (${JSON.stringify(r)})`);
+      check(r.name && !r.mach && r.go, `home ${lang}: the nearest pharmacy, its name and Directions, no machine (${JSON.stringify(r)})`);
+      check(r.coming && r.sym > 3 && r.rail > 3 && r.help, `home ${lang}: the machines to come, symptoms, medicines, Night help (${JSON.stringify(r)})`);
+      check(r.dir === (lang === 'ar' ? 'rtl' : 'ltr'), `home ${lang}: direction ${r.dir}`);
+      await pg.screenshot({ path: OUT + `r5-home-${lang}-${theme}.png` });
+      await run(pg, `q('.scr').scrollTo(0, 900);`); await sleep(900);
+      await pg.screenshot({ path: OUT + `r5-home2-${lang}-${theme}.png` });
+      if (lang === 'fr') {
+        await run(pg, `q('.scr').scrollTo(0, 0);`); await sleep(500);
+        await pg.click('.scr .near [data-a=route]'); await sleep(4000);
+        r = await run(pg, `return { tab: q('.scr.mapscr') ? 'map' : 'other', nav: !!q('.msheet [data-nav]') };`);
+        check(r.tab === 'map' && r.nav, `home: Directions opens the live walk to the pharmacy (${JSON.stringify(r)})`);
+      }
+      noErrors(logs, `home ${lang}`);
+      await browser.close();
+      // No position: Discover with the towns and their real pharmacies, no distance
+      const d = await opened({ width: 390, height: 844, scale: 1, gps: false });
+      await boot(d.pg, BASE + '?launch=0', { lang, theme }); await sleep(3000);
+      r = await run(d.pg, `const tw = qa('.scr .dtw button'); return { disc: !!q('.scr.dscr'), towns: tw.length, sum: tw.reduce((a, b) => a + +b.querySelector('b').textContent, 0), all: M.PHARMA.length,
+        dist: /\\d\\s?(m|km|min)\\b/.test(q('.scr .dhero').innerText), coming: vis(q('.scr .coming')), go: q('.scr [data-a=askpos]')?.textContent.trim() === I.t('rDiscGo') };`);
+      check(r.disc && r.towns >= 6 && r.sum === r.all && !r.dist && r.coming && r.go, `home ${lang}: Discover before the position, towns with their pharmacies (${JSON.stringify(r)})`);
+      await d.pg.screenshot({ path: OUT + `r5-disc-${lang}-${theme}.png` });
+      noErrors(d.logs, `discover ${lang}`);
+      await d.browser.close();
+    }
   }
 };
 
