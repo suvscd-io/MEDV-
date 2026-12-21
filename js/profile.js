@@ -2,7 +2,7 @@
 // Everything stays on this phone (localStorage) and the screens say so. No SMS is sent: the code shows in a demo banner.
 import { t, lang } from './i18n.js';
 import { icon, logo } from './kit.js';
-import { S, save, forgetMe, exportData, API } from './state.js';
+import { S, save, forgetMe, dropDoses, exportData, API } from './state.js';
 import { esc, bar, barScroll, seg, langSeg, crossIc } from './screens.js';
 import { ALLERGIES, ILLS, algKey, illKey, ageOf } from './health.js';
 
@@ -159,7 +159,7 @@ function famSheet(id, done) {
       if (i >= 0) S.family[i] = item; else S.family.push(item);
       save(); API.closeModal(); API.haptic(10); API.toast(t('hSaved')); done();
     };
-    card.querySelector('[data-fdel]')?.addEventListener('click', () => { S.family = S.family.filter(x => x.id !== f.id); save(); API.closeModal(); done(); });
+    card.querySelector('[data-fdel]')?.addEventListener('click', () => { S.family = S.family.filter(x => x.id !== f.id); dropDoses(f.id); save(); API.closeModal(); done(); });
   });
 }
 

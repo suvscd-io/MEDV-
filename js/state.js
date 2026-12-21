@@ -13,13 +13,25 @@ S.me = Object.assign(ME(), saved.me); S.health = Object.assign(HEALTH(), saved.h
 for (const o of S.orders || []) if (!o.pin) Object.assign(o, { pin: String(100000 + Math.floor(Math.random() * 900000)), lane: 'A1', pay: 'app', paid: true });
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode or sandbox: keep in memory */ } };
 export const resetState = () => { const l = S.lang; for (const k of Object.keys(S)) delete S[k]; Object.assign(S, DEF(), { onb: true, lang: l }); save(); };
-// Sign out and delete: the account, health information, family and email go; boxes and settings stay
-export const forgetMe = () => { S.me = ME(); S.health = HEALTH(); S.family = []; S.email = ''; save(); };
+// Sign out and delete: the account, health information (with the doses logged in the Dose guard), family and email go; boxes and settings stay
+export const forgetMe = () => { S.me = ME(); S.health = HEALTH(); S.family = []; S.email = ''; delete S.dose; save(); };
+// A family member deleted: their doses go with them
+export const dropDoses = id => {
+  for (const g of Object.values(S.dose || {})) {
+    if (g.by) delete g.by[id];
+    if (g.bands) delete g.bands[id];
+    if (g.fam === id) { g.fam = 'me'; g.log = g.by?.me || []; g.who = g.bands?.me || g.who; g.wait = 0; }
+  }
+};
+// The doses of each person (me, or a family id), per product, as dates
+const dosesOut = () => Object.fromEntries(Object.entries(S.dose || {}).map(([k, g]) => [k,
+  Object.fromEntries(Object.entries({ ...(g.by || {}), [g.fam || 'me']: g.log || [] }).map(([id, l]) => [id, l.map(([ts, n]) => ({ at: new Date(ts).toISOString(), n }))]))]));
 // "Download my data": everything the app keeps about the person, as JSON. No box code or PIN (they open a machine).
 export const exportData = () => JSON.stringify({
   app: 'MEDV demo', made: new Date().toISOString(), me: S.me, email: S.email, health: S.health, family: S.family,
   settings: { lang: S.lang, theme: S.theme, pay: S.pay, lfMail: S.lfMail, lfPaper: S.lfPaper, sound: S.sound, haptic: S.haptic, voiceOk: S.voiceOk },
-  boxes: (S.orders || []).map(o => ({ product: o.k, machine: o.mach, at: new Date(o.at).toISOString(), pay: o.pay, status: o.status }))
+  boxes: (S.orders || []).map(o => ({ product: o.k, machine: o.mach, at: new Date(o.at).toISOString(), pay: o.pay, status: o.status })),
+  doses: dosesOut()
 });
 export const night = () => S.scen !== 'day';
 export const activeOrder = () => S.orders.find(o => o.status !== 'done' && o.until > Date.now()) || null;

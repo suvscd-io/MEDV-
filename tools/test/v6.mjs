@@ -618,6 +618,46 @@ const SECTIONS = {
       check(r !== null && r >= 32, `safe-top ${lang}: the profile starts below the status bar (top ${r})`);
       noErrors(logs, `safe-top ${lang}`);
     }
+  },
+
+  // Final review: each person keeps their own weight band (a person with no weight starts on the most careful one),
+  // and the dose log is health information: exported with it, deleted with it, and with a family member
+  'dose-person': async () => {
+    const { browser, pg, logs } = await opened({});
+    await boot(pg, BASE); await sleep(2500);
+    await run(pg, `S.health.weight = 72; S.family = [{ id: 'f3', name: 'Sara', rel: 'other', birth: 1990 }, { id: 'f4', name: 'Omar', rel: 'child', birth: 2015, weight: 33 }]; save(); API.go('dose', { k: 'para' });`); await sleep(1300);
+    await run(pg, `q('.scr [data-dfam=me]').click();`); await sleep(600);
+    let r = await run(pg, `return SC.doseOf('para').who.id;`);
+    check(r === 'a50', `dose-person: my 72 kg gives the adult band (${r})`);
+    await run(pg, `q('.scr [data-dfam=f3]').click();`); await sleep(600);
+    r = await run(pg, `return { who: SC.doseOf('para').who.id, on: q('.scr .dg-who .on')?.dataset.who };`);
+    check(r.who === 'k27' && r.on === 'k27', `dose-person: a person with no weight starts on the most careful band, not mine (${JSON.stringify(r)})`);
+    await run(pg, `q('.scr .dg-who [data-who=k41]').click();`); await sleep(600);
+    await run(pg, `q('.scr [data-dfam=me]').click();`); await sleep(600);
+    await run(pg, `q('.scr [data-dfam=f3]').click();`); await sleep(600);
+    r = await run(pg, `return SC.doseOf('para').who.id;`);
+    check(r === 'k41', `dose-person: the band chosen for Sara is kept for her (${r})`);
+    await run(pg, `q('.scr [data-took]').click();`); await sleep(600);
+    await run(pg, `q('.scr [data-dfam=f4]').click();`); await sleep(600);
+    await run(pg, `q('.scr [data-took]').click();`); await sleep(600);
+    await run(pg, `q('.scr [data-dfam=me]').click();`); await sleep(600);
+    await run(pg, `q('.scr [data-took]').click();`); await sleep(600);
+    await run(pg, `q('.scr [data-dfam=f3]').click();`); await sleep(600);
+    r = await run(pg, `const st = await import('/js/state.js'); const x = JSON.parse(st.exportData()); return { d: x.doses, wait: S.dose.para.wait, next: SC.doseOf('para').next };`);
+    const n = id => r.d?.para?.[id]?.length || 0;
+    check(n('me') === 1 && n('f3') === 1 && n('f4') === 1, `dose-person: "download my data" has each person's doses (${JSON.stringify(r.d)})`);
+    check(Math.abs(r.wait - r.next) < 1000, `dose-person: the next-dose reminder follows the person shown (${r.wait} vs ${r.next})`);
+    // Deleting a family member deletes their doses
+    await run(pg, `API.tab('me');`); await sleep(1200);
+    await run(pg, `q('.scr [data-fam=f4]').click();`); await sleep(700);
+    await run(pg, `q('#modal [data-fdel]').click();`); await sleep(700);
+    r = await run(pg, `const g = S.dose.para; return { by: Object.keys(g.by || {}), fam: g.fam, saved: JSON.stringify(JSON.parse(localStorage.getItem('medv4')).dose || {}) };`);
+    check(!r.by.includes('f4') && r.fam !== 'f4' && !r.saved.includes('f4'), `dose-person: deleting Omar deletes his doses (${JSON.stringify(r)})`);
+    // Sign out and delete my information: the doses go too, the boxes and settings stay
+    r = await run(pg, `const st = await import('/js/state.js'); st.forgetMe(); const s = JSON.parse(localStorage.getItem('medv4')); return { dose: s.dose, lang: s.lang };`);
+    check(!r.dose || !Object.keys(r.dose).length, `dose-person: "delete my information" deletes the dose log (${JSON.stringify(r.dose)})`);
+    noErrors(logs, 'dose-person');
+    await browser.close();
   }
 };
 

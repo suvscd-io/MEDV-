@@ -157,9 +157,12 @@ function doseWire(el, k) {
     box.querySelectorAll('[data-who]').forEach(b => { b.onclick = () => { const st = doseOf(k); st.g.who = b.dataset.who; save(); API.haptic(6); draw(); }; });
     // Another person: their own doses, and the band from their weight
     box.querySelectorAll('[data-dfam]').forEach(b => { b.onclick = () => {
-      const g = doseOf(k).g, id = b.dataset.dfam, f = famOf(id), band = f?.weight && bandOf(f.weight);
-      g.by = g.by || {}; g.by[g.fam || 'me'] = g.log; g.fam = id; g.log = g.by[id] || [];
-      if (band) g.who = band;
+      const g = doseOf(k).g, id = b.dataset.dfam, f = famOf(id), band = f?.weight && bandOf(f.weight), cur = g.fam || 'me';
+      g.by = g.by || {}; g.bands = g.bands || {}; g.by[cur] = g.log; g.bands[cur] = g.who;
+      g.fam = id; g.log = g.by[id] || [];
+      // The band from their weight, else the one chosen for them before; with neither, mine is the first line and anyone else's the most careful one
+      g.who = band || g.bands[id] || (id === 'me' ? DOSE[k].who[0].id : DOSE[k].who.at(-1).id);
+      const nx = doseOf(k); g.wait = nx.ok ? 0 : nx.next; // the next-dose reminder follows the person shown
       save(); API.haptic(6); draw();
     }; });
     box.querySelector('[data-undo]')?.addEventListener('click', () => { const st = doseOf(k); st.g.log.pop(); st.g.wait = 0; save(); API.haptic(6); draw(); });
