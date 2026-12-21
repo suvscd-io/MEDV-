@@ -4,12 +4,21 @@ import puppeteer from 'puppeteer-core';
 import fs from 'fs';
 const GUESS = { linux: '/usr/bin/google-chrome', darwin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', win32: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' };
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
-export async function open({ width = 390, height = 844, scale = 2, args = [] } = {}) {
+export const YOU = [-7.635047, 33.584135]; // the example point (Maârif), MAPD.you
+const ORIGIN = 'http://localhost:8000';
+/** Fake GPS: allow the position for the test server and put the phone at ll ([lon, lat]) with this accuracy in metres */
+export async function gps(pg, ll = YOU, acc = 12) {
+  await pg.browser().defaultBrowserContext().overridePermissions(ORIGIN, ['geolocation']);
+  await pg.setGeolocation({ longitude: ll[0], latitude: ll[1], accuracy: acc });
+}
+// gps: a [lon, lat] to start with the position allowed there, or false (default) to leave the permission unset
+export async function open({ width = 390, height = 844, scale = 2, args = [], gps: at = false } = {}) {
   const exe = process.env.CHROME || GUESS[process.platform];
   if (!exe || !fs.existsSync(exe)) throw new Error('Chrome not found: set CHROME=/path/to/chrome');
   // swiftshader flags give WebGL (the 3D map) in headless Chrome on machines without a GPU
   const browser = await puppeteer.launch({ executablePath: exe, headless: 'new', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...args] });
   const pg = await browser.newPage();
+  if (at) await gps(pg, at);
   await pg.setViewport({ width, height, deviceScaleFactor: scale, isMobile: width < 900, hasTouch: width < 900 });
   const logs = [];
   pg.on('console', m => { const t = m.text(); if (['error', 'warn', 'warning'].includes(m.type()) && !/GPU stall|GL Driver|ReadPixels|sw\.js/.test(t)) logs.push(m.type() + ': ' + t.slice(0, 300)); });

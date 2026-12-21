@@ -4,12 +4,14 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 const root = fileURLToPath(new URL('../../js/', import.meta.url));
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-const src = fs.readFileSync(root + 'i18n.js', 'utf8') + '\n' + fs.readFileSync(root + 'text.js', 'utf8');
+const src = ['i18n.js', 'text.js', 'text6.js'].map(f => fs.readFileSync(root + f, 'utf8')).join('\n');
 // collect dictionary keys with 3 values
 const dict = {};
 for (const m of src.matchAll(/^\s*([A-Za-z0-9_]+):\s*\[(.*)\],?\s*$/gm)) dict[m[1]] = m[2];
 const used = new Set();
-for (const f of ['app.js', 'screens.js', 'kit.js', 'map.js']) {
+// every app file that shows text (not the data files)
+const SKIP = new Set(['mapdata.js', 'leaflets.js', 'photos.js', 'sketch.js', 'i18n.js', 'text.js', 'text6.js']);
+for (const f of fs.readdirSync(root).filter(f => f.endsWith('.js') && !SKIP.has(f))) {
   const s = fs.readFileSync(root + f, 'utf8');
   for (const m of s.matchAll(/\bt\(\s*'([A-Za-z0-9_]+)'/g)) used.add(m[1]);
   for (const m of s.matchAll(/\bt\(\s*"([A-Za-z0-9_]+)"/g)) used.add(m[1]);

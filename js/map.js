@@ -31,10 +31,15 @@ export const placeLL = id => PLACES[id] ? [PLACES[id].lon, PLACES[id].lat] : nul
 export const gmaps = (lat, lon, mode = 'walking') => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=${mode}`;
 export const inRegion = ll => ll[0] >= REGION[0] - 0.02 && ll[0] <= REGION[2] + 0.02 && ll[1] >= REGION[1] - 0.02 && ll[1] <= REGION[3] + 0.02;
 
-/* ---------- Where you are: the example position, or your real position (it stays on this phone) ---------- */
+/* ---------- Where you are ----------
+   On a phone the app uses only your real position, and only after you agree; until then there is no position at all
+   (no dot, no distance, no route). Your position stays on this phone: MEDV never sends it anywhere.
+   The desktop presentation (900 px and wider, used for filming) starts at the example point, labelled as such. */
 const FAR = 3000; // straight line in metres: past this, the app offers Google Maps instead of a walk
-const pos = { ll: YOU.slice(), live: false, acc: 0, hd: null, watch: 0, last: null };
-export const here = () => pos.ll, isLive = () => pos.live, accuracy = () => pos.acc;
+export const GOOD_ACC = 60, FIX_WAIT = 10000; // a route waits up to FIX_WAIT ms for a fix this precise (metres)
+export const presenting = () => innerWidth >= 900;
+const pos = { ll: presenting() ? YOU.slice() : null, live: false, acc: 0, hd: null, watch: 0, last: null };
+export const here = () => pos.ll, known = () => !!pos.ll, isLive = () => pos.live, accuracy = () => pos.live ? pos.acc : 0;
 const subs = new Set();
 /** Called when the position changes enough to change distances (or when it switches between example and real) */
 export const onHere = f => { subs.add(f); return () => subs.delete(f); };
@@ -50,19 +55,23 @@ function prepRoute(p) {
 function refresh(quiet) {
   const h = pos.ll;
   for (const [id, p] of Object.entries(PLACES)) {
+    if (!h) { Object.assign(p, { line: null, far: false, m: null, walk: null, est: false, route: null, steps: [], from: null, acc: null, len: 0 }); continue; }
     const line = meters(h, [p.lon, p.lat]), d0 = DEMO[id];
     p.line = line; p.far = line > FAR;
     if (!pos.live && d0) { Object.assign(p, d0, { est: false, from: 'demo' }); prepRoute(p); continue; }
     p.m = Math.round(line * 1.3 / 10) * 10; p.walk = Math.max(1, Math.ceil(p.m / 75)); p.est = true;
     p.route = null; p.steps = []; p.from = null; p.acc = null; p.len = 0;
   }
-  for (const x of PHARMA) x.m = Math.round(meters(h, [x.lon, x.lat]) / 10) * 10;
-  PHARMA.sort((a, b) => a.m - b.m);
+  for (const x of PHARMA) x.m = h ? Math.round(meters(h, [x.lon, x.lat]) / 10) * 10 : null;
+  if (h) PHARMA.sort((a, b) => a.m - b.m);
   if (!quiet) { relabel(); subs.forEach(f => { try { f(); } catch (e) { console.warn(e); } }); }
 }
 refresh(true);
-/** Places of these ids, nearest first. On the flat fallback sketch, only the places it draws. */
-export const nearest = (ids, n = 99) => ids.filter(id => !sk || DEMO[id]).sort((a, b) => PLACES[a].m - PLACES[b].m).slice(0, n);
+/** Places of these ids, nearest first (in data order while the position is not known). On the flat fallback sketch, only the places it draws. */
+export const nearest = (ids, n = 99) => ids.filter(id => !sk || DEMO[id]).sort((a, b) => (PLACES[a].m ?? 0) - (PLACES[b].m ?? 0)).slice(0, n);
+/** The town (id in TOWNS) a place belongs to: the nearest town centre */
+export const townOf = id => { const ll = placeLL(id); let best = TOWNS[0], bd = Infinity; for (const w of TOWNS) { const d = meters(ll, w.c); if (d < bd) { bd = d; best = w; } } return best.id; };
+export const machinesIn = town => MACHINES.filter(id => townOf(id) === town);
 /** The machine the home screen leads to */
 export const heroId = () => pos.live ? nearest(MACHINES, 1)[0] : 'a';
 
@@ -309,7 +318,7 @@ function placeEl(id) {
   return b;
 }
 function addMarkers() {
-  mk.you = new (ML().Marker)({ element: youEl(), pitchAlignment: 'map', rotationAlignment: 'map' }).setLngLat(pos.ll).addTo(map);
+  drawYou();
   for (const id of [...MACHINES, ...DUTIES]) mk[id] = new (ML().Marker)({ element: placeEl(id), anchor: 'bottom' }).setLngLat(placeLL(id)).addTo(map);
   relabel(); zoomClass();
 }
@@ -335,12 +344,12 @@ export async function initSketch(container, o = {}) {
   try {
     const { makeSketch } = await import('./sketch.js');
     sk = makeSketch(container, {
-      you: YOU, pharma: PHARMA.filter(x => meters(YOU, [x.lon, x.lat]) < 4000), ids: Object.keys(DEMO), theme: cur.theme, camera: o.camera || CAM.hero(),
+      you: YOU, hideYou: !presenting(), pharma: PHARMA.filter(x => meters(YOU, [x.lon, x.lat]) < 4000), ids: Object.keys(DEMO), theme: cur.theme, camera: o.camera || CAM.hero(),
       youEl, placeEl, placeLL, route: id => PLACES[id].route, place: id => PLACES[id],
       onPick: pk => onPick(pk), onRotate: o.onRotate
     });
     document.documentElement.classList.add('map-sketch');
-    if (pos.live) useDemo(); else relabel();
+    if (pos.live) useDemo(); else relabel(); // the flat sketch draws only the example area: no real position there
     o.onReady?.();
   } catch (e) { console.warn('map sketch unavailable', e); }
 }
@@ -404,13 +413,14 @@ export const CAM = {
   /* Right-to-left: mirror the picture so the machine sits on the side away from the title */
   hero: () => {
     const h = pos.ll, id = heroId(), a = placeLL(id);
+    if (!h) return CAM.town('casablanca');
     if (!a || PLACES[id].far) return CAM.you();
     const th = bearing(h, a), b = cur.lang === 'ar' ? ((2 * th + 28 + 540) % 360) - 180 : -28, d = meters(h, a);
     return { center: mid(h, a), zoom: Math.min(16.05, 16.05 - Math.log2(Math.max(1, d / 330))), pitch: tilt(62), bearing: b };
   },
-  explore: () => pos.live ? { center: pos.ll, zoom: 15.2, pitch: tilt(50), bearing: -14 } : { center: [YOU[0] + 0.0009, YOU[1] + 0.0002], zoom: 15.35, pitch: tilt(50), bearing: -14 },
+  explore: () => pos.live ? { center: pos.ll, zoom: 15.2, pitch: tilt(50), bearing: -14 } : pos.ll ? { center: [YOU[0] + 0.0009, YOU[1] + 0.0002], zoom: 15.35, pitch: tilt(50), bearing: -14 } : CAM.town('casablanca'),
   place: id => ({ center: placeLL(id), zoom: 16.9, pitch: tilt(58), bearing: -18 }),
-  you: () => ({ center: pos.ll, zoom: pos.acc > 150 ? 15.2 : 16.4, pitch: tilt(52), bearing: -14 }),
+  you: () => pos.ll ? { center: pos.ll, zoom: pos.acc > 150 ? 15.2 : 16.4, pitch: tilt(52), bearing: -14 } : CAM.town('casablanca'),
   town: id => { const tw = TOWNS.find(x => x.id === id) || TOWNS[0]; return { center: tw.c, zoom: tw.z, pitch: tilt(40), bearing: 0 }; },
   /* The whole Casablanca-Settat region, fitted to the screen */
   region: () => {
@@ -477,7 +487,7 @@ export function fitRoute(id, sheetPad) {
   if (sheetPad) map.jumpTo({ padding: sheetPad });
   const c = PLACES[id].route; if (!c) return;
   const b = new (ML().LngLatBounds)(c[0], c[0]);
-  c.forEach(p => b.extend(p)); b.extend(pos.ll);
+  c.forEach(p => b.extend(p)); if (pos.ll) b.extend(pos.ll);
   const cam = map.cameraForBounds(b, { padding: { top: 36, bottom: 36, left: 40, right: 40 }, bearing: -12, maxZoom: 17.4 });
   if (cam) map.flyTo({ center: cam.center, zoom: cam.zoom - 0.15, pitch: tilt(44), bearing: -12, duration: reduced() ? 0 : 1500, essential: true, curve: 1.2 });
 }
@@ -584,7 +594,7 @@ export function startNav(id, cb = () => {}, o = {}) {
 export function stopNav() {
   if (sk) return sk.stopNav();
   navRun?.stop(); navRun = null; map?.getContainer().classList.remove('navving');
-  if (mk.you) { mk.you.setLngLat(pos.ll); mk.you.setRotation(pos.live && pos.hd != null ? pos.hd : 0); mk.you.getElement().classList.remove('nav'); }
+  if (mk.you && pos.ll) { mk.you.setLngLat(pos.ll); mk.you.setRotation(pos.live && pos.hd != null ? pos.hd : 0); mk.you.getElement().classList.remove('nav'); }
   if (walkedP) { walkedP = 0; paintRoute(); }
 }
 
@@ -597,6 +607,10 @@ function circle(ll, r) {
   return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [c] } };
 }
 function drawYou() {
+  sk?.showYou?.(!!pos.ll && presenting());
+  // the "you" marker exists only while a position is known
+  if (map && pos.ll && !mk.you) mk.you = new (ML().Marker)({ element: youEl(), pitchAlignment: 'map', rotationAlignment: 'map' }).setLngLat(pos.ll).addTo(map);
+  if (mk.you && !pos.ll) { mk.you.remove(); mk.you = null; }
   accData = pos.live && pos.acc > 8 ? circle(pos.ll, Math.min(pos.acc, 2000)) : { type: 'FeatureCollection', features: [] };
   map?.getSource('acc')?.setData(accData);
   if (mk.you && (!navRun || navRun.live)) { mk.you.setLngLat(pos.ll); if (!navRun) mk.you.setRotation(pos.live && pos.hd != null ? pos.hd : 0); }
@@ -610,7 +624,7 @@ function compass() {
   if ('ondeviceorientationabsolute' in window) addEventListener('deviceorientationabsolute', e => { if (e.alpha != null) set(360 - e.alpha); });
   else addEventListener('deviceorientation', e => { if (e.webkitCompassHeading != null) set(e.webkitCompassHeading); });
 }
-/** Ask for the real position. Resolves with 'live', 'outside' (not in the region), 'denied', 'none' (no position) or 'sketch' */
+/** Ask for the real position. Resolves with 'live', 'outside' (real position kept, but not in the region), 'denied', 'none' (no position) or 'sketch' */
 export function locate() {
   if (sk) return Promise.resolve('sketch');
   if (!navigator.geolocation) return Promise.resolve('none');
@@ -619,14 +633,11 @@ export function locate() {
     let first = true;
     const ok = g => {
       const ll = [g.coords.longitude, g.coords.latitude];
-      if (first) {
-        first = false;
-        if (!inRegion(ll)) { stopWatch(); res('outside'); return; }
-      }
       const moved = !pos.live || !pos.last || meters(pos.last, ll) > 30;
       pos.ll = ll; pos.acc = g.coords.accuracy || 0;
       if (g.coords.heading != null && !isNaN(g.coords.heading) && (g.coords.speed || 0) > 0.6) pos.hd = g.coords.heading;
-      if (!pos.live) { pos.live = true; res('live'); }
+      if (!pos.live) pos.live = true;
+      if (first) { first = false; res(inRegion(ll) ? 'live' : 'outside'); }
       if (moved && !navRun) { pos.last = ll; refresh(); }
       drawYou(); fixSubs.forEach(f => f());
     };
@@ -636,11 +647,34 @@ export function locate() {
   });
 }
 function stopWatch() { if (pos.watch) navigator.geolocation.clearWatch(pos.watch); pos.watch = 0; }
-/** Back to the example position (the one used in the videos) */
+/** Back to the example position (the one used in the videos). Only in the desktop presentation: on a phone it forgets the position. */
 export function useDemo() {
+  if (!presenting()) return forget();
   stopWatch(); stopNav();
   Object.assign(pos, { ll: YOU.slice(), live: false, acc: 0, hd: null, last: null });
   drawYou(); refresh();
+}
+/** No position at all: no dot, no distance, no route */
+export function forget() {
+  stopWatch(); stopNav();
+  Object.assign(pos, { ll: null, live: false, acc: 0, hd: null, last: null });
+  drawYou(); refresh();
+}
+/** If the phone already allowed the position for this app, start following it without asking again */
+export async function autoLocate() {
+  if (sk || pos.live || !navigator.geolocation || !navigator.permissions) return false;
+  const st = await navigator.permissions.query({ name: 'geolocation' }).catch(() => null);
+  if (st?.state !== 'granted') return false;
+  locate(); return true;
+}
+/** Resolves true as soon as the position is precise enough for a walking route, false after ms */
+export function waitGood(ms = FIX_WAIT) {
+  if (pos.live && pos.acc <= GOOD_ACC) return Promise.resolve(true);
+  return new Promise(res => {
+    const done = v => { off(); clearTimeout(tm); res(v); };
+    const off = onFix(() => { if (pos.live && pos.acc <= GOOD_ACC) done(true); });
+    const tm = setTimeout(() => done(false), ms);
+  });
 }
 
 /* ---------- Walking routes on the phone: MEDV's walking network of the detail towns (map/w) ---------- */
@@ -751,7 +785,7 @@ async function walkRoute(a, b) {
 }
 /** A walking route to a place from where you are. Resolves with the place, or null when it is too far or outside the detail towns. */
 export async function ensureRoute(id) {
-  const p = PLACES[id]; if (!p) return null;
+  const p = PLACES[id]; if (!p || !pos.ll) return null;
   if (p.route && (p.from === 'demo' ? !pos.live : p.from && meters(p.from, pos.ll) < 25)) return p;
   if (p.far || sk) return null;
   const from = pos.ll.slice(), r = await walkRoute(from, [p.lon, p.lat]).catch(e => { console.warn('route', e); return null; });

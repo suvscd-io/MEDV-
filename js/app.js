@@ -332,7 +332,7 @@ function start() {
   const mapOpts = () => ({
     theme: S.theme === 'dark' || (S.theme === 'auto' && night()) ? 'dark' : 'light', lang: S.lang, camera: M.CAM.hero(),
     label: (id, long) => {
-      const p = M.PLACES[id], far = p.far ? dist(Math.round(p.line / 100) * 100) : `${p.walk} ${t('min')}`;
+      const p = M.PLACES[id], far = p.m == null ? t('example') : p.far ? dist(Math.round(p.line / 100) * 100) : `${p.walk} ${t('min')}`;
       return long ? `${t(M.DUTIES.includes(id) ? 'dutyT' : 'machineT')}, ${far}` : M.DUTIES.includes(id) ? t('example') : far;
     },
     onPick: pk => API.onMapPick?.(pk),

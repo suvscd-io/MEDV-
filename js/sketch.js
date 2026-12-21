@@ -38,6 +38,7 @@ export function makeSketch(container, o) {
     addMk(b, [ph.lon, ph.lat], 'c');
   }
   const you = addMk(o.youEl(), Y, 'c');
+  if (o.hideYou) you.elm.style.display = 'none';
   const places = {};
   for (const id of o.ids) places[id] = addMk(o.placeEl(id), o.placeLL(id), 'b');
 
@@ -167,5 +168,6 @@ export function makeSketch(container, o) {
   const c0 = o.camera; cam = { p: xy(c0.center), z: c0.zoom, b: c0.bearing || 0 }; draw();
   new ResizeObserver(() => api.resize()).observe(container);
   requestAnimationFrame(() => wrap.classList.add('on'));
+  api.showYou = v => { you.elm.style.display = v ? '' : 'none'; };
   return api;
 }
