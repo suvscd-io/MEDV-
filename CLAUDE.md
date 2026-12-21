@@ -1,15 +1,18 @@
-# MEDV demo app: guide for whoever changes the code
+# MEDV app and demo: guide for whoever changes the code
 
 Read this file and README.md before changing anything.
 
 ## What this is
 
-A clickable demo of the MEDV customer app, made for the Hult Prize videos and pitch deck.
-MEDV puts a medicine vending machine inside partner pharmacies in the Casablanca-Settat region, so simple
+The MEDV customer app. MEDV puts a medicine vending machine inside partner pharmacies in the Casablanca-Settat region, so simple
 non-prescription medicines can still be bought at night when the pharmacy is closed. The pharmacy owns the stock
 and the sale; MEDV rents the machine and the app.
 
-It is a demo: no real payment, no real machine, no partner pharmacy, no real sale.
+One code, two addresses (`DEMO` in `js/mode.js`, set by `window.MEDV_DEMO` in `demo/index.html`):
+- `/` is the **real app**: installable, for the Play Store (`docs/play-store.md`). Only real things: no example position, machine,
+  stock, sale, account or "demo" word. Machines come only from `js/machines.js` (empty until the first is installed, `docs/machines.md`).
+- `/demo/` is the **buying demo** for the Hult Prize videos and jury: example machines, payment, code, lift, journeys on a computer.
+  No real payment, no real machine, no partner pharmacy, no real sale. Not installable; saves under its own key (`medv4-demo`).
 
 - Installable web app (PWA), Android first. Hosted with GitHub Pages from this repository, branch `main`, folder `/` (root).
   Live link once Pages is switched on: https://suvscd-io.github.io/MEDV-/
@@ -19,28 +22,34 @@ It is a demo: no real payment, no real machine, no partner pharmacy, no real sal
 
 ```bash
 python3 -m http.server 8000          # from the repository root, then open http://localhost:8000/
-python3 tools/build_sw.py            # after EVERY change: rewrites sw.js (offline file list + version). Commit sw.js too.
+python3 tools/build_sw.py            # after EVERY change: rewrites sw.js (offline file list + version) and demo/index.html. Commit both.
 npm i --no-save puppeteer-core       # once, for the tests (needs Google Chrome; set CHROME=/path/to/chrome if not found)
-node tools/test/journey.mjs http://localhost:8000/ test-shots/   # full journey FR, dark, Arabic: 30 screenshots, exit 1 on errors
-node tools/test/desktop.mjs http://localhost:8000/ test-shots/   # desktop panel and phone frame
-node tools/test/offline.mjs http://localhost:8000/ test-shots/   # service worker and offline map
-node tools/test/fallback.mjs http://localhost:8000/ test-shots/  # WebGL switched off: the flat street sketch must show
-node tools/test/phones.mjs http://localhost:8000/ test-shots/    # 360x780 and 412x915, FR and AR, notch and gesture bar: 44 px targets, cut text, overflow
-node tools/test/back.mjs http://localhost:8000/                  # Android back button: closes one thing at a time, leaves only from home
-node tools/test/launch.mjs http://localhost:8000/ test-shots/   # launch animation: exact frames, goes away by itself, tap skips, reduced motion
+node tools/test/real.mjs http://localhost:8000/ test-shots/ [section]   # the REAL app: mode, position, machines, walk-pharmacy, home, product, doses, words, store, profile
+# The tests below are for the demo: give them the /demo/ address
+node tools/test/journey.mjs http://localhost:8000/demo/ test-shots/   # full journey FR, dark, Arabic: 30 screenshots, exit 1 on errors
+node tools/test/desktop.mjs http://localhost:8000/demo/ test-shots/   # desktop panel and phone frame
+node tools/test/offline.mjs http://localhost:8000/demo/ test-shots/   # service worker and offline map
+node tools/test/fallback.mjs http://localhost:8000/demo/ test-shots/  # WebGL switched off: the flat street sketch must show
+node tools/test/phones.mjs http://localhost:8000/demo/ test-shots/    # 360x780 and 412x915, FR and AR, notch and gesture bar: 44 px targets, cut text, overflow
+node tools/test/back.mjs http://localhost:8000/demo/             # Android back button: closes one thing at a time, leaves only from home
+node tools/test/launch.mjs http://localhost:8000/demo/ test-shots/   # launch animation: exact frames, goes away by itself, tap skips, reduced motion
 node tools/test/i18n-check.mjs                                   # texts in 3 languages, banned words, emojis
 node tools/test/units.mjs                                        # search and health rules (no browser)
-node tools/test/v6.mjs http://localhost:8000/ test-shots/ [section]   # version 6: position, Discover, machine page, code, voice, profile, health...
-node tools/test/feel.mjs http://localhost:8000/ test-shots/ [360|393|412] [fr|ar] [light|dark]   # every screen scrolled to its end by touch: tab bar clearance, bars, width, smoothness
+node tools/test/v6.mjs http://localhost:8000/demo/ test-shots/ [section]   # version 6: position, Discover, machine page, code, voice, profile, health...
+node tools/test/feel.mjs http://localhost:8000/demo/ test-shots/ [360|393|412] [fr|ar] [light|dark]   # every screen scrolled to its end by touch: tab bar clearance, bars, width, smoothness
 ```
-The browser tests fake the GPS (`page.setGeolocation` in `tools/test/_browser.mjs`): the example point by default, or `gps: false` for no permission.
+The browser tests fake the GPS (`page.setGeolocation` in `tools/test/_browser.mjs`): the test point in Maârif by default, or `gps: false` for no permission.
+The fake GPS is allowed for `http://localhost:8000`; on another port set `ORIGIN`, for example `ORIGIN=http://localhost:8001 node tools/test/real.mjs http://localhost:8001/`.
+`real.mjs words` visits every real-app screen in three languages: no example, demo or simulation word, no lowercase "medv", no Latin comma in Arabic,
+and nothing that talks as if a machine were installed while `js/machines.js` is empty.
 
 Useful links for checks: `?map=sketch` forces the flat fallback map, `?lite=1` forces the light map for slow phones, `?lite=0` turns it off,
 `?launch=1` plays the launch animation in automated tests (it is skipped there otherwise), `?launch=0` turns it off.
-Install screenshots (`screens/*.webp`): `node tools/install_shots.mjs http://localhost:8000/`, then `python3 tools/build_sw.py`.
+Install pictures of the real app (`screens/1-home`, `2-search`, `3-product`, `4-walk`): `node tools/install_shots.mjs http://localhost:8000/`, then `python3 tools/build_sw.py`.
+The Doses shortcut icon: `node tools/shortcut_icon.mjs`.
 
 Look at the screenshots yourself after visual changes (open the PNG files). Do not add `test-shots/` to git.
-Under 900 px wide the app fills the screen like a phone; from 900 px a phone frame shows with a journey panel beside it.
+Under 900 px wide the app fills the screen like a phone; from 900 px a phone frame shows with a panel beside it (the journeys are in the demo's panel).
 
 ## The machine (version 5)
 
@@ -84,6 +93,19 @@ app, MEDV sends nothing), or printed by the machine. All of it is a demo and say
 - Desktop presentation: 18 journeys in two columns, among them first opening (Discover, then "allow" takes the example point),
   a machine's page, voice search (the text a voice search writes, labelled as an example), an allergy in the profile, the big code, profile.
 
+## The real app (version 7, 21 December 2026)
+
+- Home (`js/homereal.js`, `homeReal`): no map. The promise, a search button, the machines with their state (`machState`: open, closed with
+  the opening time, out of service with `service: false`; or "Les machines MEDV arrivent" while none), symptoms, medicines, how it works,
+  the nearest pharmacy (walk or straight line, or "use my position"), night help. The map opens from a machine, a pharmacy or the Map tab.
+- Position: none until the person allows it; the real one only (`example()` in `js/map.js` is true only in the demo on a computer).
+  Directions go to a machine or a real pharmacy (`M.dest`) and the walk is always live (`startNav` never simulates outside the demo).
+- A medicine (`SCR.product`, `resReal` in `js/screens.js`): questions, then where to find it (`whereReal`: machines that sell it, else the
+  nearest pharmacies); no stock, no checkout. The demo-only screens (pass, code, orders, sign-in, Discover, call, machine, door, done) lead Home.
+- Doses tab (`SCR.doses`), profile without account (`js/profile.js`), FAQ, privacy and about speak about the real app; `privacy.html` is the
+  public policy. `night()` follows the clock (20:00 to 8:00) in the real app and the scenario switch in the demo.
+- On a computer the panel (`renderIntro`) shows the promise, the install code and a link to `/demo/`; the journeys are in the demo only.
+
 ## Rules that must not be broken
 
 Design
@@ -100,7 +122,8 @@ Languages
 Honesty (very important for the competition)
 - Never invent pharmacists, partner pharmacies, addresses, tests, quotes, numbers of users or results.
 - Real pharmacies come from open data and are shown only as pharmacies, never as MEDV partners. Their hours are not checked.
-- MEDV machines are examples: always labelled "Exemple", placed on real streets but never on a real pharmacy (at least 110 m away; the newer ones at least 150 m from any place named as a pharmacy or parapharmacy). No pharmacy on duty is invented.
+- The real app shows no example of anything. A machine appears there only from `js/machines.js`, once it is installed and works.
+- The demo's MEDV machines are examples: always labelled "Exemple", placed on real streets but never on a real pharmacy (at least 110 m away; the newer ones at least 150 m from any place named as a pharmacy or parapharmacy). No pharmacy on duty is invented.
 - The person's real position is used only on the phone (nearest machine, walking route) and is never sent anywhere. Say so whenever it is asked for.
   On a phone, never show an example position or a distance before the real position is known.
 - Profile and health information stay on the phone (`localStorage`), never sent. Health information can only send a person to the
@@ -120,13 +143,15 @@ Process
 
 | File | What it does |
 |---|---|
-| `index.html` | Page, phone frame, map container, tab bar, desktop panel (`#intro`) |
+| `index.html` | Page, phone frame, map container, tab bar, desktop panel (`#intro`). `demo/index.html` is written from it by `tools/build_sw.py` |
+| `js/mode.js`, `js/machines.js`, `js/homereal.js` | Real app or demo (`DEMO`); the real machines (`REAL_MACHINES`); the real app's Home |
+| `privacy.html`, `docs/play-store.md`, `docs/machines.md` | Public privacy page; Play Store steps, costs and texts; how to add a real machine |
 | `css/app.css` | The whole design: tokens, light and dark, screens, map UI, transitions |
 | `js/app.js` | Router (stack, `API.go/back/tab/replace`), View Transitions, map modes, global click handler on `data-a` attributes, desktop journeys, toast, modal, haptics, sounds, install, service worker |
 | `js/screens.js` | Most screens (`SCR.*` returns `{html, mount, unmount, tab, map, cls}`), the draggable map sheet (`makeSheet`), the map screen controller (`mapScreen`), checkout sheet, QR codes |
 | `js/discover.js`, `js/machpage.js`, `js/codeview.js`, `js/profile.js` | Version 6 screens: Discover and the position request, a machine's page, the full-screen code, profile, sign-in and health (added to `SCR` in `js/app.js`) |
 | `js/find.js`, `js/voice.js`, `js/health.js` | Search index and words (`SYM`, `SYMW`, `BRANDS`, `PAIN`), voice search, health rules (`flags`, `preAnswer`, `flowQs`). `find.js` and `health.js` run in Node too (`tools/test/units.mjs`) |
-| `js/state.js` | What the demo remembers on the phone (`localStorage` key `medv4`): language, theme, scenario, boxes, `me`, `health`, `family`, `voiceOk` |
+| `js/state.js` | What the app remembers on the phone (`localStorage` key `medv4`, `medv4-demo` in the demo): language, theme, scenario, boxes, `me`, `health`, `family`, `dose`, `voiceOk` |
 | `js/i18n.js`, `js/text.js`, `js/text6.js` | All texts in French, English, Arabic (`T6`: version 6, one entry per line); `t()`, plurals |
 | `js/kit.js` | Product catalogue `P`, categories, pharmacist questions `questions()`, icons, logo, product drawings |
 | `js/map.js` | MapLibre map: `medv://` protocol that reads our tile and letter files, day and night styles (`PAL`), 3D buildings, markers, cameras (`CAM`, also `CAM.town` and `CAM.region`), slow orbit, route drawing. Position: none on a phone until `locate()` gets the real one (GPS watch, accuracy circle, compass cone; outside the region it keeps the real position and gives straight-line distances); the example point `YOU` only in the desktop presentation (`presenting()`). Walking routes are computed on the phone (`walkRoute`: A* on `map/w`), the walk is live (follows GPS, reroutes) or simulated |
@@ -180,12 +205,19 @@ panel with 18 journeys and video mode; install and offline.
 
 Tried by the team on one Android phone (version 5); version 6 answers that feedback but is not yet tried on a phone.
 
+## State on 21 December 2026 (version 7, the real app)
+
+The real app at `/` and the demo at `/demo/` are tested in headless Chrome (French, English, Arabic, light, dark, phones, desktop):
+`real.mjs` (all sections) and the demo suite. No machine is installed yet, so the real app's Home shows "Les machines MEDV arrivent".
+Not done: the Android package for Google Play (needs Java and the Android tools on a team computer, a developer account and
+`assetlinks.json` at the domain root: see `docs/play-store.md`), a feature graphic for the store listing.
+
 ## Known gaps
 
 - Open data has only 128 pharmacies in the region (the official AMMPS list has about 9,000 in Morocco but no positions), so many real pharmacies are missing from the map. The app says the list is not complete.
 - Real position and the live walk are tested with a faked GPS in headless Chrome only, not outdoors on a phone.
 - Voice search depends on the phone's speech service (on Android it may go through Google's servers to turn the voice into text; the app says so before the first use). Darija is understood only as well as that service understands it.
-- The sign-in is a demo: the code is shown on screen, no SMS or email is sent, and the account lives only on the phone.
+- The demo's sign-in is a demo: the code is shown on screen, no SMS or email is sent. The real app has no account.
 - Slow phones: on a phone (not the desktop panel) the first slow orbit of the home map measures the frame rate. Under 22 frames a second, or with 2 GB of memory or less, the map switches to lite mode for good on that phone (flat buildings, tilt 42 degrees at most, no orbit, pixel ratio 1.5). Not yet measured on a real low-end phone.
 - Medicine texts and dose rules are not yet checked by a pharmacist of the team, and the emergency numbers not yet checked with an official Moroccan source (see `docs/medicines.md`).
 - The pharmacist dashboard demo (second part of the plan) is not started.
