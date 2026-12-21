@@ -4,6 +4,7 @@ import { setLang, t, isRTL, dist } from './i18n.js';
 import * as M from './map.js';
 import { SCR, checkout, qrSvg, langSeg, doseOf } from './screens.js';
 import { discover, askPosition } from './discover.js';
+import { machPage } from './machpage.js';
 import { P, questions, logo, pname } from './kit.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -38,6 +39,7 @@ API.canInstall = () => !!deferredInstall;
 const home0 = SCR.home;
 SCR.home = p => M.known() ? home0(p) : discover(p);
 SCR.discover = discover;
+SCR.mach = machPage;
 API.askPosition = askPosition;
 
 /* ---------- Modal sheet ---------- */

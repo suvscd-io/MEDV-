@@ -218,6 +218,60 @@ const SECTIONS = {
     r = await run(d.pg, `return { sim: !!q('[data-sim]') };`);
     check(r.sim, 'walk: the presentation keeps the simulation link');
     noErrors(d.logs, 'walk desktop');
+  },
+
+  // One page per machine: how to pay, the leaflet, every product with its price and boxes left, search and need chips
+  'machine-page': async () => {
+    for (const [lang, theme] of [['fr', 'light'], ['ar', 'light'], ['fr', 'dark']]) {
+      const { pg, logs } = await opened({ width: 412, height: 915, scale: 1 });
+      await boot(pg, BASE + '?launch=0', { lang, theme }); await sleep(3000);
+      await run(pg, `API.go('mach', { x: 'a' });`); await sleep(1500);
+      const r = await run(pg, `const pg = q('.mpage'); if (!pg) return { page: false };
+        const { P } = await import('/js/kit.js'), money = I.money;
+        const sells = Object.keys(P).filter(k => P[k].stock), rows = qa('.mpage [data-prod]');
+        const priceOk = rows.every(x => x.querySelector('.mprice')?.textContent.includes(money(P[x.dataset.prod].price)));
+        const low = sells.find(k => { const n = SC.stockOf(k, 'a'); return n > 0 && n <= 4; });
+        const lowRow = low && q('.mpage [data-prod=' + low + ']');
+        return { page: true, ex: pg.textContent.includes(I.t('example')), street: pg.textContent.includes(M.PLACES.a.street[I.lang === 'ar' ? 'ar' : 'fr'] || M.PLACES.a.street.fr),
+          pay: ['app', 'card', 'cash'].every(k => !!q('[data-pay-row=' + k + ']')), net: pg.textContent.includes(I.t('cardNetL')),
+          lf: ['app', 'mail', 'paper'].every(k => !!q('[data-lf-row=' + k + ']')), rows: rows.length, sells: sells.length, priceOk,
+          low: !low || (lowRow && lowRow.textContent.includes(I.t('stockLow', { n: SC.stockOf(low, 'a') }))),
+          ind: rows.filter(x => !P[x.dataset.prod].ppv).every(x => x.textContent.includes(I.t('priceInd'))),
+          no: qa('.mpage [data-no]').length, dir: document.documentElement.dir };`);
+      check(r.page, `machine-page ${lang} ${theme}: the page opens`);
+      if (!r.page) { noErrors(logs, 'machine-page'); continue; }
+      check(r.ex && r.street, 'machine-page: says Exemple and the street');
+      check(r.pay && r.net, 'machine-page: three ways to pay, card networks to confirm');
+      check(r.lf, 'machine-page: three ways to get the leaflet');
+      check(r.rows === r.sells && r.priceOk, `machine-page: one row per product with its price (${r.rows}/${r.sells})`);
+      check(r.low, 'machine-page: few boxes left says "Plus que n"');
+      check(r.ind, 'machine-page: prices without an official source say indicatif');
+      check(r.no === 3, 'machine-page: the products never sold in machines are listed');
+      if (lang === 'ar') check(r.dir === 'rtl', 'machine-page: Arabic is right to left');
+      await pg.screenshot({ path: `${OUT}v6-mach-${lang}-${theme}.png` });
+      await run(pg, `q('.scr').scrollTo(0, q('.mprods').offsetTop - 60);`); await sleep(500);
+      await pg.screenshot({ path: `${OUT}v6-mach-${lang}-${theme}-prods.png` });
+      if (lang === 'fr' && theme === 'light') {
+        // Search and need chips
+        let s = await run(pg, `const i = q('.mpage input[type=search]'); i.value = 'para'; i.dispatchEvent(new Event('input')); await new Promise(r => setTimeout(r, 300));
+          return qa('.mpage [data-prod]').filter(x => x.offsetParent).map(x => x.dataset.prod);`);
+        check(s.length === 1 && s[0] === 'para', `machine-page: searching "para" leaves paracetamol (got ${s.join(',')})`);
+        s = await run(pg, `const i = q('.mpage input[type=search]'); i.value = ''; i.dispatchEvent(new Event('input'));
+          q('.mpage [data-need=vit]').click(); await new Promise(r => setTimeout(r, 300));
+          const { P } = await import('/js/kit.js'); return qa('.mpage [data-prod]').filter(x => x.offsetParent).map(x => P[x.dataset.prod].cat);`);
+        check(s.length > 0 && s.every(c => c === 'vit'), 'machine-page: the need chip keeps only vitamins');
+        // Sold out in machine b: says so and names the nearest machine that has it
+        await run(pg, `API.replace('mach', { x: 'b' });`); await sleep(1500);
+        s = await run(pg, `const row = q('.mpage [data-prod=lozenge]'), best = SC.bestMach('lozenge'), st = M.PLACES[best].street.fr;
+          return { out: SC.stockOf('lozenge', 'b') === 0, sold: !!row && row.textContent.includes(I.t('soldOut')), best: !!row && row.textContent.includes(st) };`);
+        check(s.out && s.sold && s.best, 'machine-page: a sold-out product says so and names the nearest machine that has it');
+        // From the place sheet: "Tout voir"
+        await run(pg, `API.tab('map', { place: 'a' });`); await sleep(2500);
+        s = await run(pg, `const b = q('.msheet [data-a=push][data-v=mach]'); if (b) b.click(); await new Promise(r => setTimeout(r, 1200)); return { btn: !!b, page: !!q('.mpage') };`);
+        check(s.btn && s.page, 'machine-page: the place sheet opens the page with Tout voir');
+      }
+      noErrors(logs, `machine-page ${lang} ${theme}`);
+    }
   }
 };
 

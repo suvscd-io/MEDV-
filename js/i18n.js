@@ -11,6 +11,7 @@ export const L = a => Array.isArray(a) ? (a[IDX[lang]] ?? a[0]) : a;
 const PL = {
   nProducts: [['{n} produit', '{n} produits'], ['{n} product', '{n} products'], ['منتج واحد', 'منتجان', '{n} منتجات', '{n} منتجاً']],
   nMachines: [['{n} machine', '{n} machines'], ['{n} machine', '{n} machines'], ['آلة واحدة', 'آلتان', '{n} آلات', '{n} آلة']],
+  nBoxes: [['{n} boîte', '{n} boîtes'], ['{n} box', '{n} boxes'], ['علبة واحدة', 'علبتان', '{n} علب', '{n} علبة']],
   minutes: [['{n} min à pied', '{n} min à pied'], ['{n} min walk', '{n} min walk'], ['دقيقة واحدة مشياً', 'دقيقتان مشياً', '{n} دقائق مشياً', '{n} دقيقة مشياً']]
 };
 const plural = (k, n) => {

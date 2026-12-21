@@ -13,7 +13,8 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const street = id => { const s = PLACES[id].street; return esc(lang === 'ar' ? (s.ar || s.fr) : (s.fr || s.ar)) || t('theStreet'); };
 // The district or town of a place (from open data), shown after the street
 const area = id => { const a = PLACES[id].area, v = a && (lang === 'ar' ? (a.ar || a.fr) : (a.fr || a.ar)); return v ? esc(v) : ''; };
-const where = id => { const s = street(id), a = area(id); return a && !s.includes(a) ? `${s}, ${a}` : s; };
+// Each name is isolated, so a Latin name inside Arabic text keeps its commas in place
+const where = id => { const s = street(id), a = area(id); return a && !s.includes(a) ? `<bdi>${s}</bdi>${lang === 'ar' ? '، ' : ', '}<bdi>${a}</bdi>` : `<bdi>${s}</bdi>`; };
 const line = id => dist(Math.round(PLACES[id].line / 100) * 100);
 // "6 min walk", or the distance when it is too far to walk
 const walkTxt = id => PLACES[id].far ? line(id) : `${PLACES[id].walk} ${t('min')} ${t('walkMin')}`;
@@ -809,7 +810,7 @@ function mapScreen(el, p) {
         ${x.far ? `<p class="p" style="margin-top:16px"><b style="color:var(--tx)">${t('farT')}.</b> ${t('farL', { d: line(id) })}</p><div class="btns" style="margin-top:14px"><a class="btn" href="${gm}" target="_blank" rel="noopener">${t('gmapsGo')}${icon('ext', 16)}</a></div>`
         : x.m == null ? `<div class="btns two" style="margin-top:18px"><button class="btn" data-askroute="${id}">${icon('walk', 18, 2)}${t('directions')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div><p class="fine" style="margin-top:10px">${t('posRouteL')}</p>`
         : `<div class="btns two" style="margin-top:18px"><button class="btn" data-route="${id}">${icon('walk', 18, 2)}${t('directions')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div>`}
-        ${`<div style="margin-top:26px"><p class="k">${t('inThisMachine')}</p><div class="thumbs" style="margin-top:12px">${prods.map(k => `<button data-a="product" data-v="${k}"><span class="tb">${thumb(k)}</span>${pname(k)}<em class="num">${t('inStock', { n: stockOf(k, id) })}</em>${heldHere(k, id) ? `<em class="mine">${t('holdT')}</em>` : ''}</button>`).join('')}</div></div>
+        ${`<div style="margin-top:26px"><div class="mshh"><p class="k">${t('inThisMachine')}</p><button class="link" data-a="push" data-v="mach" data-x="${id}">${t('seeAll')}</button></div><div class="thumbs" style="margin-top:12px">${prods.slice(0, 8).map(k => `<button data-a="product" data-v="${k}"><span class="tb">${thumb(k)}</span>${pname(k)}<em class="num">${t('inStock', { n: stockOf(k, id) })}</em>${heldHere(k, id) ? `<em class="mine">${t('holdT')}</em>` : ''}</button>`).join('')}</div></div>
            <div class="list" style="margin:14px 0 0">${[['lock', 'inPharmacy'], ['clock', 'cooled'], ['card', 'cashless']].map(([ic, k]) => `<div class="row" style="min-height:52px"><span class="ri" style="background:none">${icon(ic, 20)}</span><span class="rt"><b style="font-size:15.5px">${t(k)}</b></span></div>`).join('')}</div>
            <p class="fine">${t('exampleNote')}</p>`}</div>`;
     },
@@ -1035,5 +1036,5 @@ export function vmReset(vm) {
 }
 
 // Helpers shared with the version 6 screens (js/discover.js, js/machpage.js, js/codeview.js, js/profile.js)
-export { esc, bar, barScroll, tag, street, where, area, thumb, prodCard, prodRow, levelTag, machRow, RAIL, SYMIC, sv, crossIc, heldHere, bestMach, seg, doseRow, orderRow, pinFmt, fmtLeft, okView, RM };
+export { statsHtml, esc, bar, barScroll, tag, street, where, area, thumb, prodCard, prodRow, levelTag, machRow, RAIL, SYMIC, sv, crossIc, heldHere, bestMach, seg, doseRow, orderRow, pinFmt, fmtLeft, okView, RM };
 
