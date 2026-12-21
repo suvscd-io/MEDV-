@@ -420,14 +420,14 @@ export const SCR = {
         <div class="hd">${logo(78)}<span style="font-size:13px;opacity:.7">${t('example')}</span></div>
         <div class="pin"><span>${t('pinL')}</span><b class="num" dir="ltr">${pinFmt(o.pin)}</b></div>
         <div class="meta"><div><i>${t('passProduct')}</i>${pname(o.k)}</div><div><i>${t('passMach')}</i>${street(o.mach)}</div></div>
-        <div class="qrz"><div class="qrbox">${qrSvg('MEDV-DEMO-' + o.code, 'Q')}</div><div><div class="code num">${money(x.price)}</div><div class="valid">${t(o.paid ? 'paidShort' : 'toPayShort')}</div><div class="valid">${t(o.paid ? 'validFor' : 'heldFor')} <b class="num" data-left>${fmtLeft(left)}</b></div></div></div>
+        <div class="qrz"><div class="qrbox" role="button" tabindex="0" data-a="push" data-v="code" aria-label="${t('codeShow')}">${qrSvg('MEDV-DEMO-' + o.code, 'Q')}</div><div><div class="code num">${money(x.price)}</div><div class="valid">${t(o.paid ? 'paidShort' : 'toPayShort')}</div><div class="valid">${t(o.paid ? 'validFor' : 'heldFor')} <b class="num" data-left>${fmtLeft(left)}</b></div></div></div>
       </div></div>
       ${ready ? '' : `<div class="list" style="margin-top:20px">${['prep1', 'prep2', 'prep3'].map((s, i) => `<div class="row" data-prep="${i}" style="opacity:${i ? .35 : 1}"><span class="ri">${i ? icon('clock', 18) : icon('check', 18, 2.2)}</span><span class="rt"><b>${t(s)}</b></span></div>`).join('')}</div>`}
       <div class="list" style="margin-top:18px;border-top:1px solid var(--line)">
         ${o.paid ? '' : `<div class="row"><span class="ri">${icon(o.pay === 'cash' ? 'cash' : 'card', 20)}</span><span class="rt"><b>${t(o.pay === 'cash' ? 'payAtCash' : 'payAtCard')}</b><span>${t('vmPayL', { p: money(x.price) })}</span></span></div>`}
         <div class="row"><span class="ri">${icon('text', 20)}</span><span class="rt"><b>${t('leafletH')}</b><span>${lf}</span></span></div></div>
       <div class="in" style="margin-top:18px"><p class="p">${t('showQR')}</p><p class="fine" style="margin-top:8px">${t('brightness')} ${t('payFine')}</p></div>
-      <div class="in btns" style="margin:22px 0 calc(26px + var(--safe-b))"><button class="btn w" data-a="push" data-v="machine" ${ready ? '' : 'disabled'} data-ready>${t('imHere')}</button><button class="btn w ghost" data-a="route" data-v="${o.mach}">${icon('walk', 18, 2)}${t('directions')}</button></div>`,
+      <div class="in btns" style="margin:22px 0 calc(26px + var(--safe-b))"><button class="btn w" data-a="push" data-v="code" ${ready ? '' : 'disabled'} data-ready>${t('imHere')}</button><button class="btn w ghost" data-a="route" data-v="${o.mach}">${icon('walk', 18, 2)}${t('directions')}</button></div>`,
       mount: el => {
         barScroll(el);
         const card = el.querySelector('[data-tilt]'), lf = el.querySelector('[data-left]');
@@ -833,7 +833,7 @@ function mapScreen(el, p) {
     arrived: v => {
       const o = activeOrder(), mine = o && o.mach === v.id;
       return `<div class="in"><p class="k">${t('machineT')}, ${street(v.id)}</p><h2 class="ttl m" style="margin-top:6px">${t('arrivedT')}</h2><p class="p" style="margin-top:6px">${t('arrivedL')}</p>
-        <div class="btns" style="margin-top:18px">${mine ? `<button class="btn w" data-a="push" data-v="machine">${t('openMyDoor')}</button>` : `<button class="btn w" data-place="${v.id}">${t('seeProducts')}</button>`}<button class="btn w ghost" data-close>${t('close')}</button></div></div>`;
+        <div class="btns" style="margin-top:18px">${mine ? `<button class="btn w" data-a="push" data-v="code">${t('openMyDoor')}</button>` : `<button class="btn w" data-place="${v.id}">${t('seeProducts')}</button>`}<button class="btn w ghost" data-close>${t('close')}</button></div></div>`;
     }
   };
   DET.ph = DET.place; DET.arrived = () => [Math.max(220, peekTo('.btns', 22))];

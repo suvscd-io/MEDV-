@@ -5,6 +5,7 @@ import * as M from './map.js';
 import { SCR, checkout, qrSvg, langSeg, doseOf } from './screens.js';
 import { discover, askPosition } from './discover.js';
 import { machPage } from './machpage.js';
+import { codeView } from './codeview.js';
 import { P, questions, logo, pname } from './kit.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -40,6 +41,7 @@ const home0 = SCR.home;
 SCR.home = p => M.known() ? home0(p) : discover(p);
 SCR.discover = discover;
 SCR.mach = machPage;
+SCR.code = codeView;
 API.askPosition = askPosition;
 
 /* ---------- Modal sheet ---------- */
@@ -152,7 +154,7 @@ function render(dir, keepScroll) {
 }
 API.go = (id, p = {}, dir = 'push') => { stack.push({ id, p }); render(dir); };
 API.replace = (id, p = {}, dir = 'push') => { stack[stack.length - 1] = { id, p }; render(dir); };
-const popPage = () => { const leaving = stack.pop(); render(['pass', 'machine', 'door'].includes(leaving.id) ? 'down' : 'pop'); };
+const popPage = () => { const leaving = stack.pop(); render(['pass', 'code', 'machine', 'door'].includes(leaving.id) ? 'down' : 'pop'); };
 API.back = () => { if (stack.length > 1) popPage(); else API.tab('home'); };
 API.tab = (id, p = {}) => { stack = [{ id, p }]; render('tab'); };
 API.rerender = () => render(null, true);
@@ -226,7 +228,7 @@ document.addEventListener('click', e => {
   const a = b.dataset.a, v = b.dataset.v, x = b.dataset.x;
   switch (a) {
     case 'tab': API.haptic(6); if (curDef?.tab === v && stack.length === 1) { curEl?.scrollTo({ top: 0, behavior: 'smooth' }); return; } API.tab(v); break;
-    case 'push': API.go(v, parseX(x), ['pass', 'machine', 'door'].includes(v) ? 'up' : 'push'); break;
+    case 'push': API.go(v, parseX(x), ['pass', 'code', 'machine', 'door'].includes(v) ? 'up' : 'push'); break;
     case 'replace': API.replace(v, parseX(x)); break;
     case 'back': API.back(); break;
     case 'product': openProduct(v, b); break;

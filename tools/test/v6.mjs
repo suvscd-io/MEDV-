@@ -272,6 +272,54 @@ const SECTIONS = {
       }
       noErrors(logs, `machine-page ${lang} ${theme}`);
     }
+  },
+
+  // The code at the machine: full screen, always white, screen kept on, big QR and PIN, tap for the QR alone
+  code: async () => {
+    const order = () => [{ k: 'para', mach: 'a', lane: 'A1', code: 'K7F29Q', pin: '482913', pay: 'app', paid: true, email: '', paper: true, at: Date.now(), until: Date.now() + 30 * 60000, status: 'ready' }];
+    for (const [w, h, lang, theme] of [[360, 740, 'fr', 'dark'], [412, 915, 'ar', 'light'], [412, 915, 'fr', 'light']]) {
+      const { pg, logs } = await opened({ width: w, height: h, scale: 1 });
+      await pg.evaluateOnNewDocument(() => {
+        window.__wl = []; window.__wlRel = 0;
+        const wl = { request: async type => { window.__wl.push(type); const s = { released: false, type, release: async () => { if (!s.released) { s.released = true; window.__wlRel++; } }, addEventListener() {}, removeEventListener() {} }; return s; } };
+        Object.defineProperty(navigator, 'wakeLock', { get: () => wl, configurable: true });
+      });
+      await boot(pg, BASE + '?launch=0', { lang, theme, orders: order() }); await sleep(2500);
+      await run(pg, `API.go('pass', {}, 'up');`); await sleep(1400);
+      await run(pg, `(q('.pass .qrbox') || q('[data-a=push][data-v=code]')).click();`); await sleep(1200);
+      let r = await run(pg, `const c = q('.codescr'); if (!c) return { open: false };
+        const qr = c.querySelector('.cqr').getBoundingClientRect(), pin = c.querySelector('.cpin'), tip = c.querySelector('.ctip');
+        return { open: true, bg: getComputedStyle(c).backgroundColor, qr: qr.width / innerWidth, pinH: parseFloat(getComputedStyle(pin).fontSize), pinDir: pin.getAttribute('dir'),
+          tip: vis(tip) && tip.textContent.includes(I.t('brightTip')), lock: window.__wl.includes('screen'), demo: !!c.querySelector('[data-a=replace][data-v=machine]'),
+          bar: document.querySelector('meta[name=theme-color]').content.toUpperCase(), meta: c.querySelector('.cmeta').textContent };`);
+      check(r.open, `code ${w} ${lang} ${theme}: the QR on the pass opens the full-screen code`);
+      if (!r.open) { noErrors(logs, 'code'); continue; }
+      check(r.bg === 'rgb(255, 255, 255)' && r.bar === '#FFFFFF', `code: white whatever the theme (${r.bg}, ${r.bar})`);
+      check(r.qr >= 0.85, `code: the QR fills at least 85 % of the width (${r.qr.toFixed(2)})`);
+      check(r.pinH >= 40 && r.pinDir === 'ltr', `code: big PIN, left to right (${r.pinH} px, ${r.pinDir})`);
+      check(r.tip, 'code: the brightness tip shows');
+      check(r.lock, 'code: the screen is kept on (wake lock)');
+      check(r.demo, 'code: the demo continues to the machine');
+      check(lang !== 'ar' || (r.meta.includes('، ') && !r.meta.includes(', ')), `code: the Arabic line uses the Arabic comma (${r.meta})`);
+      await pg.screenshot({ path: `${OUT}v6-code-${w}-${lang}-${theme}.png` });
+      r = await run(pg, `q('.codescr .cqr').click(); await new Promise(r => setTimeout(r, 700)); const c = q('.codescr');
+        return { big: !!c.querySelector('.cv.qronly'), pin: vis(c.querySelector('.cpin')) && c.querySelector('.cpin').getBoundingClientRect().height > 2, qr: c.querySelector('.cqr').getBoundingClientRect().width / innerWidth };`);
+      check(r.big && !r.pin, 'code: a tap shows the QR alone');
+      await pg.screenshot({ path: `${OUT}v6-code-${w}-${lang}-${theme}-big.png` });
+      await pg.evaluate(() => history.back()); await sleep(1200);
+      r = await run(pg, `return { gone: !q('.codescr'), pass: !!q('.pass'), rel: window.__wlRel };`);
+      check(r.gone && r.pass, 'code: Android back closes it and shows the pass');
+      check(r.rel >= 1, 'code: the screen lock is released when it closes');
+      if (lang === 'fr' && theme === 'light') {
+        await run(pg, `q('[data-ready]').click();`); await sleep(1200);
+        r = await run(pg, `return { code: !!q('.codescr') };`);
+        check(r.code, 'code: "Je suis devant la machine" opens the code too');
+        await run(pg, `q('.codescr [data-a=replace][data-v=machine]').click();`); await sleep(1500);
+        r = await run(pg, `return { mach: !q('.codescr') && API.where().endsWith('machine'), rel: window.__wlRel };`);
+        check(r.mach && r.rel >= 2, 'code: the demo button goes on to the machine and releases the lock');
+      }
+      noErrors(logs, `code ${w} ${lang} ${theme}`);
+    }
   }
 };
 

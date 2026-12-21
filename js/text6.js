@@ -57,4 +57,10 @@ export const T6 = {
   priceInd: ['indicatif', 'indicative', 'تقريبي'],
   mNoneHere: ['Rien ne correspond dans cette machine.', 'Nothing matches in this machine.', 'لا شيء يطابق في هذه الآلة.'],
   mFine: ['Stock d’exemple, il change à chaque boîte prise ou gardée. Le pharmacien choisit ce que vend la machine.', 'Example stock, it changes with each box taken or held. The pharmacist chooses what the machine sells.', 'مخزون على سبيل المثال، يتغير مع كل علبة تؤخذ أو تُحفظ. الصيدلي يختار ما تبيعه الآلة.'],
+  // The code at the machine
+  codeShow: ['Montrez ce code au lecteur de la machine', 'Show this code to the machine’s reader', 'أظهر هذا الرمز لقارئ الآلة'],
+  codeTapBig: ['Touchez le code pour l’agrandir', 'Tap the code to make it bigger', 'المس الرمز لتكبيره'],
+  codeTapBack: ['Touchez le code pour revoir le code à 6 chiffres', 'Tap the code to see the 6-digit PIN again', 'المس الرمز لرؤية الرمز المكون من 6 أرقام مجدداً'],
+  brightTip: ['Montez la luminosité au maximum', 'Turn the brightness all the way up', 'ارفع السطوع إلى الأقصى'],
+  codeDemo: ['Continuer à la machine (démo)', 'Go on at the machine (demo)', 'المتابعة عند الآلة (عرض تجريبي)'],
 };
