@@ -87,9 +87,10 @@ function renderTabs() {
 function setTab(id) {
   const i = TABS.findIndex(x => x[0] === id);
   tabsEl.querySelectorAll('button').forEach((b, n) => { b.classList.toggle('on', n === i); b.toggleAttribute('aria-current', n === i); });
-  const lit = tabsEl.querySelector('.lit'); if (lit) lit.style.transform = `translateX(${(isRTL() ? -1 : 1) * Math.max(0, i) * 100}%)`;
-  if (lit) lit.style.insetInlineStart = '0';
-  if (lit) lit.style.left = isRTL() ? 'auto' : '0'; if (lit) lit.style.right = isRTL() ? '0' : 'auto';
+  // One tab is the highlight's width plus its two 4 px margins: move by that, not by the highlight's own width
+  const lit = tabsEl.querySelector('.lit'); if (!lit) return;
+  lit.style.transform = `translateX(calc(${(isRTL() ? -1 : 1) * Math.max(0, i)} * (100% + 8px)))`;
+  lit.style.left = isRTL() ? 'auto' : '0'; lit.style.right = isRTL() ? '0' : 'auto';
 }
 
 /* ---------- Map modes ---------- */
