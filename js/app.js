@@ -3,6 +3,7 @@ import { S, save, resetState, night, activeOrder, API } from './state.js';
 import { setLang, t, isRTL, dist } from './i18n.js';
 import * as M from './map.js';
 import { SCR, checkout, qrSvg, langSeg, doseOf } from './screens.js';
+import { discover, askPosition } from './discover.js';
 import { P, questions, logo, pname } from './kit.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -31,6 +32,13 @@ API.sound = kind => {
   } catch (e) { /* no audio */ }
 };
 API.canInstall = () => !!deferredInstall;
+
+/* ---------- Version 6 screens ---------- */
+// On a phone, Home is Discover until the real position is known (the desktop presentation always has its example position)
+const home0 = SCR.home;
+SCR.home = p => M.known() ? home0(p) : discover(p);
+SCR.discover = discover;
+API.askPosition = askPosition;
 
 /* ---------- Modal sheet ---------- */
 API.modal = (inner, mount) => {
@@ -146,6 +154,8 @@ const popPage = () => { const leaving = stack.pop(); render(['pass', 'machine', 
 API.back = () => { if (stack.length > 1) popPage(); else API.tab('home'); };
 API.tab = (id, p = {}) => { stack = [{ id, p }]; render('tab'); };
 API.rerender = () => render(null, true);
+// Discover becomes the map: with a page transition, or silently behind the launch animation while it plays
+API.toHome = () => { const l = $('#launch'); stack = [{ id: 'home' }]; render(l && !l.classList.contains('gone') ? null : 'tab'); };
 API.where = () => stack.map(s => s.id).join('>');
 
 /* ---------- Android back button (and browser back) ----------
@@ -221,6 +231,7 @@ document.addEventListener('click', e => {
     case 'place': API.tab('map', { place: v }); break;
     case 'ph': API.tab('map', { ph: v }); break;
     case 'phs': API.tab('map', { f: 'ph' }); break;
+    case 'askpos': askPosition(); break;
     case 'route': API.tab('map', { route: v }); break;
     case 'choose': choose(v, b.dataset.m); break;
     case 'checkout': checkout(v); break;
@@ -349,6 +360,7 @@ function start() {
   else { window.__mlReady = mapNow; window.__mlFail = sketchNow; setTimeout(() => { if (!window.maplibregl) sketchNow(); }, 15000); }
   applyTheme(); renderTabs(); renderIntro(); clock(); setInterval(clock, 20000); setInterval(tick, 1000);
   render(null); launch();
+  M.autoLocate(); // allowed before: follow the position at once, Home turns into the map with the first fix
   addEventListener('resize', () => { app.classList.toggle('desk', innerWidth >= 900); M.resize(); });
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
   if ('serviceWorker' in navigator && topWin && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});

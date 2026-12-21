@@ -23,7 +23,7 @@ const noErrors = (logs, name) => { const e = logs.filter(l => /pageerror|error:/
 const SECTIONS = {
   // The phone uses only the real position; the desktop presentation keeps the example point
   position: async () => {
-    const { browser, pg, logs } = await opened({ width: 412, height: 915, scale: 1 });
+    const { browser, pg, logs } = await opened({ width: 412, height: 915, scale: 1, gps: false });
     await boot(pg, BASE + '?launch=0&go=map'); await sleep(3000);
     let r = await run(pg, `return { k: M.known(), h: M.here(), m: M.PLACES.a.m, you: !!q('.mk-you') };`);
     check(r.k === false, 'position: known() is false before any position');
@@ -53,7 +53,7 @@ const SECTIONS = {
 
   // No invented places: no example pharmacy on duty anywhere; Night help shows real pharmacies
   noduty: async () => {
-    const { pg, logs } = await opened({ width: 412, height: 915, scale: 1 });
+    const { pg, logs } = await opened({ width: 412, height: 915, scale: 1, gps: false });
     await boot(pg, BASE + '?launch=0&go=map'); await sleep(3000);
     let r = await run(pg, `const { MAPD } = await import('/js/mapdata.js');
       return { allM: Object.values(MAPD.places).every(p => p.kind === 'm'), chip: !!q('[data-f=duty]'), mkd: !!q('.mk-d'),
@@ -74,6 +74,62 @@ const SECTIONS = {
     check(r.coords, 'noduty: Night help shows your coordinates once the position is known');
     await pg.screenshot({ path: OUT + 'v6-help-fr.png' });
     noErrors(logs, 'noduty');
+  },
+
+  // Discover: the home before the position is known, then the live map once you allow it
+  discover: async () => {
+    for (const [lang, theme] of [['fr', 'light'], ['ar', 'light'], ['fr', 'dark']]) {
+      const { pg, logs } = await opened({ width: 412, height: 915, scale: 1, gps: false });
+      await boot(pg, BASE + '?launch=0', { lang, theme }); await sleep(2600);
+      const r = await run(pg, `const d = q('.disc'); if (!d) return { disc: false };
+        const towns = qa('.disc [data-town]'), n = towns.reduce((a, b) => a + (+b.querySelector('.num')?.textContent || 0), 0);
+        return { disc: true, towns: towns.length, n, tag: !!d.querySelector('.dtowns .tag'), rail: qa('.disc .rail .pc').length,
+          price: qa('.disc .rail .pc .num').every(e => /\\d/.test(e.textContent)), minutes: !!d.querySelector('.tm') || d.textContent.includes(' ' + I.t('min') + ' '),
+          dir: document.documentElement.dir, ask: !!d.querySelector('[data-a=askpos]') };`);
+      check(r.disc, `discover ${lang} ${theme}: Home shows Discover before the position is known`);
+      if (!r.disc) continue;
+      check(r.towns === 8 && r.n === 21, `discover: 8 towns with 21 example machines in all (got ${r.towns}, ${r.n})`);
+      check(r.tag, 'discover: the machines are labelled as examples');
+      check(r.rail >= 6 && r.price, 'discover: night essentials with prices');
+      check(!r.minutes, 'discover: no walking minutes anywhere');
+      check(r.ask, 'discover: the big button asks for the position');
+      if (lang === 'ar') check(r.dir === 'rtl', 'discover: Arabic is right to left');
+      await pg.screenshot({ path: `${OUT}v6-disc-${lang}-${theme}.png` });
+      await run(pg, `q('.scr').scrollTo(0, 99999);`); await sleep(500); await pg.screenshot({ path: `${OUT}v6-disc-${lang}-${theme}-end.png` });
+      if (lang === 'fr' && theme === 'light') {
+        await run(pg, `q('.scr').scrollTo(0, 0); q('.disc [data-a=askpos]').click();`); await sleep(700);
+        const m = await run(pg, `const c = q('.modal.on .card'); return c ? { why: c.textContent.includes(I.t('posWhy')), stays: c.textContent.includes(I.t('posStays')) } : null;`);
+        check(m && m.why && m.stays, 'discover: the sheet says why the position is needed and that it stays on the phone');
+        await pg.screenshot({ path: `${OUT}v6-disc-ask.png` });
+        await gps(pg);
+        await run(pg, `q('.modal.on [data-allow]').click();`); await sleep(4500);
+        const h = await run(pg, `return { hero: !!q('.hero-sp'), you: vis(q('.mk-you')), disc: !!q('.disc') };`);
+        check(h.hero && !h.disc, 'discover: once allowed, Home becomes the live map');
+        check(h.you, 'discover: you are on the map');
+        await pg.screenshot({ path: `${OUT}v6-disc-then-map.png` });
+      }
+      noErrors(logs, `discover ${lang} ${theme}`);
+    }
+  },
+
+  // Position allowed earlier, but no fix comes for a while (indoors): Discover waits honestly, then the map
+  'discover-wait': async () => {
+    const { pg, logs } = await opened({ width: 412, height: 915, scale: 1, gps: false });
+    await pg.browser().defaultBrowserContext().overridePermissions('http://localhost:8000', ['geolocation']);
+    await pg.evaluateOnNewDocument(() => {
+      const geo = { watchPosition: ok => { window.__fix = ok; return 7; }, clearWatch: () => {}, getCurrentPosition: () => {} };
+      Object.defineProperty(navigator, 'geolocation', { get: () => geo });
+    });
+    await boot(pg, BASE + '?launch=0'); await sleep(6000);
+    let r = await run(pg, `return { disc: !!q('.disc'), wait: !!q('.disc') && q('.disc').textContent.includes(I.t('posSearching')), you: !!q('.mk-you'), hero: !!q('.hero-sp') };`);
+    check(r.disc && r.wait, 'discover-wait: Discover says it is looking for your position');
+    check(!r.you && !r.hero, 'discover-wait: no dot and no map hero before a fix');
+    await pg.screenshot({ path: OUT + 'v6-disc-wait.png' });
+    await run(pg, `window.__fix({ coords: { longitude: arg[0], latitude: arg[1], accuracy: 12, heading: null, speed: null } });`, YOU);
+    await sleep(4000);
+    r = await run(pg, `return { hero: !!q('.hero-sp'), you: vis(q('.mk-you')) };`);
+    check(r.hero && r.you, 'discover-wait: the map shows once the fix arrives');
+    noErrors(logs, 'discover-wait');
   }
 };
 

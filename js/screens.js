@@ -138,6 +138,8 @@ function doseBody(k) {
     <p class="fine" style="margin:18px 0 30px">${t('dgSrc', { d: lf.date })}</p>`;
 }
 // The dose guard in use (a dose logged in the last 24 hours), as a row for Home and My boxes
+// The box being held for you, with the minutes left (Home and Discover)
+const orderRow = o => `<button class="row in" data-a="push" data-v="pass" style="padding-inline:var(--pad);border-bottom:1px solid var(--line)"><span class="ri" style="background:var(--btn);color:var(--btntx)">${icon('pass', 20)}</span><span class="rt"><b>${t('yourBox')}, ${pname(o.k)}</b><span>${t(o.status !== 'ready' ? 'preparing' : o.paid ? 'orderReady' : 'heldShort')}, ${street(o.mach)}</span></span>${holdLeft(o)}</button>`;
 function doseRow(cls = 'row in') {
   const k = Object.keys(S.dose || {}).filter(x => DOSE[x] && doseOf(x).log.length).sort((a, b) => doseOf(b).log.at(-1)[0] - doseOf(a).log.at(-1)[0])[0];
   if (!k) return '';
@@ -260,7 +262,7 @@ export const SCR = {
           <p class="k">${t(n ? 'heroNightP' : 'heroDayP')}</p><h1 class="ttl">${n ? t('heroNightH', { d: a.far ? line(hid) : dist(a.m) }) : t('heroDayH')}</h1></div></div>
       <section class="sheet-top">
         <div class="grab"></div>
-        ${o ? `<button class="row in" data-a="push" data-v="pass" style="padding-inline:var(--pad);border-bottom:1px solid var(--line)"><span class="ri" style="background:var(--btn);color:var(--btntx)">${icon('pass', 20)}</span><span class="rt"><b>${t('yourBox')}, ${pname(o.k)}</b><span>${t(o.status !== 'ready' ? 'preparing' : o.paid ? 'orderReady' : 'heldShort')}, ${street(o.mach)}</span></span>${holdLeft(o)}</button>` : ''}
+        ${o ? orderRow(o) : ''}
         ${doseRow()}
         <div class="near"><div class="nt"><div class="big num">${a.far ? line(hid) : `${a.walk}<small>${t('min')} ${t('walkMin')}</small>`}</div><p>${t('nearMach', { s: where(hid) })} ${tag()}</p></div>
           <button class="btn sm" data-a="route" data-v="${hid}">${icon('walk', 18, 2)}${t('directions')}</button></div>
@@ -849,20 +851,9 @@ function mapScreen(el, p) {
     }, { live });
   };
   // Your real position: asked only after saying what it is for, and kept on this phone
-  const askLocate = () => {
-    if (M.isSketch()) { API.toast(t('locSketch')); return; }
-    API.modal(`<div class="grab" style="margin-top:2px"></div><div class="locask"><span class="li">${icon('target', 26)}</span><h2 class="h2">${t('locT')}</h2><p class="p">${t('locL')}</p><p class="fine">${t('locL2')}</p>
-      <div class="btns"><button class="btn w" data-go>${t('useMyPos')}</button><button class="btn w ghost" data-no>${t('notNow')}</button></div></div>`, card => {
-      card.querySelector('[data-no]').onclick = () => API.closeModal();
-      card.querySelector('[data-go]').onclick = () => {
-        const pr = M.locate(); API.closeModal(); API.toast(t('locWait'));
-        pr.then(r => {
-          if (r === 'live') { API.toast(t('locOn')); API.haptic(10); if (el.isConnected && view.v === 'list') M.camera(M.CAM.you(), { duration: 1400, padding: lastPad }); }
-          else API.toast(t({ outside: 'locOut', denied: 'locDenied', sketch: 'locSketch' }[r] || 'locNone'));
-        });
-      };
-    });
-  };
+  const askLocate = () => API.askPosition().then(r => {
+    if (['live', 'outside'].includes(r) && el.isConnected && view.v === 'list') M.camera(M.CAM.you(), { duration: 1400, padding: lastPad });
+  });
   const offHere = M.onHere(() => {
     if (!el.isConnected) return;
     if (view.v === 'list') { const y = mb.scrollTop; mb.innerHTML = `<div class="mv">${VIEWS.list(view)}</div>`; mb.scrollTop = y; }
@@ -901,6 +892,8 @@ function mapScreen(el, p) {
     else if (p.place && PLACES[p.place]) openPlace('machine', p.place);
     else if (p.ph && PHARMA.find(x => x.id === p.ph)) openPlace('pharmacy', p.ph);
     else { show({ v: 'list', f: p.f || 'all' }, 0); }
+    // Opened from a town of Discover: fly there once
+    if (p.town) { M.camera(p.town === 'region' ? M.CAM.region() : M.CAM.town(p.town), { duration: 1800, padding: lastPad }); p.town = undefined; }
   });
   el._unmount = () => { offHere(); M.stopNav(); M.clearRoute(); M.select(null); API.onMapPick = null; API.screenBack = null; };
 }
@@ -989,3 +982,7 @@ export function vmReset(vm) {
   vm.querySelector('.vm-lift')?.style.setProperty('--ly', '0px');
   void vm.offsetWidth; requestAnimationFrame(() => vm.classList.remove('still'));
 }
+
+// Helpers shared with the version 6 screens (js/discover.js, js/machpage.js, js/codeview.js, js/profile.js)
+export { esc, bar, barScroll, tag, street, where, area, thumb, prodCard, prodRow, levelTag, machRow, RAIL, SYMIC, sv, crossIc, heldHere, bestMach, seg, doseRow, orderRow, pinFmt, fmtLeft, okView, RM };
+

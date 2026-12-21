@@ -11,8 +11,9 @@ export async function gps(pg, ll = YOU, acc = 12) {
   await pg.browser().defaultBrowserContext().overridePermissions(ORIGIN, ['geolocation']);
   await pg.setGeolocation({ longitude: ll[0], latitude: ll[1], accuracy: acc });
 }
-// gps: a [lon, lat] to start with the position allowed there, or false (default) to leave the permission unset
-export async function open({ width = 390, height = 844, scale = 2, args = [], gps: at = false } = {}) {
+// gps: the position allowed from the start, [lon, lat] (default: the example point, so Home opens on the map as on a phone
+// that allowed it before), or false to leave the permission unset (Home then shows Discover)
+export async function open({ width = 390, height = 844, scale = 2, args = [], gps: at = YOU } = {}) {
   const exe = process.env.CHROME || GUESS[process.platform];
   if (!exe || !fs.existsSync(exe)) throw new Error('Chrome not found: set CHROME=/path/to/chrome');
   // swiftshader flags give WebGL (the 3D map) in headless Chrome on machines without a GPU

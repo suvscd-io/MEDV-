@@ -38,8 +38,12 @@ export const inRegion = ll => ll[0] >= REGION[0] - 0.02 && ll[0] <= REGION[2] + 
 const FAR = 3000; // straight line in metres: past this, the app offers Google Maps instead of a walk
 export const GOOD_ACC = 60, FIX_WAIT = 10000; // a route waits up to FIX_WAIT ms for a fix this precise (metres)
 export const presenting = () => innerWidth >= 900;
-const pos = { ll: presenting() ? YOU.slice() : null, live: false, acc: 0, hd: null, watch: 0, last: null };
+const pos = { ll: presenting() ? YOU.slice() : null, live: false, acc: 0, hd: null, watch: 0, last: null, err: null };
 export const here = () => pos.ll, known = () => !!pos.ll, isLive = () => pos.live, accuracy = () => pos.live ? pos.acc : 0;
+/** A position search is running (asked, no fix yet) */
+export const locating = () => !!pos.watch && !pos.live;
+/** Why the last position request failed: 'denied', 'none', or null */
+export const posError = () => pos.err;
 const subs = new Set();
 /** Called when the position changes enough to change distances (or when it switches between example and real) */
 export const onHere = f => { subs.add(f); return () => subs.delete(f); };
@@ -632,16 +636,17 @@ export function locate() {
     const ok = g => {
       const ll = [g.coords.longitude, g.coords.latitude];
       const moved = !pos.live || !pos.last || meters(pos.last, ll) > 30;
-      pos.ll = ll; pos.acc = g.coords.accuracy || 0;
+      pos.ll = ll; pos.acc = g.coords.accuracy || 0; pos.err = null;
       if (g.coords.heading != null && !isNaN(g.coords.heading) && (g.coords.speed || 0) > 0.6) pos.hd = g.coords.heading;
       if (!pos.live) pos.live = true;
       if (first) { first = false; res(inRegion(ll) ? 'live' : 'outside'); }
       if (moved && !navRun) { pos.last = ll; refresh(); }
       drawYou(); fixSubs.forEach(f => f());
     };
-    const bad = e => { if (first) { first = false; stopWatch(); res(e.code === 1 ? 'denied' : 'none'); } };
-    stopWatch();
+    const bad = e => { if (first) { first = false; stopWatch(); pos.err = e.code === 1 ? 'denied' : 'none'; res(pos.err); refresh(); } };
+    stopWatch(); pos.err = null;
     pos.watch = navigator.geolocation.watchPosition(ok, bad, { enableHighAccuracy: true, maximumAge: 4000, timeout: 25000 });
+    if (!pos.ll) refresh(); // the screens can say that the search has started
   });
 }
 function stopWatch() { if (pos.watch) navigator.geolocation.clearWatch(pos.watch); pos.watch = 0; }
@@ -655,12 +660,12 @@ export function useDemo() {
 /** No position at all: no dot, no distance, no route */
 export function forget() {
   stopWatch(); stopNav();
-  Object.assign(pos, { ll: null, live: false, acc: 0, hd: null, last: null });
+  Object.assign(pos, { ll: null, live: false, acc: 0, hd: null, last: null, err: null });
   drawYou(); refresh();
 }
 /** If the phone already allowed the position for this app, start following it without asking again */
 export async function autoLocate() {
-  if (sk || pos.live || !navigator.geolocation || !navigator.permissions) return false;
+  if (sk || pos.live || presenting() || !navigator.geolocation || !navigator.permissions) return false; // the presentation keeps its example point
   const st = await navigator.permissions.query({ name: 'geolocation' }).catch(() => null);
   if (st?.state !== 'granted') return false;
   locate(); return true;

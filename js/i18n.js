@@ -67,8 +67,6 @@ const D = {
   ob2L: ['Il choisit ce que vend la machine et les questions à poser. Au moindre doute, vous lui parlez.', 'They choose what the machine sells and which questions it asks. If there is any doubt, you talk to them.', 'هو من يختار ما تبيعه الآلة والأسئلة التي تطرحها. وعند أي شك، تتحدث معه مباشرة.'],
   ob3T: ['Votre boîte descend jusqu’à vous', 'Your box comes down to you', 'علبتك تنزل إليك'],
   ob3L: ['Payez dans l’application ou à la machine, par carte ou en espèces. Montrez votre code, l’ascenseur vous apporte la boîte.', 'Pay in the app or at the machine, by card or in cash. Show your code and the lift brings you the box.', 'ادفع في التطبيق أو عند الآلة، بالبطاقة أو نقداً. أظهر رمزك فيحضر لك المصعد العلبة.'],
-  locT: ['Trouvez la machine la plus proche', 'Find the nearest machine', 'اعثر على أقرب آلة'],
-  locL: ['Votre position sert seulement quand l’application est ouverte, pour montrer les machines et les pharmacies autour de vous.', 'We use your location only while the app is open, to show machines and pharmacies near you.', 'نستعمل موقعك فقط عندما يكون التطبيق مفتوحاً، لنعرض لك الآلات والصيدليات القريبة منك.'],
   locAllow: ['Autoriser pendant l’utilisation', 'Allow while using the app', 'السماح أثناء استخدام التطبيق'],
   locLater: ['Plus tard, je choisis mon quartier', 'Not now, I will choose my area', 'ليس الآن، سأختار حيّي'],
   // Home
