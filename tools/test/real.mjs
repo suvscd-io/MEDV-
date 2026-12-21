@@ -1,0 +1,140 @@
+// The main app is real: no example position, machine, stock or demo word; the buying demo lives at /demo/.
+// Usage: node tools/test/real.mjs http://localhost:8000/ test-shots/ [section]   (no section: all of them)
+// Prints "OK: <section>" for each section that passes, exits 1 if anything fails.
+import fs from 'fs';
+import { open, boot, sleep, gps, walkGps, YOU } from './_browser.mjs';
+const BASE = process.argv[2] || 'http://localhost:8000/', OUT = process.argv[3] || 'test-shots/', ONLY = process.argv[4];
+const DEMO = BASE + 'demo/';
+fs.mkdirSync(OUT, { recursive: true });
+const fails = [];
+const check = (ok, msg) => { if (!ok) { fails.push(msg); console.log('FAIL', msg); } };
+// Run code inside the page with the app's own modules (same instances as the app)
+const run = (pg, code, arg) => pg.evaluate(async (c, a) => {
+  const root = new URL('.', document.baseURI).href;
+  const [M, { API, S, save }, SC, I, MO] = await Promise.all(['js/map.js', 'js/state.js', 'js/screens.js', 'js/i18n.js', 'js/mode.js'].map(f => import(root + f)));
+  const q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
+  const vis = e => !!e && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden]');
+  // eslint-disable-next-line no-new-func
+  return new Function('M', 'API', 'S', 'save', 'SC', 'I', 'MO', 'q', 'qa', 'vis', 'arg', `return (async () => { ${c} })()`)(M, API, S, save, SC, I, MO, q, qa, vis, a);
+}, code, arg);
+const browsers = new Set();
+const opened = async o => { const b = await open(o); browsers.add(b.browser); return b; };
+const noErrors = (logs, name) => { const e = logs.filter(l => /pageerror|error:/.test(l)); check(!e.length, `${name}: console errors ${e.slice(0, 3).join(' | ')}`); };
+
+const SECTIONS = {
+  // The demo has its own address and its own saved data; the main app is not the demo
+  mode: async () => {
+    const { browser, pg, logs } = await opened({});
+    await boot(pg, BASE); await sleep(2000);
+    let r = await run(pg, `return { demo: MO.DEMO, saved: !!localStorage.getItem('medv4'), manifest: !!q('link[rel=manifest]') };`);
+    check(r.demo === false && r.saved && r.manifest, `mode: the main app is not the demo, saves under medv4 and can be installed (${JSON.stringify(r)})`);
+    await boot(pg, DEMO); await sleep(2500);
+    r = await run(pg, `return { demo: MO.DEMO, saved: !!localStorage.getItem('medv4-demo'), manifest: !!q('link[rel=manifest]'), scr: !!q('.scr') };`).catch(e => ({ err: e.message.slice(0, 120) }));
+    check(r.demo === true && r.saved && r.manifest === false && r.scr, `mode: /demo/ is the demo, saves under medv4-demo, cannot be installed (${JSON.stringify(r)})`);
+    // A box bought in the demo never shows in the main app
+    await run(pg, `S.orders.push({ k: 'para', mach: 'a', at: Date.now(), until: Date.now() + 1800000, status: 'ready', code: '123456', pin: '123456', lane: 'A1', pay: 'app', paid: true }); save();`).catch(() => {});
+    await pg.goto(BASE, { waitUntil: 'load' }); await sleep(2000);
+    r = await run(pg, `return { n: S.orders.length, demo: MO.DEMO };`);
+    check(r.n === 0 && r.demo === false, `mode: a box of the demo is not in the main app (${JSON.stringify(r)})`);
+    noErrors(logs, 'mode');
+    await browser.close();
+  },
+
+  // Only the real position, on every screen size: a phone, a phone turned sideways, a computer
+  position: async () => {
+    for (const [w, h] of [[390, 844], [915, 412], [1440, 900]]) {
+      const n = `position ${w}x${h}`;
+      const { browser, pg, logs } = await opened({ width: w, height: h, scale: 1, gps: false });
+      await boot(pg, BASE + '?launch=0'); await sleep(3000);
+      let r = await run(pg, `return { k: M.known(), h: M.here(), live: M.isLive(), disc: !!q('.scr.dscr'), ex: document.body.innerText.includes(I.t('posDemo')) };`);
+      check(r.k === false && r.h === null && !r.live, `${n}: no position before the GPS (${JSON.stringify(r)})`);
+      check(r.disc, `${n}: Discover is shown before the position`);
+      check(!r.ex, `${n}: no example position text`);
+      // Allow, through the app's own question: the real GPS answers, on a computer too
+      await gps(pg);
+      await pg.click('.scr [data-a=askpos]'); await sleep(700);
+      await pg.click('#modal [data-allow]'); await sleep(3500);
+      r = await run(pg, `return { live: M.isLive(), disc: !!q('.scr.dscr'), dim: q('#map').classList.contains('dim'), ex: document.body.innerText.includes(I.t('posDemo')) };`);
+      check(r.live, `${n}: allowing gives the live position (${JSON.stringify(r)})`);
+      check(!r.disc && !r.dim, `${n}: Home shows the map once the position is known`);
+      check(!r.ex, `${n}: no example position text once live`);
+      // The map's position card never offers the example position, and the walk is never simulated
+      await run(pg, `API.tab('map');`); await sleep(2500);
+      r = await run(pg, `const t = document.body.innerText; return { back: t.includes(I.t('backDemo')), sim: !!q('[data-sim]') || t.includes(I.t('simulate')) };`);
+      check(!r.back, `${n}: no "back to the example" on the map`);
+      check(!r.sim, `${n}: no simulated walk on the map`);
+      noErrors(logs, n);
+      await browser.close();
+    }
+  },
+
+  // Machines come only from js/machines.js: none today; one added there shows everywhere, never as an example
+  machines: async () => {
+    const banned = /exemple|example|démo|\bdemo|simulation|simuler|مثال|تجريبي|محاكاة/i;
+    let { browser, pg, logs } = await opened({ width: 390, height: 844, scale: 1 });
+    await boot(pg, BASE + '?launch=0'); await sleep(3500);
+    await run(pg, `API.tab('map');`); await sleep(2500);
+    let r = await run(pg, `return { n: M.MACHINES.length, mk: qa('.mk-m').length, rows: qa('.msheet [data-place]').length, chip: !!q('[data-f=mach]') };`);
+    check(r.n === 0 && !r.mk && !r.rows && !r.chip, `machines: no machine, marker, row or filter while the real list is empty (${JSON.stringify(r)})`);
+    noErrors(logs, 'machines none');
+    await browser.close();
+    // One real machine added by the team
+    ({ browser, pg, logs } = await opened({ width: 390, height: 844, scale: 1 }));
+    await pg.setBypassServiceWorker(true); await pg.setRequestInterception(true);
+    const ONE = `export const REAL_MACHINES = [{ id: 'casa-1', lon: -7.6326, lat: 33.5862, pharmacy: 'Pharmacie Test', street: { fr: 'Rue Test', ar: 'زنقة تجربة' },
+      area: { fr: 'Casablanca', ar: 'الدار البيضاء' }, hours: '24h', pay: ['card', 'cash'], sells: ['para', 'ibu'] }];`;
+    pg.on('request', q => q.url().split('?')[0].endsWith('/js/machines.js') ? q.respond({ status: 200, contentType: 'text/javascript', body: ONE }) : q.continue());
+    await boot(pg, BASE + '?launch=0'); await sleep(3500);
+    await run(pg, `API.tab('map');`); await sleep(2500);
+    r = await run(pg, `return { n: M.MACHINES.join(), mk: qa('.mk-m').length, rows: qa('.msheet [data-place=casa-1]').length, chip: !!q('[data-f=mach]') };`);
+    check(r.n === 'casa-1' && r.mk === 1 && r.rows >= 1 && r.chip, `machines: the real machine has its marker, row and filter (${JSON.stringify(r)})`);
+    await run(pg, `API.go('mach', { x: 'casa-1' });`); await sleep(1500);
+    r = await run(pg, `const s = qa('.scr').at(-1).innerText; return { ph: s.includes('Pharmacie Test'), bad: (s.match(arg) || [null])[0] };`, banned.source);
+    check(r.ph, 'machines: the machine page names its pharmacy');
+    check(!r.bad, `machines: no example word on the machine page (${r.bad})`);
+    noErrors(logs, 'machines one');
+    await browser.close();
+  },
+
+  // Walking directions to a real pharmacy, from the real GPS, followed live to the arrival
+  'walk-pharmacy': async () => {
+    const NEAR = 'f0c80406', FARP = '28aa6973'; // Pharmacie Du Jura (175 m from the test point), Pharmacie Alassima (145 km)
+    const { browser, pg, logs } = await opened({ width: 390, height: 844, scale: 1 });
+    await boot(pg, BASE + '?launch=0'); await sleep(3500);
+    await run(pg, `API.tab('map');`); await sleep(2500);
+    await pg.click(`.msheet [data-ph="${NEAR}"]`); await sleep(1500);
+    let r = await run(pg, `return { go: !!q('.msheet [data-route="${NEAR}"]'), gm: !!q('.msheet a[href*="google.com/maps"]') };`);
+    check(r.go && r.gm, `walk-pharmacy: a near pharmacy offers Directions and Google Maps (${JSON.stringify(r)})`);
+    await pg.click(`.msheet [data-route="${NEAR}"]`); await sleep(3500);
+    r = await run(pg, `const p = M.PLACES[arg], h = M.here(); return { route: !!p?.route, n: p?.route?.length, d0: p?.route ? M.meters(p.route[0], h) : -1, est: p?.est, nav: !!q('.msheet [data-nav]'), sim: !!q('[data-sim]') };`, NEAR);
+    check(r.route && r.n > 1 && r.d0 < 40 && r.est === false, `walk-pharmacy: the route starts at the real position (${JSON.stringify(r)})`);
+    check(r.nav && !r.sim, 'walk-pharmacy: the walk starts live, never as a simulation');
+    await pg.screenshot({ path: OUT + 'r4-route-fr.png' });
+    const coords = await run(pg, `return M.PLACES[arg].route;`, NEAR);
+    await pg.click('.msheet [data-nav]'); await sleep(1200);
+    r = await run(pg, `return { live: !!q('.sim') && q('.sim').textContent === I.t('liveWalk') };`);
+    check(r.live, 'walk-pharmacy: the walk says it is live');
+    await walkGps(pg, coords, 250); await sleep(2000);
+    r = await run(pg, `return { arrived: (q('.msheet')?.innerText || '').includes(I.t('arrivedT')), name: (q('.msheet')?.innerText || '').includes('Pharmacie Du Jura') };`);
+    check(r.arrived && r.name, `walk-pharmacy: arrival at the pharmacy (${JSON.stringify(r)})`);
+    await pg.screenshot({ path: OUT + 'r4-arrived-fr.png' });
+    // Far away: straight-line distance and Google Maps, never a made-up walk
+    await run(pg, `q('.msheet [data-close]')?.click();`); await sleep(800);
+    await run(pg, `API.tab('map', { ph: arg });`, FARP); await sleep(2000);
+    r = await run(pg, `const s = q('.msheet')?.innerText || ''; return { open: s.includes('Pharmacie Alassima'), go: !!q('.msheet [data-route]'), gm: !!q('.msheet a[href*="google.com/maps"][href*="driving"]'), line: s.includes(I.t('lineL')) };`);
+    check(r.open && !r.go && r.gm && r.line, `walk-pharmacy: a far pharmacy gives the straight line and Google Maps by car (${JSON.stringify(r)})`);
+    noErrors(logs, 'walk-pharmacy');
+    await browser.close();
+  }
+};
+
+for (const [name, f] of Object.entries(SECTIONS)) {
+  if (ONLY && ONLY !== name) continue;
+  const before = fails.length;
+  try { await f(); } catch (e) { check(false, `${name}: ${e.message.slice(0, 200)}`); }
+  for (const b of browsers) await b.close().catch(() => {});
+  browsers.clear();
+  if (fails.length === before) console.log('OK:', name);
+}
+console.log(fails.length ? `${fails.length} problem(s)` : 'OK: real');
+process.exit(fails.length ? 1 : 0);

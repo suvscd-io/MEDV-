@@ -5,7 +5,7 @@ import fs from 'fs';
 const GUESS = { linux: '/usr/bin/google-chrome', darwin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', win32: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' };
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const YOU = [-7.635047, 33.584135]; // the example point (Maârif), MAPD.you
-const ORIGIN = 'http://localhost:8000';
+const ORIGIN = process.env.ORIGIN || 'http://localhost:8000'; // the address the fake GPS is allowed for
 /** Fake GPS: allow the position for the test server and put the phone at ll ([lon, lat]) with this accuracy in metres */
 export async function gps(pg, ll = YOU, acc = 12) {
   await pg.browser().defaultBrowserContext().overridePermissions(ORIGIN, ['geolocation']);

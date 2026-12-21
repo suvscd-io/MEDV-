@@ -788,7 +788,7 @@ function posCard() {
     ${M.isSketch() ? '' : `<button class="btn sm" data-pos>${t('useMyPos')}</button>`}</div></div>`;
   const acc = Math.max(5, Math.round(M.accuracy() / 5) * 5), rough = M.accuracy() > M.GOOD_ACC, out = !M.inRegion(M.here());
   return `<div class="poscard posrow live${rough ? ' rough' : ''}"><i class="pdot" aria-hidden="true"></i><div class="rt"><b>${t('posLive')}</b><span data-acc>${out ? t('locOut') : rough ? `<bdi>±${dist(acc)}</bdi>. ${t('posRough')}` : t('posAcc', { m: `<bdi>±${dist(acc)}</bdi>` })}</span>
-    <button class="btn sm ghost" data-pos>${t(M.presenting() ? 'backDemo' : 'posStop')}</button></div></div>`;
+    <button class="btn sm ghost" data-pos>${t(M.example() ? 'backDemo' : 'posStop')}</button></div></div>`;
 }
 // Machines and pharmacies to list: those of the chosen town first, then by distance from you (or from the town, or Casablanca)
 function listed(town, n) {
@@ -858,10 +858,10 @@ function mapScreen(el, p) {
     },
     route: v => {
       // In the presentation the example walk is a simulation, and its button says so
-      const id = v.id, x = PLACES[id], gm = M.gmaps(x.lat, x.lon), demo = M.presenting() && !M.isLive();
+      const id = v.id, x = PLACES[id], gm = M.gmaps(x.lat, x.lon), demo = M.example() && !M.isLive();
       return `<div class="in"><div class="pl-h"><div><p class="k">${t('machineT')}, ${street(id)}</p><div class="big num" style="margin-top:8px">${x.walk}<small>${t('min')} ${t('walkMin')}</small></div><p class="p" style="margin-top:6px">${dist(x.m)}, ${t('arriveAt', { t: eta(x.walk) })}</p></div><button class="ib" data-close aria-label="${t('close')}">${icon('close', 16, 2)}</button></div>
         <div class="btns two" style="margin-top:18px"><button class="btn" data-nav="${id}"${demo ? ` data-sim="${id}"` : ''}>${t(demo ? 'simulate' : 'startWalk')}</button><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">${t('gmapsShort')}</a></div>
-        ${M.presenting() && M.isLive() ? `<button class="link simlink" data-sim="${id}">${t('simulate')}</button>` : ''}
+        ${M.example() && M.isLive() ? `<button class="link simlink" data-sim="${id}">${t('simulate')}</button>` : ''}
         <p class="k" style="margin-top:26px">${t('stepsT')}</p><div class="steps">${stepRows(id)}</div><p class="fine" style="margin-top:10px">${t('routeNote')}</p></div>`;
     },
     nav: v => `<div class="in navbot"><div><div class="big num" data-nl>${PLACES[v.id].walk}<small>${t('min')}</small></div><p class="p" data-nd>${dist(PLACES[v.id].m)}</p></div><button class="btn sm" data-endnav>${t('endNav')}</button></div>`,

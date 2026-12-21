@@ -4,6 +4,7 @@
 // Map styles, markers, routes, the walking network on the phone and the walking simulation are MEDV's own.
 import { MAPD } from './mapdata.js';
 import { heart } from './kit.js';
+import { DEMO as IS_DEMO } from './mode.js';
 
 export const YOU = MAPD.you, PLACES = MAPD.places, PHARMA = MAPD.pharmacies, REGION = MAPD.region;
 const IDS = Object.keys(PLACES);
@@ -32,13 +33,15 @@ export const gmaps = (lat, lon, mode = 'walking') => `https://www.google.com/map
 export const inRegion = ll => ll[0] >= REGION[0] - 0.02 && ll[0] <= REGION[2] + 0.02 && ll[1] >= REGION[1] - 0.02 && ll[1] <= REGION[3] + 0.02;
 
 /* ---------- Where you are ----------
-   On a phone the app uses only your real position, and only after you agree; until then there is no position at all
+   The app uses only your real position, and only after you agree; until then there is no position at all
    (no dot, no distance, no route). Your position stays on this phone: MEDV never sends it anywhere.
-   The desktop presentation (900 px and wider, used for filming) starts at the example point, labelled as such. */
+   Only the demo (/demo/), shown on a computer (900 px and wider, used for filming), starts at the example point, labelled as such. */
 const FAR = 3000; // straight line in metres: past this, the app offers Google Maps instead of a walk
 export const GOOD_ACC = 60, FIX_WAIT = 10000; // a route waits up to FIX_WAIT ms for a fix this precise (metres)
 export const presenting = () => innerWidth >= 900;
-const pos = { ll: presenting() ? YOU.slice() : null, live: false, acc: 0, hd: null, watch: 0, last: null, err: null };
+/** The example point is used: only in the demo, on a computer */
+export const example = () => IS_DEMO && presenting();
+const pos = { ll: example() ? YOU.slice() : null, live: false, acc: 0, hd: null, watch: 0, last: null, err: null };
 export const here = () => pos.ll, known = () => !!pos.ll, isLive = () => pos.live, accuracy = () => pos.live ? pos.acc : 0;
 /** A position search is running (asked, no fix yet) */
 export const locating = () => !!pos.watch && !pos.live;
@@ -347,7 +350,7 @@ export async function initSketch(container, o = {}) {
   try {
     const { makeSketch } = await import('./sketch.js');
     sk = makeSketch(container, {
-      you: YOU, hideYou: !presenting(), pharma: PHARMA.filter(x => meters(YOU, [x.lon, x.lat]) < 4000), ids: Object.keys(DEMO), theme: cur.theme, camera: o.camera || CAM.hero(),
+      you: YOU, hideYou: !example(), pharma: PHARMA.filter(x => meters(YOU, [x.lon, x.lat]) < 4000), ids: Object.keys(DEMO), theme: cur.theme, camera: o.camera || CAM.hero(),
       youEl, placeEl, placeLL, route: id => PLACES[id].route, place: id => PLACES[id],
       onPick: pk => onPick(pk), onRotate: o.onRotate
     });
@@ -578,6 +581,7 @@ export function startNav(id, cb = () => {}, o = {}) {
     navRun = { stop, pause: () => {}, live: true };
     return navRun;
   }
+  if (!IS_DEMO) return null; // the real app never simulates a walk
   const dur = o.duration || (15000 + p.len * 9);
   let t0 = 0, last = 0, hd = headingAt(p, 0), raf = 0, paused = false;
   const frame = t => {
@@ -614,7 +618,7 @@ function circle(ll, r) {
   return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [c] } };
 }
 function drawYou() {
-  sk?.showYou?.(!!pos.ll && presenting());
+  sk?.showYou?.(!!pos.ll && example());
   // the "you" marker exists only while a position is known
   if (map && pos.ll && !mk.you) mk.you = new (ML().Marker)({ element: youEl(), pitchAlignment: 'map', rotationAlignment: 'map' }).setLngLat(pos.ll).addTo(map);
   if (mk.you && !pos.ll) { mk.you.remove(); mk.you = null; }
@@ -655,9 +659,9 @@ export function locate() {
   });
 }
 function stopWatch() { if (pos.watch) navigator.geolocation.clearWatch(pos.watch); pos.watch = 0; }
-/** Back to the example position (the one used in the videos). Only in the desktop presentation: on a phone it forgets the position. */
+/** Back to the example position (the one used in the videos). Only in the demo on a computer: anywhere else it forgets the position. */
 export function useDemo() {
-  if (!presenting()) return forget();
+  if (!example()) return forget();
   stopWatch(); stopNav();
   Object.assign(pos, { ll: YOU.slice(), live: false, acc: 0, hd: null, last: null });
   drawYou(); refresh();
@@ -670,7 +674,7 @@ export function forget() {
 }
 /** If the phone already allowed the position for this app, start following it without asking again */
 export async function autoLocate() {
-  if (sk || sketching || pos.live || presenting() || !navigator.geolocation || !navigator.permissions) return false; // the presentation keeps its example point
+  if (sk || sketching || pos.live || example() || !navigator.geolocation || !navigator.permissions) return false; // the presentation keeps its example point
   const st = await navigator.permissions.query({ name: 'geolocation' }).catch(() => null);
   if (st?.state !== 'granted' || sk || sketching) return false;
   locate(); return true;
