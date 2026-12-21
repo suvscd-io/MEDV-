@@ -26,6 +26,8 @@ export const dist = m => {
   const k = (m / 1000).toFixed(1);
   return `${lang === 'fr' ? k.replace('.', ',') : k} ${L(['km', 'km', 'كلم'])}`;
 };
+// The comma between two parts of a line: the Arabic comma in Arabic
+export const comma = () => lang === 'ar' ? '، ' : ', ';
 export const money = n => lang === 'fr' ? n.toFixed(2).replace('.', ',') + ' DH' : lang === 'ar' ? n.toFixed(2) + ' درهم' : n.toFixed(2) + ' MAD';
 export const t = (k, v = {}) => {
   if (PL[k]) return plural(k, v.n);

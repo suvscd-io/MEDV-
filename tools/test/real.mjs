@@ -6,6 +6,8 @@ import { open, boot, sleep, gps, walkGps, YOU } from './_browser.mjs';
 const BASE = process.argv[2] || 'http://localhost:8000/', OUT = process.argv[3] || 'test-shots/', ONLY = process.argv[4];
 const DEMO = BASE + 'demo/';
 // Words that must never show in the real app
+// While no machine is installed, nothing talks as if one were there (titles, tonight's stock, searching for a machine)
+const NOMACH = /^(Machines MEDV|MEDV machines|آلات MEDV)$|ce soir|tonight|الليلة|Machine, pharmacie|Machine, pharmacy|آلة، صيدلية/m;
 // The real app sells nothing in the app: the profile never talks about buying or a box arriving
 const BUYW = '/acheter|to buy|boîte arrive|box arrives|للشراء|وصول علبتك/i';
 // ("par exemple", "for example" and "على سبيل المثال" are plain language, not example data)
@@ -273,7 +275,7 @@ const SECTIONS = {
         await run(pg, `API.closeModal?.(true); ${code};`).catch(e => hits.push(`${name}: ${e.message.slice(0, 80)}`));
         await sleep(name.startsWith('product') || name.startsWith('leaflet') || name.startsWith('sym') ? 500 : 1100);
         const txt = await run(pg, read);
-        const m = txt.match(banned);
+        const m = txt.match(banned) || txt.match(NOMACH) || txt.match(/\bmedv\b/) || (lang === 'ar' && txt.match(/[\u0600-\u06FF], [\u0600-\u06FF]/));
         if (m) hits.push(`${name} "${txt.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, ' ')}"`);
       }
       check(!hits.length, `words ${lang}: ${hits.length} hit(s)\n    ${hits.join('\n    ')}`);
@@ -295,6 +297,56 @@ const SECTIONS = {
     const m = r.txt.match(banned);
     check(!m && !r.jl && r.tour, `words: the computer panel has no journeys and no demo words, and links the tour (${JSON.stringify({ hit: m?.[0], jl: r.jl, tour: r.tour })})`);
     await pg.screenshot({ path: OUT + 'r9-desktop.png' });
+    await browser.close();
+  },
+
+  // Ready for the Play Store steps: a public privacy page, a complete install file with real-app pictures, the team's notes
+  store: async () => {
+    const { browser, pg, logs } = await opened({ width: 390, height: 844, scale: 1 });
+    // The privacy page answers on its own, in three languages, and names what stays on the phone
+    let res = await pg.goto(BASE + 'privacy.html', { waitUntil: 'load' });
+    let r = await run(pg, `const txt = document.body.textContent; return { fr: !!q('[lang=fr]'), en: !!q('[lang=en]'), ar: !!q('[lang=ar][dir=rtl]'), txt, title: document.title };`);
+    check(res.status() === 200 && r.fr && r.en && r.ar, `store: privacy.html answers in French, English and Arabic (${res.status()}, ${JSON.stringify({ fr: r.fr, en: r.en, ar: r.ar })})`);
+    for (const w of [/position/i, /santé/i, /health/i, /téléphone/i, /phone/i, /موقع/, /هاتف/, /supprim|effac/i, /delete/i])
+      check(w.test(r.txt), `store: privacy.html speaks about ${w}`);
+    check(!banned.test(r.txt), `store: privacy.html has no demo words (${r.txt.match(banned)?.[0]})`);
+    // It fits a phone, shows the real logo colours, and follows a language change in the address
+    r = await run(pg, `location.hash = 'ar'; await new Promise(r => setTimeout(r, 400));
+      const hr = q('.logo .hr'); const sw = q('.lsw').getBoundingClientRect(); return { wide: Math.round(Math.max(document.documentElement.scrollWidth - innerWidth, sw.right - (innerWidth - 16), 16 - sw.left)), heart: hr ? getComputedStyle(hr).fill : null, dir: document.documentElement.dir, shown: q('article.on')?.lang };`);
+    check(r.wide <= 0, `store: privacy.html fits a 390 px phone (${r.wide} px too wide)`);
+    check(r.heart === 'rgb(255, 70, 88)' || r.heart === 'rgb(255, 85, 102)', `store: privacy.html shows the logo heart in red (${r.heart})`);
+    check(r.dir === 'rtl' && r.shown === 'ar', `store: privacy.html follows #ar (${r.dir}, ${r.shown})`);
+    await pg.screenshot({ path: OUT + 'r10-privacy-ar.png', fullPage: false });
+    await run(pg, `location.hash = 'fr';`); await sleep(400);
+    await pg.screenshot({ path: OUT + 'r10-privacy.png', fullPage: false });
+    // The install file
+    // (files are fetched from the page, not opened as pages: an opened image makes the browser ask for /favicon.ico)
+    const status = u => pg.evaluate(u => fetch(u, { cache: 'no-store' }).then(r => r.status), new URL(u, BASE).href);
+    const mf = await pg.evaluate(u => fetch(u).then(r => r.json()), BASE + 'manifest.webmanifest');
+    check(mf.id && mf.start_url && mf.scope && mf.display === 'standalone', `store: manifest id, start_url, scope, standalone (${JSON.stringify({ id: mf.id, s: mf.start_url, sc: mf.scope, d: mf.display })})`);
+    check(mf.icons.some(i => i.purpose === 'maskable' && i.sizes === '512x512'), 'store: a maskable 512 icon');
+    const words = JSON.stringify([mf.description, mf.shortcuts, mf.screenshots]);
+    check(!banned.test(words), `store: no demo words in the install file (${words.match(banned)?.[0]})`);
+    check(!/orders|ascenseur|lift|machine ouverte|machine open/i.test(words), 'store: no shortcut or picture of the buying demo in the install file');
+    check((mf.screenshots || []).length >= 4 && mf.screenshots.every(x => x.sizes === '1080x2340' && x.label), `store: 4 install pictures with labels (${(mf.screenshots || []).length})`);
+    for (const x of [...mf.screenshots, ...mf.icons, ...(mf.shortcuts || []).flatMap(c => c.icons || [])]) {
+      check(await status(x.src) === 200, `store: ${x.src} exists`);
+    }
+    // Every shortcut opens its screen
+    for (const c of mf.shortcuts || []) {
+      await boot(pg, new URL(c.url, BASE).href + '&launch=0', { onb: true }); await sleep(2500);
+      const v = new URLSearchParams(c.url.split('?')[1]).get('go');
+      const top = await run(pg, `return qa('#tabs button.on, #tabs [aria-current=page]')[0]?.dataset.v || '';`);
+      check(top === v, `store: the shortcut "${c.name}" opens ${v} (${top})`);
+    }
+    // The privacy screen links to the public page
+    await boot(pg, BASE + '?launch=0'); await sleep(2500);
+    await run(pg, `API.go('privacy');`); await sleep(1200);
+    r = await run(pg, `return qa('.scr').at(-1).querySelector('a[href*="privacy.html"]')?.target || null;`);
+    check(r === '_blank', `store: the privacy screen links to the public page (${r})`);
+    // The team's notes
+    for (const f of ['docs/play-store.md', 'docs/machines.md']) check(fs.existsSync(f) && fs.readFileSync(f, 'utf8').length > 800, `store: ${f} is written`);
+    noErrors(logs, 'store');
     await browser.close();
   },
 

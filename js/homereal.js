@@ -2,7 +2,7 @@
 // (Directions, a machine's page, the Map tab). From the top: what MEDV does, the MEDV machines and their state
 // (only real ones, from js/machines.js; until the first is installed, the card that says they are coming),
 // symptoms, simple medicines with official prices, how it works, the nearest real pharmacy, Night help.
-import { t, dist } from './i18n.js';
+import { t, dist, comma } from './i18n.js';
 import { icon, logo, heart } from './kit.js';
 import * as M from './map.js';
 import { API } from './state.js';
@@ -25,8 +25,8 @@ export function machState(x, now = new Date()) {
   const a = mins(m[1]), b = mins(m[2]), n = now.getHours() * 60 + now.getMinutes();
   return (a <= b ? n >= a && n < b : n >= a || n < b) ? { k: 'open', until: m[2] } : { k: 'closed', at: m[1] };
 }
-export const stateText = s => s.k === 'off' ? t('mOff') : s.k === 'closed' ? `${t('mClosed')}, ${t('mOpensAt', { h: `<span class="num">${s.at}</span>` })}`
-  : s.k === 'open' ? `${t('mOpen')}, ${s.h24 ? t('h24').toLowerCase() : t('mUntil', { h: `<span class="num">${s.until}</span>` })}` : '';
+export const stateText = s => s.k === 'off' ? t('mOff') : s.k === 'closed' ? `${t('mClosed')}${comma()}${t('mOpensAt', { h: `<span class="num">${s.at}</span>` })}`
+  : s.k === 'open' ? `${t('mOpen')}${comma()}${s.h24 ? t('h24').toLowerCase() : t('mUntil', { h: `<span class="num">${s.until}</span>` })}` : '';
 const ORDER = { open: 0, closed: 1, unknown: 2, off: 3 };
 function machRows() {
   const ids = M.nearest(M.MACHINES).map(id => ({ id, s: machState(M.PLACES[id]) })).sort((a, b) => ORDER[a.s.k] - ORDER[b.s.k]);

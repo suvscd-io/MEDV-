@@ -2,7 +2,7 @@
   "id": "./",
   "name": "MEDV",
   "short_name": "MEDV",
-  "description": "La pharmacie est fermée. Le médicament est toujours là. Application de démonstration.",
+  "description": "Dites ce qui ne va pas : MEDV vous montre le médicament simple qui convient, son prix public officiel, sa notice, et la pharmacie la plus proche à pied. Votre position et votre santé restent sur votre téléphone.",
   "lang": "fr",
   "dir": "ltr",
   "start_url": "./",
@@ -37,7 +37,7 @@
   ],
   "shortcuts": [
     {
-      "name": "Trouver une machine",
+      "name": "La pharmacie la plus proche",
       "short_name": "Carte",
       "url": "./?go=map",
       "icons": [
@@ -49,12 +49,12 @@
       ]
     },
     {
-      "name": "Mes boîtes",
-      "short_name": "Mes boîtes",
-      "url": "./?go=orders",
+      "name": "Mes prises",
+      "short_name": "Prises",
+      "url": "./?go=doses",
       "icons": [
         {
-          "src": "icons/sc-orders.png",
+          "src": "icons/sc-doses.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -67,28 +67,28 @@
       "sizes": "1080x2340",
       "type": "image/webp",
       "form_factor": "narrow",
-      "label": "Accueil : une machine ouverte près de vous"
+      "label": "Le bon médicament, et où le trouver"
     },
     {
-      "src": "screens/2-map.webp",
+      "src": "screens/2-search.webp",
       "sizes": "1080x2340",
       "type": "image/webp",
       "form_factor": "narrow",
-      "label": "La carte de la région et le chemin à pied"
+      "label": "Dites ce qui ne va pas, en français, en arabe ou en darija"
     },
     {
       "src": "screens/3-product.webp",
       "sizes": "1080x2340",
       "type": "image/webp",
       "form_factor": "narrow",
-      "label": "Un médicament, son prix public officiel et sa notice"
+      "label": "Le prix public officiel et une notice claire"
     },
     {
-      "src": "screens/4-machine.webp",
+      "src": "screens/4-walk.webp",
       "sizes": "1080x2340",
       "type": "image/webp",
       "form_factor": "narrow",
-      "label": "À la machine, l’ascenseur apporte votre boîte"
+      "label": "La pharmacie la plus proche, à pied, depuis votre position"
     }
   ]
 }

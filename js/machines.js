@@ -3,5 +3,5 @@
 // How to add one, and what each field means: docs/machines.md. Example of one entry:
 // { id: 'casa-maarif-1', lon: -7.6326, lat: 33.5862,
 //   pharmacy: 'Pharmacie ...', street: { fr: '12 Rue ...', ar: '12 زنقة ...' }, area: { fr: 'Maârif, Casablanca', ar: 'المعاريف، الدار البيضاء' },
-//   hours: '24h', pay: ['card', 'cash'], sells: ['para', 'ibu'] }
+//   hours: '24h', pay: ['card', 'cash'], sells: ['para', 'saline', 'thermo'] }
 export const REAL_MACHINES = [];

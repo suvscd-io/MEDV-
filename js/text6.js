@@ -273,4 +273,8 @@ export const T6 = {
   rSymFine: ['Chaque pharmacie partenaire choisit ce que vend sa machine.', 'Each partner pharmacy chooses what its machine sells.', 'كل صيدلية شريكة تختار ما تبيعه آلتها.'],
   rRegionL: ['Toutes les rues dans 8 villes, les grandes routes ailleurs.', 'Every street in 8 towns, main roads elsewhere.', 'كل الشوارع في 8 مدن، والطرق الرئيسية في باقي الجهة.'],
   rIntroP: ['L’application MEDV : comprendre ce que vous ressentez, trouver le bon produit simple et la pharmacie la plus proche, à pied. Les machines MEDV s’y ajoutent dès leur installation.', 'The MEDV app: understand what you feel, find the right simple product and the nearest pharmacy, on foot. MEDV machines join as soon as they are installed.', 'تطبيق MEDV: افهم ما تشعر به، واعثر على المنتج البسيط المناسب وأقرب صيدلية سيراً على الأقدام. تنضاف آلات MEDV فور تركيبها.'],
+  rPrivFull: ['Lire la politique de confidentialité', 'Read the privacy policy', 'اقرأ سياسة الخصوصية'],
+  notPartnerL: ['pas partenaire de MEDV', 'not a MEDV partner', 'ليست شريكة لـ MEDV'],
+  rMapPhT: ['Pharmacies', 'Pharmacies', 'الصيدليات'],
+  rSimpleT: ['Les produits simples', 'Simple products', 'المنتجات البسيطة'],
 };

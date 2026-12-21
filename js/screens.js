@@ -1,6 +1,6 @@
 // MEDV screens (v5). Each screen returns { html, cls, tab, map, mount }.
 // Honesty rules: machines are examples on real streets; real pharmacies come from open data and are not partners. No invented pharmacy on duty.
-import { t, L, lang, money, dist } from './i18n.js';
+import { t, L, lang, money, dist, comma } from './i18n.js';
 import { icon, logo, heart, heartPaths, P, CATS, questions, pname, LANES, laneName, laneOf } from './kit.js';
 import { pack, packTint, PCOL } from './packs.js';
 import { LEAF, PRICE_SRC, DOSE } from './leaflets.js';
@@ -74,7 +74,7 @@ const baseStock = (k, m) => {
   const h = seed(k + ':' + m) % 100; return h < 14 ? 0 : 1 + (h % 12);
 };
 // The real app: the nearest real pharmacies (open data, never partners), only once the position is known
-const phRows = n => M.known() ? PHARMA.slice(0, n).map(x => `<button class="row" data-a="ph" data-v="${x.id}"><span class="ri">${crossIc(16)}</span><span class="rt"><b>${esc(x.name)}</b><span>${t('realPh')}, ${t('hoursNo').toLowerCase()}</span></span>${x.m == null ? '' : `<span class="tm"><b class="num" style="font-size:17px">${dist(x.m)}</b></span>`}</button>`).join('') : '';
+const phRows = n => M.known() ? PHARMA.slice(0, n).map(x => `<button class="row" data-a="ph" data-v="${x.id}"><span class="ri">${crossIc(16)}</span><span class="rt"><b>${esc(x.name)}</b><span>${t('realPh')}${comma()}${t('hoursNo').toLowerCase()}</span></span>${x.m == null ? '' : `<span class="tm"><b class="num" style="font-size:17px">${dist(x.m)}</b></span>`}</button>`).join('') : '';
 // Where to find a medicine in the real app: a real machine that sells it, else a pharmacy near you
 const whereReal = (k, n = 3) => {
   const ms = M.nearest(MACHINES).filter(id => PLACES[id].sells?.includes(k)).slice(0, 2);
@@ -554,7 +554,7 @@ export const SCR = {
   help: () => {
     const ll = M.here(), live = M.isLive();
     const nums = [['141', 'n141', 'n141L'], ['15', 'n15', 'n15L'], ['0801000180', 'nCapm', 'nCapmL', '0801 000 180']];
-    const phRow = x => `<button class="row" data-a="ph" data-v="${x.id}" data-ph="${x.id}"><span class="ri">${crossIc(16)}</span><span class="rt"><b>${esc(x.name)}</b><span>${t('realPh')}, ${t('notPartner').toLowerCase()}</span></span><span class="tm"><b class="num" style="font-size:17px">${dist(x.m)}</b></span></button>`;
+    const phRow = x => `<button class="row" data-a="ph" data-v="${x.id}" data-ph="${x.id}"><span class="ri">${crossIc(16)}</span><span class="rt"><b>${esc(x.name)}</b><span>${t('realPh')}${comma()}${t('notPartnerL')}</span></span><span class="tm"><b class="num" style="font-size:17px">${dist(x.m)}</b></span></button>`;
     return { cls: 'ink', dark: true, html: `${bar(t('helpNight'))}
       <div class="in reveal hn"><h1 class="ttl">${t('hnT')}</h1><p class="lead">${t('hnL')}</p>
         <div class="sos">${nums.map(([n, a, b, show]) => `<a class="sosc" href="tel:${n}" aria-label="${t('callN', { n: show || n })}"><span class="rt"><b class="sn num" dir="ltr">${show || n}</b><b>${t(a)}</b><span>${t(b)}</span></span><span class="sc">${icon('phone', 22, 2)}</span></a>`).join('')}</div>
@@ -586,7 +586,7 @@ export const SCR = {
 
   /* Map: real streets, real pharmacies, example machines */
   map: p => ({ tab: 'map', cls: 'clear mapscr', map: 'explore', html: `
-      <div class="mapui"><button class="msearch" data-a="push" data-v="search">${icon('search', 20, 2)}<span>${t('mSearch')}</span></button>
+      <div class="mapui"><button class="msearch" data-a="push" data-v="search">${icon('search', 20, 2)}<span>${t(DEMO || MACHINES.length ? 'mSearch' : 'rFind')}</span></button>
         <div class="chips" role="group"${MACHINES.length ? '' : ' hidden'}>${[['all', 'fAll'], ['mach', 'fMach'], ['ph', 'fPharm']].map(([v, k]) => `<button data-f="${v}" class="${(p.f || 'all') === v ? 'on' : ''}">${t(k)}</button>`).join('')}</div>
         <div class="fabs"><button class="fab" data-a="locate" aria-label="${t('locate')}">${icon('target', 21)}</button><button class="fab" data-a="pitch" aria-label="${t('view3d')}">3D</button><button class="fab" data-a="north" aria-label="${t('compass')}"><svg class="needle" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 15.5 12h-7z" fill="var(--red)"/><path d="M12 21 8.5 12h7z" fill="currentColor" opacity=".35"/></svg></button></div>
         <span class="credit" data-cr>© OpenStreetMap, Overture</span></div>
@@ -638,7 +638,7 @@ export const SCR = {
       const draw = () => {
         const q = inp.value.trim();
         if (!q) {
-          out.innerHTML = `<p class="shint" aria-live="polite">${t(on ? 'voiceSay' : 'searchHint')}</p><div class="sec" style="margin-top:24px"><div class="sech"><h2 class="h2">${t('inMachines')}</h2></div><div class="list">${Object.keys(P).filter(k => P[k].lv !== 'no').map(prodRow).join('')}</div></div>
+          out.innerHTML = `<p class="shint" aria-live="polite">${t(on ? 'voiceSay' : 'searchHint')}</p><div class="sec" style="margin-top:24px"><div class="sech"><h2 class="h2">${t(DEMO ? 'inMachines' : 'rSimpleT')}</h2></div><div class="list">${Object.keys(P).filter(k => P[k].lv !== 'no').map(prodRow).join('')}</div></div>
             <div class="sec"><div class="sech"><h2 class="h2">${t('notInMachine')}</h2></div><div class="list">${['ibu', 'antibio', 'codeine'].map(k => noRow(k, 'notInListL')).join('')}</div></div>`;
           return;
         }
@@ -699,7 +699,8 @@ export const SCR = {
     const real = !DEMO && [1, 3, 6].includes(i); // the real app answers these without the in-app purchase
     return `<div class="blk"><h3 style="font-size:17px;color:var(--tx);font-weight:600">${t((i === 6 ? 'rf' : 'f') + i + 'q')}</h3><p class="p">${t((real ? 'rf' : 'f') + i + 'a')}</p></div>`;
   }).join('')}</div>`, mount: barScroll }),
-  privacy: () => ({ html: `${bar(t('privacy'))}<div class="in reveal"><h1 class="ttl">${t('privacy')}</h1><p class="lead">${t(DEMO ? 'privL' : 'rPrivL')}</p><div class="blk"><ul>${(DEMO ? [1, 2, 3, 6, 4, 5] : [6, 7, 1, 2, 3, 4, 5]).map(i => `<li>${t((i === 7 ? 'rPriv' : 'priv') + i)}</li>`).join('')}</ul></div></div>`, mount: barScroll }),
+  privacy: () => ({ html: `${bar(t('privacy'))}<div class="in reveal"><h1 class="ttl">${t('privacy')}</h1><p class="lead">${t(DEMO ? 'privL' : 'rPrivL')}</p><div class="blk"><ul>${(DEMO ? [1, 2, 3, 6, 4, 5] : [6, 7, 1, 2, 3, 4, 5]).map(i => `<li>${t((i === 7 ? 'rPriv' : 'priv') + i)}</li>`).join('')}</ul></div>
+      ${DEMO ? '' : `<a class="row" href="privacy.html#${lang}" target="_blank" rel="noopener" style="margin-top:8px"><span class="ri">${icon('shield', 20)}</span><span class="rt"><b>${t('rPrivFull')}</b></span><span class="rr">${icon('ext', 18)}</span></a>`}</div>`, mount: barScroll }),
   about: () => ({ html: `${bar(t('about'))}<div class="in reveal" style="padding-top:10px">${logo(140)}<h1 class="ttl" style="margin-top:24px">${t('ob1T')}</h1><p class="lead">${t(DEMO ? 'aboutL' : 'rAboutL')}</p><p class="fine" style="margin-top:20px">${t(DEMO ? 'wnote' : 'rAboutNote')}</p></div>`, mount: barScroll })
 };
 
@@ -861,10 +862,10 @@ function mapScreen(el, p) {
       const f = v.f, live = M.isLive(), tw = v.town && TOWNS.find(w => w.id === v.town);
       const { ms: all, ph } = listed(v.town, f === 'mach' ? 10 : 4), ms = f === 'ph' ? [] : all;
       const towns = [['region', t('regionAll')], ...TOWNS.map(w => [w.id, esc(lang === 'ar' ? w.ar : w.fr)])];
-      const title = tw ? esc(lang === 'ar' ? tw.ar : tw.fr) : M.known() ? t('nearbyT') : t('discMachT');
+      const title = tw ? esc(lang === 'ar' ? tw.ar : tw.fr) : M.known() ? t('nearbyT') : t(DEMO || MACHINES.length ? 'discMachT' : 'rMapPhT');
       return `<div class="in"><div class="nh"><h2 class="h2">${title}</h2><button class="poschip${live ? ' live' : ''}" data-chip><i class="pdot" aria-hidden="true"></i>${t('locate')}</button></div>${posCard()}</div>
         <div class="list" style="margin-top:6px">${ms.map(machRow).join('')}
-        ${f === 'all' || f === 'ph' ? ph.map(x => `<button class="row" data-ph="${x.id}"><span class="ri">${crossIc(16)}</span><span class="rt"><b>${esc(x.name)}</b><span>${t('realPh')}, ${t('notPartner').toLowerCase()}</span></span>${x.m == null ? `<span class="rr">${icon('chev', 18)}</span>` : `<span class="tm"><b class="num" style="font-size:17px">${dist(x.m)}</b></span>`}</button>`).join('') : ''}</div>
+        ${f === 'all' || f === 'ph' ? ph.map(x => `<button class="row" data-ph="${x.id}"><span class="ri">${crossIc(16)}</span><span class="rt"><b>${esc(x.name)}</b><span>${t('realPh')}${comma()}${t('notPartnerL')}</span></span>${x.m == null ? `<span class="rr">${icon('chev', 18)}</span>` : `<span class="tm"><b class="num" style="font-size:17px">${dist(x.m)}</b></span>`}</button>`).join('') : ''}</div>
         ${M.isSketch() ? '' : `<div class="in towns"><h3 class="h2" style="font-size:19px">${t('regionT')}</h3><div class="tw">${towns.map(([id, n]) => `<button data-town="${id}">${n}</button>`).join('')}</div><p class="fine">${t(DEMO ? 'regionL' : 'rRegionL')}</p></div>`}
         <div class="in" style="margin-top:14px"><p class="fine">${DEMO ? `${t('exampleNote')} ` : ''}${t('phDataL')}</p></div>`;
     },

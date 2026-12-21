@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MEDV, confidentialité</title>
+<meta name="description" content="Ce que l’application MEDV fait de vos informations : tout reste sur votre téléphone.">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#07081A" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="stylesheet" href="css/fonts.css">
+<style>
+  :root { color-scheme: light dark; --bg: #FFFFFF; --tx: #0E1133; --tx2: rgba(14, 17, 51, .66); --tx3: rgba(14, 17, 51, .44); --line: rgba(14, 17, 51, .1); --fill: rgba(14, 17, 51, .05); --on: #FFFFFF; --red: #FF4658; --pink: #FFA6AC; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #07081A; --tx: #F3F4FA; --tx2: rgba(243, 244, 250, .68); --tx3: rgba(243, 244, 250, .44); --line: rgba(255, 255, 255, .12); --fill: rgba(255, 255, 255, .08); --on: #14173A; --red: #FF5566; --pink: #FFB9BE; } }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--tx); font-family: 'Readex Pro', system-ui, sans-serif; font-size: 17px; line-height: 1.62; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 680px; margin: 0 auto; padding: max(22px, env(safe-area-inset-top)) 24px max(56px, env(safe-area-inset-bottom)); }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 16px; }
+  header a.home { color: var(--tx); display: inline-flex; }
+  .logo { display: block; }
+  .lsw { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--fill); }
+  .lsw button { font: inherit; font-size: 13.5px; font-weight: 500; color: var(--tx); background: none; border: 0; padding: 8px 11px; min-height: 36px; border-radius: 999px; opacity: .66; cursor: pointer; }
+  .lsw button[aria-pressed=true] { background: var(--on); opacity: 1; box-shadow: 0 1px 3px rgba(14, 17, 51, .14); }
+  article { margin-top: 44px; }
+  .k { margin: 0; font-size: 15px; font-weight: 500; color: var(--tx2); }
+  h1 { font-size: clamp(34px, 8vw, 48px); line-height: 1.06; letter-spacing: -.035em; font-weight: 600; margin: 10px 0 18px; text-wrap: balance; }
+  [lang=ar] h1 { letter-spacing: 0; line-height: 1.25; }
+  .lead { font-size: 19px; color: var(--tx2); margin: 0; text-wrap: pretty; }
+  .date { font-size: 14px; color: var(--tx3); margin: 16px 0 0; }
+  section { padding: 26px 0; border-top: 1px solid var(--line); }
+  section:first-of-type { margin-top: 34px; }
+  h2 { font-size: 20px; line-height: 1.3; letter-spacing: -.01em; font-weight: 600; margin: 0 0 8px; }
+  [lang=ar] h2 { letter-spacing: 0; }
+  section p { margin: 0; color: var(--tx2); text-wrap: pretty; }
+  ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+  li { color: var(--tx2); padding-inline-start: 18px; position: relative; }
+  li::before { content: ''; position: absolute; inset-inline-start: 0; top: .72em; width: 6px; height: 6px; border-radius: 50%; background: var(--tx3); }
+  li b { color: var(--tx); font-weight: 600; }
+  footer { margin-top: 8px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 14px; color: var(--tx3); }
+  footer a { color: var(--tx); text-underline-offset: 3px; }
+  .js article:not(.on) { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="home" href="./" aria-label="MEDV" data-logo><b style="font-size:28px;letter-spacing:-.03em">MEDV</b></a>
+    <div class="lsw" role="group" aria-label="Langue, Language, اللغة"><button data-set="fr" aria-pressed="true">Français</button><button data-set="en" aria-pressed="false">English</button><button data-set="ar" aria-pressed="false" lang="ar">العربية</button></div>
+  </header>
+  <article lang="fr" dir="ltr" data-l="fr">
+    <p class="k">Confidentialité</p>
+    <h1>Ce que vous entrez reste sur votre téléphone.</h1>
+    <p class="lead">MEDV n’a aucun serveur qui reçoit vos informations. Pas de compte, pas de publicité, pas de mesure d’audience, pas de cookie.</p>
+    <p class="date">Mise à jour le 21 décembre 2026</p>
+    <section><h2>Votre position</h2><p>Elle sert seulement sur votre téléphone : trouver la pharmacie ou la machine MEDV la plus proche, et le chemin à pied. Elle n’est jamais envoyée ni gardée. Vous pouvez refuser : l’application marche sans, simplement sans distances.</p></section>
+    <section><h2>Votre santé, votre profil, vos proches, vos prises</h2><p>Votre prénom, vos allergies, vos maladies, l’âge et le poids de vos proches et les prises notées restent dans la mémoire de l’application sur ce téléphone. Ils servent seulement à vous poser les bonnes questions et à dire quand une nouvelle prise est possible. Ils ne sont jamais envoyés, ni à MEDV, ni à une pharmacie.</p></section>
+    <section><h2>Ce qui passe par d’autres services, seulement si vous le choisissez</h2><ul>
+      <li><b>Recherche vocale.</b> Elle utilise le service de reconnaissance vocale de votre téléphone. Sur Android, il peut passer par les serveurs de Google pour transformer la voix en texte. L’application le dit avant la première utilisation.</li>
+      <li><b>Google Maps.</b> Le bouton Google Maps ouvre Google Maps avec la destination. Google applique alors ses propres règles.</li>
+      <li><b>Rappel de prise.</b> Le bouton ajoute un rappel à votre agenda. Le texte du rappel ne nomme aucun médicament.</li>
+      <li><b>Appels.</b> Le 141, le 15 et le centre antipoison sont appelés par votre téléphone.</li>
+    </ul></section>
+    <section><h2>Hébergement</h2><p>L’application est servie par GitHub Pages (GitHub, Inc.). Comme pour tout site, GitHub reçoit l’adresse internet de votre téléphone quand il télécharge l’application et la carte. MEDV n’a pas accès à ces journaux.</p></section>
+    <section><h2>Tout télécharger, tout supprimer</h2><p>Dans Profil, Télécharger mes données vous donne un fichier avec tout ce que l’application garde. Tout effacer supprime tout, sur-le-champ. Désinstaller l’application supprime aussi tout.</p></section>
+    <section><h2>La loi</h2><p>Au Maroc, la loi 09-08 protège les données personnelles, sous le contrôle de la CNDP. MEDV ne traite aucune donnée personnelle sur un serveur. Si cela change un jour, cette page changera avant, et l’application vous le dira.</p></section>
+    <section><h2>Qui sommes-nous</h2><p>L’équipe MEDV, Hult Prize EMSI Casablanca. Pour une question, écrivez à l’adresse indiquée sur la fiche Google Play de MEDV.</p></section>
+  </article>
+  <article lang="en" dir="ltr" data-l="en">
+    <p class="k">Privacy</p>
+    <h1>What you enter stays on your phone.</h1>
+    <p class="lead">MEDV has no server that receives your information. No account, no advertising, no audience measurement, no cookies.</p>
+    <p class="date">Updated on 21 December 2026</p>
+    <section><h2>Your position</h2><p>It is used only on your phone: to find the nearest pharmacy or MEDV machine, and the way there on foot. It is never sent or kept. You can say no: the app works without it, just without distances.</p></section>
+    <section><h2>Your health, your profile, your family, your doses</h2><p>Your first name, allergies, illnesses, the age and weight of your family and the doses you log stay in the app’s memory on this phone. They are used only to ask you the right questions and to say when a new dose is possible. They are never sent, not to MEDV and not to a pharmacy.</p></section>
+    <section><h2>What goes through other services, only if you choose it</h2><ul>
+      <li><b>Voice search.</b> It uses your phone’s speech service. On Android, it may go through Google’s servers to turn your voice into text. The app says so before the first use.</li>
+      <li><b>Google Maps.</b> The Google Maps button opens Google Maps with the destination. Google’s own rules then apply.</li>
+      <li><b>Dose reminder.</b> The button adds a reminder to your calendar. The reminder text names no medicine.</li>
+      <li><b>Calls.</b> 141, 15 and the poison centre are called by your phone.</li>
+    </ul></section>
+    <section><h2>Hosting</h2><p>The app is served by GitHub Pages (GitHub, Inc.). As with any website, GitHub receives your phone’s internet address when it downloads the app and the map. MEDV has no access to these logs.</p></section>
+    <section><h2>Download everything, delete everything</h2><p>In Profile, Download my data gives you a file with everything the app keeps. Delete everything deletes it all, at once. Uninstalling the app also deletes it all.</p></section>
+    <section><h2>The law</h2><p>In Morocco, law 09-08 protects personal data, under the supervision of the CNDP. MEDV processes no personal data on a server. If that ever changes, this page will change first, and the app will tell you.</p></section>
+    <section><h2>Who we are</h2><p>The MEDV team, Hult Prize EMSI Casablanca. For a question, write to the address shown on MEDV’s Google Play listing.</p></section>
+  </article>
+  <article lang="ar" dir="rtl" data-l="ar">
+    <p class="k">الخصوصية</p>
+    <h1>ما تدخله يبقى على هاتفك.</h1>
+    <p class="lead">لا تملك MEDV أي خادم يستقبل معلوماتك. لا حساب، لا إعلانات، لا قياس للزيارات، لا ملفات تعريف الارتباط.</p>
+    <p class="date">آخر تحديث: 21 دجنبر 2026</p>
+    <section><h2>موقعك</h2><p>يُستعمل فقط على هاتفك: لإيجاد أقرب صيدلية أو آلة MEDV، والطريق إليها سيراً على الأقدام. لا يُرسل ولا يُحفظ أبداً. يمكنك الرفض: التطبيق يعمل بدونه، لكن دون مسافات.</p></section>
+    <section><h2>صحتك، ملفك، أقاربك، جرعاتك</h2><p>اسمك وحساسيتك وأمراضك وعمر أقاربك ووزنهم والجرعات التي تسجلها تبقى في ذاكرة التطبيق على هذا الهاتف. تُستعمل فقط لطرح الأسئلة المناسبة عليك ولإخبارك متى تصبح الجرعة التالية ممكنة. لا تُرسل أبداً، لا إلى MEDV ولا إلى أي صيدلية.</p></section>
+    <section><h2>ما يمر عبر خدمات أخرى، فقط إن اخترت ذلك</h2><ul>
+      <li><b>البحث بالصوت.</b> يستعمل خدمة التعرف على الكلام في هاتفك. على أندرويد، قد يمر عبر خوادم Google لتحويل صوتك إلى نص. يخبرك التطبيق بذلك قبل أول استعمال.</li>
+      <li><b>خرائط Google.</b> زر خرائط Google يفتح خرائط Google مع الوجهة. تنطبق حينها قواعد Google الخاصة.</li>
+      <li><b>تذكير الجرعة.</b> الزر يضيف تذكيراً إلى تقويمك. نص التذكير لا يذكر أي دواء.</li>
+      <li><b>المكالمات.</b> الرقم 141 والرقم 15 ومركز محاربة التسمم تُطلب من هاتفك.</li>
+    </ul></section>
+    <section><h2>الاستضافة</h2><p>يُقدَّم التطبيق عبر GitHub Pages (شركة GitHub). وكما في أي موقع، تتلقى GitHub عنوان الإنترنت الخاص بهاتفك عند تنزيل التطبيق والخريطة. لا تطّلع MEDV على هذه السجلات.</p></section>
+    <section><h2>تنزيل كل شيء، حذف كل شيء</h2><p>في صفحة حسابي، يعطيك زر تنزيل بياناتي ملفاً بكل ما يحتفظ به التطبيق. وزر حذف كل شيء يحذف كل شيء فوراً. كما أن إلغاء تثبيت التطبيق يحذف كل شيء.</p></section>
+    <section><h2>القانون</h2><p>في المغرب، يحمي القانون 09-08 المعطيات الشخصية، تحت مراقبة اللجنة الوطنية لمراقبة حماية المعطيات ذات الطابع الشخصي (CNDP). لا تعالج MEDV أي معطيات شخصية على خادم. وإن تغيّر ذلك يوماً، ستتغير هذه الصفحة أولاً، وسيخبرك التطبيق.</p></section>
+    <section><h2>من نحن</h2><p>فريق MEDV، جائزة هالت، EMSI الدار البيضاء. لأي سؤال، راسلنا على العنوان المذكور في صفحة MEDV على Google Play.</p></section>
+  </article>
+  <footer><a href="./" data-back>MEDV</a></footer>
+</div>
+<script type="module">
+  // One language at a time: the one asked in the address (#en), else the app's language on this phone, else the phone's
+  import { logo } from './js/kit.js';
+  document.querySelector('[data-logo]').innerHTML = logo(92);
+  const html = document.documentElement, ok = l => ['fr', 'en', 'ar'].includes(l);
+  let app = ''; try { app = JSON.parse(localStorage.getItem('medv4') || '{}').lang || ''; } catch (e) { app = ''; }
+  const nav = (navigator.language || '').slice(0, 2);
+  const BACK = { fr: 'Retour à l’application', en: 'Back to the app', ar: 'العودة إلى التطبيق' };
+  const TITLE = { fr: 'MEDV, confidentialité', en: 'MEDV, privacy', ar: 'MEDV، الخصوصية' };
+  const show = l => {
+    html.classList.add('js'); html.lang = l; html.dir = l === 'ar' ? 'rtl' : 'ltr'; document.title = TITLE[l];
+    document.querySelectorAll('article').forEach(a => a.classList.toggle('on', a.dataset.l === l));
+    document.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.set === l)));
+    document.querySelector('[data-back]').textContent = BACK[l];
+  };
+  document.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { show(b.dataset.set); history.replaceState(null, '', '#' + b.dataset.set); }));
+  const h = location.hash.slice(1);
+  show(ok(h) ? h : ok(app) ? app : ok(nav) ? nav : 'fr');
+  addEventListener('hashchange', () => { const l = location.hash.slice(1); if (ok(l)) show(l); });
+</script>
+</body>
+</html>

@@ -377,7 +377,7 @@ function start() {
   setLang(S.lang); html.lang = S.lang; html.dir = isRTL() ? 'rtl' : 'ltr';
   app.classList.toggle('desk', innerWidth >= 900);
   const go = new URLSearchParams(location.search).get('go');
-  stack = !S.onb ? [{ id: 'welcome', p: {} }] : go === 'map' ? [{ id: 'map', p: {} }] : go === 'orders' ? [{ id: 'orders' }] : [{ id: 'home' }];
+  stack = !S.onb ? [{ id: 'welcome', p: {} }] : go === 'map' ? [{ id: 'map', p: {} }] : go === (DEMO ? 'orders' : 'doses') ? [{ id: go }] : [{ id: 'home' }];
   const dark = S.theme === 'dark' || (S.theme === 'auto' && night());
   const mapOpts = () => ({
     theme: S.theme === 'dark' || (S.theme === 'auto' && night()) ? 'dark' : 'light', lang: S.lang, camera: M.CAM.hero(),
