@@ -30,11 +30,12 @@ const dosesOut = () => Object.fromEntries(Object.entries(S.dose || {}).map(([k, 
   Object.fromEntries(Object.entries({ ...(g.by || {}), [g.fam || 'me']: g.log || [] }).map(([id, l]) => [id, l.map(([ts, n]) => ({ at: new Date(ts).toISOString(), n }))]))]));
 // "Download my data": everything the app keeps about the person, as JSON. No box code or PIN (they open a machine).
 export const exportData = () => JSON.stringify({
-  app: 'MEDV demo', made: new Date().toISOString(), me: S.me, email: S.email, health: S.health, family: S.family,
+  app: DEMO ? 'MEDV demo' : 'MEDV', made: new Date().toISOString(), me: S.me, email: S.email, health: S.health, family: S.family,
   settings: { lang: S.lang, theme: S.theme, pay: S.pay, lfMail: S.lfMail, lfPaper: S.lfPaper, sound: S.sound, haptic: S.haptic, voiceOk: S.voiceOk },
   boxes: (S.orders || []).map(o => ({ product: o.k, machine: o.mach, at: new Date(o.at).toISOString(), pay: o.pay, status: o.status })),
   doses: dosesOut()
 });
-export const night = () => S.scen !== 'day';
+// Night: the demo follows its scenario switch, the real app the phone's clock (pharmacies are closed from 20:00 to 8:00)
+export const night = () => DEMO ? S.scen !== 'day' : (h => h >= 20 || h < 8)(new Date().getHours());
 export const activeOrder = () => S.orders.find(o => o.status !== 'done' && o.until > Date.now()) || null;
 export const API = {};

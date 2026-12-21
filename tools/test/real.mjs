@@ -5,6 +5,10 @@ import fs from 'fs';
 import { open, boot, sleep, gps, walkGps, YOU } from './_browser.mjs';
 const BASE = process.argv[2] || 'http://localhost:8000/', OUT = process.argv[3] || 'test-shots/', ONLY = process.argv[4];
 const DEMO = BASE + 'demo/';
+// Words that must never show in the real app
+// The real app sells nothing in the app: the profile never talks about buying or a box arriving
+const BUYW = '/acheter|to buy|boîte arrive|box arrives|للشراء|وصول علبتك/i';
+const BANNED = [/exemple|example|démo|\bdemo|simulation|simuler|مثال|تجريبي|محاكاة/i], banned = BANNED[0];
 fs.mkdirSync(OUT, { recursive: true });
 const fails = [];
 const check = (ok, msg) => { if (!ok) { fails.push(msg); console.log('FAIL', msg); } };
@@ -70,7 +74,6 @@ const SECTIONS = {
 
   // Machines come only from js/machines.js: none today; one added there shows everywhere, never as an example
   machines: async () => {
-    const banned = /exemple|example|démo|\bdemo|simulation|simuler|مثال|تجريبي|محاكاة/i;
     let { browser, pg, logs } = await opened({ width: 390, height: 844, scale: 1 });
     await boot(pg, BASE + '?launch=0'); await sleep(3500);
     await run(pg, `API.tab('map');`); await sleep(2500);
@@ -239,6 +242,43 @@ const SECTIONS = {
     const r = await run(d.pg, `return qa('#tabs button')[2]?.dataset.v;`);
     check(r === 'orders', `doses: the demo keeps My boxes (${r})`);
     await d.browser.close();
+  },
+
+  // The profile stays on the phone: no sign-in, no scenario, no payment choice; download and delete work; a link to the demo
+  profile: async () => {
+    for (const [lang, theme] of [['fr', 'light'], ['ar', 'dark']]) {
+      const { browser, pg, logs } = await opened({ width: 390, height: 844, scale: 1 });
+      await boot(pg, BASE + '?launch=0', { lang, theme }); await sleep(3000);
+      await run(pg, `API.tab('me');`); await sleep(1500);
+      let r = await run(pg, `const s = qa('.scr').at(-1); return { sign: !!s.querySelector('[data-v=signin], [data-signout]'), scen: !!s.querySelector('[data-seg=scen]'), pay: !!s.querySelector('[data-seg=pay]'),
+        acct: s.innerText.includes(I.t('demoAcct')), exp: !!s.querySelector('[data-export]'), wipe: !!s.querySelector('[data-wipe]'), demo: s.querySelector('a[href$="demo/"]')?.target || null,
+        night: (await import(new URL('js/state.js', document.baseURI).href)).night() === ((h => h >= 20 || h < 8)(new Date().getHours())) };`);
+      check(!r.sign && !r.scen && !r.pay && !r.acct, `profile ${lang}: no sign-in, scenario or payment choice (${JSON.stringify(r)})`);
+      check(r.exp && r.wipe && r.demo === '_blank', `profile ${lang}: download, delete and a link to the demo (${JSON.stringify(r)})`);
+      check(r.night, `profile ${lang}: day and night follow the real clock`);
+      const buy = await run(pg, `return qa('.scr').at(-1).innerText.match(${BUYW}) ?.[0] || '';`);
+      check(!buy, `profile ${lang}: no buying words (${buy})`);
+      await pg.screenshot({ path: OUT + `r8-profile-${lang}-${theme}.png` });
+      await run(pg, `q('.scr').scrollTo(0, 99999);`); await sleep(600);
+      await pg.screenshot({ path: OUT + `r8-profile2-${lang}-${theme}.png` });
+      if (lang === 'fr') {
+        await run(pg, `S.me.name = 'Test'; S.health.allergies = ['paracetamol']; save(); API.rerender();`); await sleep(800);
+        await run(pg, `qa('.scr').at(-1).querySelector('[data-wipe]').click();`); await sleep(900);
+        await run(pg, `q('#modal [data-wipeok]').click();`); await sleep(1500);
+        r = await run(pg, `const s = JSON.parse(localStorage.getItem('medv4') || '{}'); return { name: s.me?.name || '', alg: (s.health?.allergies || []).length };`);
+        check(!r.name && !r.alg, `profile: delete removes the name and health information (${JSON.stringify(r)})`);
+      }
+      for (const v of ['faq', 'privacy', 'about']) {
+        await run(pg, `API.go('${v}');`); await sleep(1200);
+        const txt = await run(pg, `return qa('.scr').at(-1).innerText;`);
+        const bad = BANNED.find(w => w.test(txt));
+        check(!bad, `profile ${lang}: ${v} has no demo words (${bad})`);
+        if (v === 'faq') await pg.screenshot({ path: OUT + `r8-faq-${lang}-${theme}.png` });
+        await run(pg, `API.back();`); await sleep(900);
+      }
+      noErrors(logs, `profile ${lang}`);
+      await browser.close();
+    }
   }
 };
 

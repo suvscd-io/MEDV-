@@ -1,8 +1,10 @@
-// The profile (version 6): a demo account with a phone sign-in, health information, family, settings and privacy.
-// Everything stays on this phone (localStorage) and the screens say so. No SMS is sent: the code shows in a demo banner.
+// The profile: health information, family, settings and privacy. Everything stays on this phone (localStorage) and the screens say so.
+// The demo (/demo/) adds a demo account with a phone sign-in (no SMS is sent: the code shows in a banner), the test scenario and the buying choices.
+// The real app has no account: nothing to sign in to, nothing to send.
 import { t, lang } from './i18n.js';
 import { icon, logo } from './kit.js';
 import { S, save, forgetMe, dropDoses, exportData, API } from './state.js';
+import { DEMO } from './mode.js';
 import { esc, bar, barScroll, seg, langSeg, crossIc } from './screens.js';
 import { ALLERGIES, ILLS, algKey, illKey, ageOf } from './health.js';
 
@@ -49,10 +51,10 @@ function meBody() {
   const me = S.me, name = me.name.trim(), signed = me.signed, sum = healthSum();
   return `<div class="mehd in">
       <span class="mav${name ? '' : ' none'}" aria-hidden="true">${name ? esc(initials(name)) : icon('me', 28)}</span>
-      <div class="mehdt"><h1 class="mename">${esc(name) || t('guest')}</h1>
-        <p class="mesub">${signed ? `<bdi dir="ltr">${fmtPhone(me.phone)}</bdi>` : t('methodNone')}</p></div>
+      <div class="mehdt"><h1 class="mename">${esc(name) || t(DEMO ? 'guest' : 'tabMe')}</h1>
+        <p class="mesub">${!DEMO ? t('rMeSub') : signed ? `<bdi dir="ltr">${fmtPhone(me.phone)}</bdi>` : t('methodNone')}</p></div>
     </div>
-    <div class="in"><p class="medemo">${icon('lock', 15)}<span>${t('demoAcct')}</span></p></div>
+    ${DEMO ? `<div class="in"><p class="medemo">${icon('lock', 15)}<span>${t('demoAcct')}</span></p></div>
     ${signed ? '' : `<div class="in"><div class="mesign"><p>${t('signinL')}</p><button class="btn w" data-a="push" data-v="signin">${t('signinBtn')}</button></div></div>`}
 
     <div class="sec mesec"><div class="sech"><h2 class="h2">${t('acctT')}</h2></div><div class="list">
@@ -60,31 +62,32 @@ function meBody() {
       ${row('data-a="push" data-v="signin"', icon('phone', 20), t('fPhone'), signed ? `<bdi dir="ltr">${fmtPhone(me.phone)}</bdi>` : t('signinBtn'))}
       ${row('data-edit="email"', icon('mail', 20), t('fEmail'), S.email ? `<bdi>${esc(S.email)}</bdi>` : t('fEmailL'))}
       <div class="row"><span class="ri">${icon('lock', 20)}</span><span class="rt"><b>${t('fMethod')}</b><span>${t(signed ? 'methodPhone' : 'methodNone')}</span></span></div>
-    </div></div>
+    </div></div>` : ''}
 
-    <div class="sec mesec"><div class="sech"><h2 class="h2">${t('healthFamT')}</h2></div><div class="list">
+    <div class="sec mesec"><div class="sech"><h2 class="h2">${t(DEMO ? 'healthFamT' : 'rYouFam')}</h2></div><div class="list">
+      ${DEMO ? '' : row('data-edit="name"', icon('me', 20), t('fName'), esc(name) || t('addL'))}
       ${row('data-a="push" data-v="health"', crossIc(18), t('healthT'), sum || t('healthNone'))}
       ${S.family.map(f => row(`data-fam="${esc(f.id)}"`, `<span class="fav">${esc(initials(f.name || relT(f.rel)))}</span>`, esc(f.name) || relT(f.rel), famSub(f))).join('')}
-      ${row('data-fam="new"', icon('plus', 20), t('famAdd'), t('famL'), '')}
+      ${row('data-fam="new"', icon('plus', 20), t('famAdd'), t(DEMO ? 'famL' : 'rFamL'), '')}
     </div><p class="fine in" style="margin-top:10px">${t('privStays')}</p></div>
 
-    <div class="sec mesec in"><h2 class="h2">${t('payPref')}</h2><div style="margin-top:12px">${seg('pay', [['app', t('lfApp')], ['card', t('segCard')], ['cash', t('segCash')]], ['app', 'card', 'cash'].includes(S.pay) ? S.pay : 'app')}</div>
+    ${DEMO ? `<div class="sec mesec in"><h2 class="h2">${t('payPref')}</h2><div style="margin-top:12px">${seg('pay', [['app', t('lfApp')], ['card', t('segCard')], ['cash', t('segCash')]], ['app', 'card', 'cash'].includes(S.pay) ? S.pay : 'app')}</div>
       <p class="fine" style="margin-top:10px">${t('noCard')}</p></div>
 
     <div class="sec mesec"><div class="sech"><h2 class="h2">${t('lfT')}</h2></div><div class="list">
       ${toggle('lfMail', t('lfMailT'), t('lfMailL'))}${toggle('lfPaper', t('lfPaperT'), t('lfPaperL'))}
-    </div></div>
+    </div></div>` : ''}
 
     <div class="sec mesec in"><h2 class="h2">${t('prefT')}</h2>
       <p class="k mek">${t('language')}</p>${langSeg()}
       <p class="k mek">${t('appearance')}</p>${seg('theme', [['light', t('light')], ['dark', t('dark')], ['auto', t('atNight')]], S.theme)}
-      <p class="k mek">${t('scenario')}</p>${seg('scen', [['night', t('night')], ['day', t('day')]], S.scen)}<p class="fine" style="margin-top:10px">${t('scenarioL')}</p></div>
-    <div class="list" style="margin-top:10px">${toggle('sound', t('sounds'), t('soundsL'))}${toggle('haptic', t('haptics'), t('hapticsL'))}</div>
+      ${DEMO ? `<p class="k mek">${t('scenario')}</p>${seg('scen', [['night', t('night')], ['day', t('day')]], S.scen)}<p class="fine" style="margin-top:10px">${t('scenarioL')}</p>` : ''}</div>
+    <div class="list" style="margin-top:10px">${toggle('sound', t('sounds'), t(DEMO ? 'soundsL' : 'rSoundsL'))}${toggle('haptic', t('haptics'), t('hapticsL'))}</div>
 
     <div class="sec mesec"><div class="sech"><h2 class="h2">${t('privacy')}</h2></div><div class="list">
       ${row('data-a="push" data-v="privacy"', icon('shield', 20), t('privacy'), t('privStays'))}
       ${row('data-export', icon('download', 20), t('exportT'), t('exportL'), '')}
-      ${row('data-wipe', icon('close', 20), t('wipeT'), t('wipeL'), '')}
+      ${row('data-wipe', icon('close', 20), t('wipeT'), t(DEMO ? 'wipeL' : 'rWipeL'), '')}
     </div></div>
 
     <div class="sec mesec"><div class="sech"><h2 class="h2">${t('aideT')}</h2></div><div class="list">
@@ -96,8 +99,9 @@ function meBody() {
       <button class="row" data-a="install" hidden><span class="ri">${icon('download', 20)}</span><span class="rt"><b>${t('installT')}</b><span>${t('installL')}</span></span></button>
       ${row('data-a="replay"', icon('door', 20), t('replayWelcome'), '', '')}
     </div></div>
-    ${signed ? `<div class="in sec"><button class="btn w ghost" data-signout>${t('signOut')}</button></div>` : ''}
-    <div class="in sec meend"><p class="fine">${t('aboutL')}</p></div>`;
+    ${DEMO ? '' : `<div class="sec mesec"><div class="list"><a class="row" href="demo/" target="_blank" rel="noopener"><span class="ri">${icon('scan', 20)}</span><span class="rt"><b>${t('rTourT')}</b><span>${t('rTourL')}</span></span><span class="rr">${icon('ext', 18)}</span></a></div></div>`}
+    ${DEMO && signed ? `<div class="in sec"><button class="btn w ghost" data-signout>${t('signOut')}</button></div>` : ''}
+    <div class="in sec meend"><p class="fine">${t(DEMO ? 'aboutL' : 'rAboutL')}</p></div>`;
 }
 
 export const meScreen = () => ({ tab: 'me', cls: 'mescr', html: `<div class="reveal" data-meb style="padding-top:22px">${meBody()}</div>`,
@@ -173,7 +177,7 @@ function signOutSheet(done) {
 }
 
 function wipeSheet() {
-  API.modal(`<div class="grab" style="margin-top:2px"></div><div class="locask"><span class="li mic">${icon('close', 26)}</span><h2 class="h2">${t('wipeAsk')}</h2><p class="p">${t('wipeAskL')}</p>
+  API.modal(`<div class="grab" style="margin-top:2px"></div><div class="locask"><span class="li mic">${icon('close', 26)}</span><h2 class="h2">${t('wipeAsk')}</h2><p class="p">${t(DEMO ? 'wipeAskL' : 'rWipeAskL')}</p>
     <div class="btns"><button class="btn w" data-wipeok>${t('wipeT')}</button><button class="btn w ghost" data-no>${t('cancelBtn')}</button></div></div>`, card => {
     card.querySelector('[data-no]').onclick = () => API.closeModal();
     card.querySelector('[data-wipeok]').onclick = () => { API.closeModal(true); API.resetAll(t('wiped'), 'me'); };

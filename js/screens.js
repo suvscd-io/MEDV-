@@ -695,9 +695,12 @@ export const SCR = {
       <div class="blk"><h3>${t('crFont')}</h3><p class="p">${t('crFontL')}</p></div>
       <div class="blk"><h3>${t('crArt')}</h3><p class="p">${t('crArtL')}</p></div></div>`, mount: barScroll }),
 
-  faq: () => ({ html: `${bar(t('faqT'))}<div class="in reveal"><h1 class="ttl">${t('faqT')}</h1>${[1, 2, 3, 4, 5].map(i => `<div class="blk"><h3 style="font-size:17px;color:var(--tx);font-weight:600">${t('f' + i + 'q')}</h3><p class="p">${t('f' + i + 'a')}</p></div>`).join('')}</div>`, mount: barScroll }),
-  privacy: () => ({ html: `${bar(t('privacy'))}<div class="in reveal"><h1 class="ttl">${t('privacy')}</h1><p class="lead">${t('privL')}</p><div class="blk"><ul>${[1, 2, 3, 6, 4, 5].map(i => `<li>${t('priv' + i)}</li>`).join('')}</ul></div></div>`, mount: barScroll }),
-  about: () => ({ html: `${bar(t('about'))}<div class="in reveal" style="padding-top:10px">${logo(140)}<h1 class="ttl" style="margin-top:24px">${t('ob1T')}</h1><p class="lead">${t('aboutL')}</p><p class="fine" style="margin-top:20px">${t('wnote')}</p></div>`, mount: barScroll })
+  faq: () => ({ html: `${bar(t('faqT'))}<div class="in reveal"><h1 class="ttl">${t('faqT')}</h1>${(DEMO ? [1, 2, 3, 4, 5] : [1, 6, 2, 3, 4, 5]).map(i => {
+    const real = !DEMO && [1, 3, 6].includes(i); // the real app answers these without the in-app purchase
+    return `<div class="blk"><h3 style="font-size:17px;color:var(--tx);font-weight:600">${t((i === 6 ? 'rf' : 'f') + i + 'q')}</h3><p class="p">${t((real ? 'rf' : 'f') + i + 'a')}</p></div>`;
+  }).join('')}</div>`, mount: barScroll }),
+  privacy: () => ({ html: `${bar(t('privacy'))}<div class="in reveal"><h1 class="ttl">${t('privacy')}</h1><p class="lead">${t(DEMO ? 'privL' : 'rPrivL')}</p><div class="blk"><ul>${(DEMO ? [1, 2, 3, 6, 4, 5] : [6, 7, 1, 2, 3, 4, 5]).map(i => `<li>${t((i === 7 ? 'rPriv' : 'priv') + i)}</li>`).join('')}</ul></div></div>`, mount: barScroll }),
+  about: () => ({ html: `${bar(t('about'))}<div class="in reveal" style="padding-top:10px">${logo(140)}<h1 class="ttl" style="margin-top:24px">${t('ob1T')}</h1><p class="lead">${t(DEMO ? 'aboutL' : 'rAboutL')}</p><p class="fine" style="margin-top:20px">${t(DEMO ? 'wnote' : 'rAboutNote')}</p></div>`, mount: barScroll })
 };
 
 /* ---------- Checkout (sheet over the page): machine, three ways to pay, three ways to get the leaflet ---------- */

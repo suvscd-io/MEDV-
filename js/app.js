@@ -314,6 +314,7 @@ function renderIntro() {
 const fmtLeft = ms => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 function tick() {
   const now = Date.now();
+  if (S.theme === 'auto' && (app.dataset.theme === 'dark') !== night()) applyTheme(); // the night theme starts and ends with the clock
   document.querySelectorAll('[data-until]').forEach(h => {
     const left = Math.max(0, +h.dataset.until - now), b = h.querySelector('[data-left]');
     if (b) b.textContent = fmtLeft(left);
