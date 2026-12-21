@@ -568,28 +568,6 @@ export const SCR = {
   },
 
   /* Profile and settings */
-  me: () => ({ tab: 'me', html: `<div class="in reveal" style="padding-top:26px"><p class="k">${t('meL')}</p><h1 class="ttl">${t('meT')}</h1></div>
-      <div class="sec in"><h2 class="k" style="margin-bottom:10px">${t('language')}</h2>${langSeg()}</div>
-      <div class="sec in"><h2 class="k" style="margin-bottom:10px">${t('appearance')}</h2>${seg('theme', [['light', t('light')], ['dark', t('dark')], ['auto', t('atNight')]], S.theme)}</div>
-      <div class="sec in"><h2 class="k" style="margin-bottom:10px">${t('scenario')}</h2>${seg('scen', [['night', t('night')], ['day', t('day')]], S.scen)}<p class="fine" style="margin-top:10px">${t('scenarioL')}</p></div>
-      <div class="sec list" style="border-top:1px solid var(--line)">
-        <button class="row" data-tg="sound"><span class="rt"><b>${t('sounds')}</b><span>${t('soundsL')}</span></span><span class="tgl ${S.sound ? 'on' : ''}"></span></button>
-        <button class="row" data-tg="haptic"><span class="rt"><b>${t('haptics')}</b><span>${t('hapticsL')}</span></span><span class="tgl ${S.haptic ? 'on' : ''}"></span></button>
-      </div>
-      <div class="sec list" style="border-top:1px solid var(--line)">
-        ${[['help', 'faqT', 'faqL', 'faq'], ['shield', 'privacy', 'privL', 'privacy'], ['photo', 'creditsT', 'creditsL', 'credits'], ['info', 'about', 'aboutS', 'about']].map(([ic, a, b, v]) => `<button class="row" data-a="push" data-v="${v}"><span class="ri">${icon(ic, 20)}</span><span class="rt"><b>${t(a)}</b><span>${t(b)}</span></span><span class="rr">${icon('chev', 18)}</span></button>`).join('')}
-        <button class="row" data-a="push" data-v="help"><span class="ri">${crossIc(18)}</span><span class="rt"><b>${t('helpNight')}</b><span>${t('hnMe')}</span></span><span class="rr">${icon('chev', 18)}</span></button>
-        <a class="row" href="tel:141"><span class="ri">${icon('phone', 20)}</span><span class="rt"><b>${t('emergency')}</b><span>${t('emergencyL')}</span></span><span class="rr">${icon('chev', 18)}</span></a>
-        <button class="row" data-a="install" hidden><span class="ri">${icon('download', 20)}</span><span class="rt"><b>${t('installT')}</b><span>${t('installL')}</span></span></button>
-        <button class="row" data-a="replay"><span class="ri">${icon('door', 20)}</span><span class="rt"><b>${t('replayWelcome')}</b></span></button>
-        <button class="row" data-a="reset"><span class="ri">${icon('close', 20)}</span><span class="rt"><b>${t('resetDemo')}</b></span></button>
-      </div>
-      <div class="in sec"><p class="fine">${t('aboutL')}</p></div>`,
-    mount: el => {
-      el.querySelectorAll('[data-tg]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.tg; S[k] = !S[k]; save(); b.querySelector('.tgl').classList.toggle('on', S[k]); API.haptic(8); }));
-      const ins = el.querySelector('[data-a=install]'); if (API.canInstall()) ins.hidden = false;
-    } }),
-
   /* Search: understands brand names, Arabic and Darija; real voice search through the phone's speech service */
   search: p => {
     let stop = null;

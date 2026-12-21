@@ -387,6 +387,90 @@ const SECTIONS = {
     const r = await run(pg, `const b = q('[data-voice]'); return { hidden: !b || !vis(b) };`);
     check(r.hidden, 'voice: no speech service, no microphone button');
     noErrors(logs, 'voice none');
+  },
+
+  // A real profile, all on the phone: demo sign-in, Mon compte, Ma santé, Mes proches, download and delete my data
+  profile: async () => {
+    const ev = `const fire = (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };`;
+    for (const [lang, theme] of [['fr', 'light'], ['ar', 'dark']]) {
+      const { pg, logs } = await opened({ width: 412, height: 915, scale: 1 });
+      await pg.evaluateOnNewDocument(() => {
+        window.__blobs = []; const make = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__blobs.push(b); return make(b); };
+        const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) { window.__dl = this.download; return; } return click.call(this); };
+      });
+      // A state saved by version 5: no me, health or family yet
+      const done = { k: 'para', mach: 'a', lane: 'A1', code: 'K7F29Q', pin: '482913', pay: 'app', paid: true, email: '', paper: true, at: Date.now() - 864e5, until: Date.now() - 864e5 + 18e5, status: 'done' };
+      await boot(pg, BASE + '?launch=0', { lang, theme, email: 'a@b.ma', orders: [done] }); await sleep(2500);
+      await run(pg, `API.tab('me');`); await sleep(1300);
+      let r = await run(pg, `const e = q('.scr [data-edit=email]'); return { email: !!e && e.textContent.includes('a@b.ma'), name: q('.mehd .mename')?.textContent, guest: I.t('guest'), h: S.health, fam: S.family, me: S.me };`);
+      check(r.email, `profile ${lang}: the email saved by version 5 shows in Mon compte`);
+      check(r.name === r.guest, `profile ${lang}: no account yet, the header says ${r.guest} (got ${r.name})`);
+      check(r.h && Array.isArray(r.h.allergies) && r.h.weight === null && Array.isArray(r.fam) && r.me && r.me.signed === false, 'profile: an old state gets the new fields');
+      r = await run(pg, `const P = await import('/js/profile.js'); return [P.phoneOk('+212 7 12 34 56 78'), P.phoneOk('0512'), P.phoneOk('06 12 34 56 78'), P.phoneOk('0812345678'), P.phoneOk('00212 6 12 34 56 78'), P.phoneOk('06-12-34-56-78')];`);
+      check(r[0] === '0712345678' && r[1] === null && r[2] === '0612345678' && r[3] === null && r[4] === '0612345678' && r[5] === '0612345678', `profile: phoneOk ${JSON.stringify(r)}`);
+      if (lang === 'fr') await pg.screenshot({ path: `${OUT}v6-profile-guest-${lang}-${theme}.png` });
+      // Demo sign-in: name and phone, then the 6-digit code shown in a demo banner
+      await run(pg, `q('.scr [data-a=push][data-v=signin]').click();`); await sleep(1300);
+      r = await run(pg, `return { dis: q('.siscr [data-send]').disabled, dir: q('.siscr input[name=phone]').getAttribute('dir'), type: q('.siscr input[name=phone]').type, guest: !!q('.siscr [data-guest]') };`);
+      check(r.dis, 'profile: "Recevoir le code" waits for a valid number');
+      check(r.dir === 'ltr' && r.type === 'tel', `profile: the phone field is left to right (${r.dir}, ${r.type})`);
+      check(r.guest, 'profile: "Continuer sans compte" is always there');
+      await run(pg, `${ev} fire(q('.siscr input[name=name]'), 'Salma'); fire(q('.siscr input[name=phone]'), '06 12 34 56 78');`); await sleep(200);
+      r = await run(pg, `return { dis: q('.siscr [data-send]').disabled };`);
+      check(!r.dis, 'profile: a valid number allows "Recevoir le code"');
+      await pg.screenshot({ path: `${OUT}v6-signin-phone-${lang}-${theme}.png` });
+      await run(pg, `q('.siscr [data-send]').click();`); await sleep(1300);
+      r = await run(pg, `const b = q('.siscr .demob'), bx = qa('.siscr .cbx input');
+        return { banner: !!b && b.textContent.includes(I.t('smsDemo')), code: (b?.querySelector('.num')?.textContent || '').replace(/\\D/g, ''), n: bx.length, dir: q('.siscr .cbx')?.getAttribute('dir'), otc: bx[0]?.getAttribute('autocomplete'), num: bx[0]?.inputMode };`);
+      check(r.banner && /^\d{6}$/.test(r.code), `profile ${lang}: the code screen shows the demo banner and a 6-digit code (${r.code})`);
+      check(r.n === 6 && r.dir === 'ltr' && r.otc === 'one-time-code' && r.num === 'numeric', `profile ${lang}: 6 code boxes, left to right, one-time-code (${r.n}, ${r.dir}, ${r.otc}, ${r.num})`);
+      await pg.screenshot({ path: `${OUT}v6-signin-code-${lang}-${theme}.png` });
+      const code = r.code;
+      await run(pg, `${ev} const bx = qa('.siscr .cbx input'); '000000'.split('').forEach((d, i) => fire(bx[i], d));`); await sleep(700);
+      r = await run(pg, `return { still: !!q('.siscr .cbx'), err: vis(q('.siscr .cerr')), signed: S.me.signed };`);
+      check(r.still && r.err && !r.signed, 'profile: a wrong code says so and does not sign in');
+      if (lang === 'fr') { await pg.focus('.siscr .cbx input'); await pg.keyboard.type(code, { delay: 40 }); }
+      else await run(pg, `${ev} fire(qa('.siscr .cbx input')[0], arg);`, code); // pasted or filled by the phone
+      await sleep(1600);
+      r = await run(pg, `return { signed: S.me.signed, phone: S.me.phone, name: q('.mehd .mename')?.textContent, me: !!q('.mehd'), ph: q('.mehd [dir=ltr]')?.textContent || '' };`);
+      check(r.signed && r.phone === '0612345678', `profile ${lang}: the right code signs in (${lang === 'fr' ? 'typed' : 'pasted'})`);
+      check(r.me && r.name === 'Salma', `profile ${lang}: back on the profile, the header shows the name (${r.name})`);
+      check(r.ph.replace(/\D/g, '') === '0612345678', `profile ${lang}: the header shows the number left to right (${r.ph})`);
+      // Ma santé
+      await run(pg, `q('.scr [data-a=push][data-v=health]').click();`); await sleep(1300);
+      await run(pg, `${ev} fire(q('.hscr input[name=weight]'), '45'); q('.hscr [data-alg=paracetamol]').click();`); await sleep(400);
+      r = await run(pg, `return { w: S.health.weight, a: S.health.allergies, on: q('.hscr [data-alg=paracetamol]').getAttribute('aria-pressed'), why: qa('.hscr .why').length, saved: JSON.parse(localStorage.getItem('medv4')).health.weight };`);
+      check(r.w === 45 && r.saved === 45 && r.a.includes('paracetamol') && r.on === 'true', `profile: Ma santé saves weight and allergy (${r.w}, ${JSON.stringify(r.a)}, ${r.on})`);
+      check(r.why >= 5, `profile: each health field says why it is asked (${r.why})`);
+      await pg.screenshot({ path: `${OUT}v6-health-${lang}-${theme}.png` });
+      await pg.evaluate(() => history.back()); await sleep(1200);
+      // Mes proches
+      await run(pg, `q('.scr [data-fam=new]').click();`); await sleep(800);
+      await run(pg, `${ev} const c = q('#modal .card'); fire(c.querySelector('input[name=fname]'), 'Yassine'); c.querySelector('[data-rel=child]').click(); fire(c.querySelector('input[name=fbirth]'), '2019'); fire(c.querySelector('input[name=fweight]'), '20');`); await sleep(200);
+      if (lang === 'fr') await pg.screenshot({ path: `${OUT}v6-family-sheet-${lang}-${theme}.png` });
+      await run(pg, `q('#modal [data-fsave]').click();`); await sleep(900);
+      r = await run(pg, `return { fam: S.family, row: !!qa('.scr [data-fam]').find(e => e.dataset.fam !== 'new' && e.textContent.includes('Yassine')) };`);
+      check(r.fam.length === 1 && r.fam[0].rel === 'child' && r.fam[0].weight === 20 && r.fam[0].birth === 2019 && r.fam[0].name === 'Yassine' && r.row, `profile: a child is added to Mes proches (${JSON.stringify(r.fam)})`);
+      await pg.screenshot({ path: `${OUT}v6-profile-${lang}-${theme}.png` });
+      await run(pg, `q('.scr').scrollTo(0, 99999);`); await sleep(500);
+      await pg.screenshot({ path: `${OUT}v6-profile-end-${lang}-${theme}.png` });
+      // Download my data: a JSON file with the health information, without the codes of the boxes
+      await run(pg, `q('.scr [data-export]').click();`); await sleep(500);
+      r = await run(pg, `const b = window.__blobs.at(-1); return { txt: b ? await b.text() : '', name: window.__dl || '' };`);
+      check(r.txt.includes('"weight":45') && r.txt.includes('Yassine') && /\.json$/.test(r.name), `profile: "Télécharger mes données" makes a JSON file (${r.name})`);
+      check(!r.txt.includes('482913') && !r.txt.includes('K7F29Q'), 'profile: the download has no box code or PIN');
+      // Sign out, keeping the information
+      await run(pg, `q('.scr [data-signout]').click();`); await sleep(700);
+      await run(pg, `q('#modal [data-keep]').click();`); await sleep(1000);
+      r = await run(pg, `return { signed: S.me.signed, w: S.health.weight, name: q('.mehd .mename')?.textContent };`);
+      check(!r.signed && r.w === 45, `profile: signing out can keep the information (${r.signed}, ${r.w})`);
+      // Delete everything
+      await run(pg, `q('.scr [data-wipe]').click();`); await sleep(700);
+      await run(pg, `q('#modal [data-wipeok]').click();`); await sleep(1300);
+      r = await run(pg, `return { h: S.health, f: S.family, me: S.me, email: S.email, saved: JSON.parse(localStorage.getItem('medv4')) };`);
+      check(r.h.weight === null && r.h.allergies.length === 0 && r.f.length === 0 && !r.me.signed && r.me.name === '' && r.email === '' && r.saved.family.length === 0 && r.saved.health.weight === null, 'profile: "Tout effacer" clears health, family and account');
+      noErrors(logs, `profile ${lang}`);
+    }
   }
 };
 

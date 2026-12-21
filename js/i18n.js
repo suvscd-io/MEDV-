@@ -12,6 +12,7 @@ const PL = {
   nProducts: [['{n} produit', '{n} produits'], ['{n} product', '{n} products'], ['منتج واحد', 'منتجان', '{n} منتجات', '{n} منتجاً']],
   nMachines: [['{n} machine', '{n} machines'], ['{n} machine', '{n} machines'], ['آلة واحدة', 'آلتان', '{n} آلات', '{n} آلة']],
   nBoxes: [['{n} boîte', '{n} boîtes'], ['{n} box', '{n} boxes'], ['علبة واحدة', 'علبتان', '{n} علب', '{n} علبة']],
+  nYears: [['{n} an', '{n} ans'], ['{n} year old', '{n} years old'], ['سنة واحدة', 'سنتان', '{n} سنوات', '{n} سنة']],
   minutes: [['{n} min à pied', '{n} min à pied'], ['{n} min walk', '{n} min walk'], ['دقيقة واحدة مشياً', 'دقيقتان مشياً', '{n} دقائق مشياً', '{n} دقيقة مشياً']]
 };
 const plural = (k, n) => {

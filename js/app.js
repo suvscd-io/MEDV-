@@ -6,6 +6,7 @@ import { SCR, checkout, qrSvg, langSeg, doseOf } from './screens.js';
 import { discover, askPosition } from './discover.js';
 import { machPage } from './machpage.js';
 import { codeView } from './codeview.js';
+import { meScreen, signinScreen, healthScreen } from './profile.js';
 import { P, questions, logo, pname } from './kit.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -42,6 +43,7 @@ SCR.home = p => M.known() ? home0(p) : discover(p);
 SCR.discover = discover;
 SCR.mach = machPage;
 SCR.code = codeView;
+SCR.me = meScreen; SCR.signin = signinScreen; SCR.health = healthScreen;
 API.askPosition = askPosition;
 
 /* ---------- Modal sheet ---------- */
@@ -161,6 +163,8 @@ API.rerender = () => render(null, true);
 // Discover becomes the map: with a page transition, or silently behind the launch animation while it plays
 API.toHome = () => { const l = $('#launch'); stack = [{ id: 'home' }]; render(l && !l.classList.contains('gone') ? null : 'tab'); };
 API.where = () => stack.map(s => s.id).join('>');
+// Delete everything kept on this phone (the language stays), then open a screen
+API.resetAll = (msg, to = 'home') => { resetState(); applyLang(); applyTheme(); renderTabs(); API.toast(msg); API.tab(to); };
 
 /* ---------- Android back button (and browser back) ----------
    While there is something to close inside the app (a sheet, a page, a map card, another tab), one extra history
@@ -241,7 +245,7 @@ document.addEventListener('click', e => {
     case 'checkout': checkout(v); break;
     case 'set': setSetting(b.dataset.k, v, b); break;
     case 'replay': S.onb = false; save(); stack = [{ id: 'welcome', p: {} }]; render('up'); break;
-    case 'reset': resetState(); applyTheme(); renderTabs(); API.toast(t('resetDone')); API.tab('home'); break;
+    case 'reset': API.resetAll(t('resetDone')); break;
     case 'install': deferredInstall?.prompt(); deferredInstall = null; break;
     case 'journey': journey(v); break;
     case 'video': html.classList.toggle('video'); setTimeout(M.resize, 50); break;
