@@ -7,6 +7,14 @@ const check = (ok, msg) => { if (!ok) { fails.push(msg); console.log('FAIL', msg
 const has = (list, x) => Array.isArray(list) && list.includes(x);
 
 const SECTIONS = {
+  // Map data: the real pharmacies from open data are pharmacies, not a faculty, a school or a laboratory named after pharmacy
+  mapdata: async () => {
+    const { MAPD } = await import('../../js/mapdata.js');
+    const NOT = /facult|universit|institut|laborato|grossiste|syndicat|ordre des/i;
+    const bad = MAPD.pharmacies.filter(x => NOT.test(x.name));
+    check(bad.length === 0, `mapdata: places that are not pharmacies (${bad.map(x => x.name).join(', ')})`);
+    check(MAPD.pharmacies.every(x => /pharmac|صيدلي/i.test(x.name)), 'mapdata: every pharmacy is named as one');
+  },
   // Search: product names, brand names of the same substance and dose, symptom words in French, English, Arabic and Darija
   find: async () => {
     const { norm, find } = await import('../../js/find.js');

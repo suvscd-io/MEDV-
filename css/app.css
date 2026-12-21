@@ -62,28 +62,31 @@ html.video .frame { justify-self: center; }
 html.video .vexit { display: block; }
 
 /* ---------- Desktop presentation ---------- */
-.intro { max-width: 520px; justify-self: end; color: #0E1133; max-height: 100%; overflow-y: auto; padding: 8px 6px; scrollbar-width: none; }
+.intro { max-width: 640px; justify-self: end; color: #0E1133; max-height: 100%; overflow-y: auto; padding: 8px 6px; scrollbar-width: none; }
 html.dk .intro { color: #F3F4FA; }
 .intro .logo { color: currentColor; }
 .intro h1 { font-size: 44px; line-height: 1.04; letter-spacing: -.035em; font-weight: 600; margin: 28px 0 14px; }
 .intro p { font-size: 17px; line-height: 1.55; opacity: .72; margin: 0 0 22px; }
-.intro .lsw { display: inline-flex; padding: 4px; border-radius: 999px; background: rgba(14, 17, 51, .06); margin-bottom: 22px; }
+.irow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 22px; }
+.intro .lsw { display: inline-flex; padding: 4px; border-radius: 999px; background: rgba(14, 17, 51, .06); }
 html.dk .intro .lsw { background: rgba(255, 255, 255, .08); }
 .intro .lsw button { padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 500; opacity: .7; }
 .intro .lsw button.on { background: #fff; opacity: 1; box-shadow: 0 1px 3px rgba(14, 17, 51, .12); color: #0E1133; }
-.jl { display: grid; gap: 2px; margin: 0 0 22px; border-top: 1px solid rgba(14, 17, 51, .1); }
+.jl { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(9, auto); grid-auto-flow: column; column-gap: 28px; margin: 0 0 22px; border-top: 1px solid rgba(14, 17, 51, .1); }
+.jl button { text-align: start; line-height: 1.3; }
 html.dk .jl { border-color: rgba(255, 255, 255, .12); }
-.jl button { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 2px; font-size: 16px; border-bottom: 1px solid rgba(14, 17, 51, .1); transition: padding .25s var(--out); }
+.jl button { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 11px 2px; font-size: 16px; border-bottom: 1px solid rgba(14, 17, 51, .1); transition: padding .25s var(--out); }
 html.dk .jl button { border-color: rgba(255, 255, 255, .12); }
 .jl button:hover { padding-inline-start: 10px; }
 .jl button i { width: 8px; height: 8px; border-top: 1.8px solid currentColor; border-right: 1.8px solid currentColor; transform: rotate(45deg); opacity: .5; }
 [dir=rtl] .jl button i { transform: rotate(-135deg); }
-.ctr { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+.ctr { display: flex; gap: 10px; flex-wrap: wrap; }
 .ctr button { padding: 10px 16px; border-radius: 999px; border: 1px solid rgba(14, 17, 51, .16); font-size: 14px; }
 html.dk .ctr button { border-color: rgba(255, 255, 255, .2); }
-.iqr { display: flex; gap: 16px; align-items: center; margin: 0 0 22px; }
+.iqr { display: flex; gap: 18px; align-items: flex-start; margin: 0; }
+.iqr .qrbox { flex: none; }
 .iqr .qrbox { width: 104px; height: 104px; padding: 8px; border-radius: 18px; background: #fff; box-shadow: 0 1px 3px rgba(14, 17, 51, .12); }
-.iqr p { margin: 0; font-size: 14px; }
+.iqr p { margin: 0 0 8px; font-size: 14px; line-height: 1.45; }
 .wnote { font-size: 12.5px !important; line-height: 1.55 !important; opacity: .55 !important; }
 
 /* ---------- Map canvas (persistent) ---------- */
@@ -127,6 +130,8 @@ html.dk .ctr button { border-color: rgba(255, 255, 255, .2); }
 .scr.tabbed:not(.mapscr)::before { content: ''; position: sticky; top: calc(-1 * var(--safe-t2, 0px)); z-index: 6; display: block; pointer-events: none;
   height: calc(var(--safe-t2, 0px) + 20px); margin: calc(-1 * var(--safe-t2, 0px)) 0 -20px; background: linear-gradient(var(--bg) calc(100% - 30px), transparent);
   animation: topfade linear both; animation-timeline: scroll(nearest); animation-range: 0 90px; }
+/* In a screen laid out as a column (Discover), the status bar spacer must not shrink: the header would slide under the clock */
+.scr.tabbed:not(.mapscr)::before { flex: none; }
 @keyframes topfade { from { opacity: 0; } to { opacity: 1; } }
 .scr.ink { --bg: #0B0D24; --glass: rgba(255, 255, 255, .09); --glassline: rgba(255, 255, 255, .12); background: #0B0D24; color: #F3F4FA; --tx: #F3F4FA; --tx2: rgba(243, 244, 250, .66); --tx3: rgba(243, 244, 250, .44); --line: rgba(243, 244, 250, .12); --line2: rgba(243, 244, 250, .22); --fill: rgba(243, 244, 250, .07); --fill2: rgba(243, 244, 250, .12); --btn: #F3F4FA; --btntx: #0E1133; }
 .in { padding-inline: var(--pad); }
@@ -589,17 +594,17 @@ a.btn { text-decoration: none; }
 @media (max-height: 980px) and (min-width: 900px) {
   .intro h1 { font-size: 38px; margin: 20px 0 10px; }
   .intro p { font-size: 16px; margin-bottom: 16px; }
-  .intro .lsw { margin-bottom: 14px; }
+  .irow { margin-bottom: 14px; }
   .jl { margin-bottom: 16px; }
-  .jl button { padding: 9px 2px; font-size: 15px; }
+  .jl button { padding: 7px 2px; font-size: 15px; }
 }
-/* laptop screens (880 px high and less): all 12 journeys stay in view */
+/* laptop screens (880 px high and less): all 18 journeys stay in view */
 @media (max-height: 880px) and (min-width: 900px) {
   .intro h1 { font-size: 32px; margin: 14px 0 8px; }
   .intro p { font-size: 15px; line-height: 1.5; margin-bottom: 12px; }
-  .intro .lsw { margin-bottom: 10px; }
+  .irow { margin-bottom: 10px; }
   .intro .lsw button { padding: 6px 14px; }
-  .jl button { padding: 6px 2px; font-size: 14.5px; }
+  .jl button { padding: 5px 2px; font-size: 14.5px; }
 }
 .bar { top: calc(-1 * var(--safe-t2, 0px)); }
 .big { white-space: nowrap; }
@@ -1178,3 +1183,6 @@ html.map-sketch .fab[data-a=pitch] { display: none; }
 .bar.sbar.solid { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .bar.sbar .ib { background: var(--fill); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 
+/* Voice search example in the desktop presentation: says it is an example */
+.vdemo { display: flex; align-items: flex-start; gap: 10px; margin: 4px var(--pad) 0; padding: 12px 14px; border-radius: 16px; background: var(--fill); font-size: 13.5px; line-height: 1.4; color: var(--tx2); }
+.vdemo svg { flex: none; margin-top: 1px; color: var(--tx); }

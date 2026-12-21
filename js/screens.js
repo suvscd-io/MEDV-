@@ -598,7 +598,7 @@ export const SCR = {
     return { html: `<div class="bar sbar" data-bar><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button>
         <label class="srch">${icon('search', 18, 2)}<input type="search" enterkeyhint="search" placeholder="${t('searchShort')}" value="${esc(p.q || '')}" aria-label="${t('searchPh2')}"></label>
         <button class="ib mic" data-voice aria-label="${t('voiceSearch')}" aria-pressed="false"${canListen() ? '' : ' hidden'}>${icon('mic', 19)}</button></div>
-      <div data-res></div>`,
+      ${p.demo ? `<p class="vdemo">${icon('mic', 16, 2)}<span>${t('voiceDemoL')}</span></p>` : ''}<div data-res></div>`,
     mount: el => {
       barScroll(el);
       const inp = el.querySelector('input'), out = el.querySelector('[data-res]'), sbar = el.querySelector('.sbar'), mic = el.querySelector('[data-voice]');
@@ -618,7 +618,7 @@ export const SCR = {
           || `<div class="empty"><p class="p">${t('noResult')}</p></div>`;
       };
       inp.addEventListener('input', draw); draw();
-      setTimeout(() => { if (!stop) inp.focus({ preventScroll: true }); }, 420);
+      if (!p.demo) setTimeout(() => { if (!stop) inp.focus({ preventScroll: true }); }, 420);
       const ph = inp.placeholder;
       const setOn = v => {
         on = v; const h = out.querySelector('.shint'); if (h) h.textContent = t(on ? 'voiceSay' : 'searchHint');

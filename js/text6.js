@@ -192,4 +192,12 @@ export const T6 = {
   dgNoWeight: ['Poids inconnu : choisissez la ligne ci-dessous, ou ajoutez le poids dans le profil.', 'Weight not known: choose the line below, or add the weight in the profile.', 'الوزن غير معروف: اختر السطر أدناه، أو أضف الوزن في الملف الشخصي.'],
   dgFromW: ['{n} kg, d’après le profil', '{n} kg, from the profile', '{n} كغ، حسب الملف الشخصي'],
   yourDoses: ['Vos prises', 'Your doses', 'جرعاتك'],
+  voiceDemoQ: ['j’ai mal à la gorge', 'my throat is sore', 'عندي وجع في الحلق'],
+  voiceDemoL: ['Exemple du texte qu’écrit la recherche vocale (présentation). Sur le téléphone, touchez le micro et parlez.', 'Example of the text voice search writes (presentation). On the phone, tap the mic and speak.', 'مثال للنص الذي يكتبه البحث الصوتي (عرض تقديمي). على الهاتف، المس الميكروفون وتكلم.'],
+  j12: ['Découvrir, puis la position', 'Discover, then the position', 'اكتشف، ثم الموقع'],
+  j13: ['Machine : médicaments, prix, paiement', 'A machine: medicines, prices, payment', 'آلة: الأدوية والأسعار والدفع'],
+  j14: ['Le code en grand, à la machine', 'The big code, at the machine', 'الرمز بحجم كبير، عند الآلة'],
+  j15: ['Recherche vocale', 'Voice search', 'البحث الصوتي'],
+  j16: ['Profil : compte, santé, proches', 'Profile: account, health, family', 'الملف الشخصي: الحساب والصحة والأقارب'],
+  j17: ['Allergie notée : le pharmacien d’abord', 'An allergy noted: the pharmacist first', 'حساسية مسجلة: الصيدلي أولاً'],
 };

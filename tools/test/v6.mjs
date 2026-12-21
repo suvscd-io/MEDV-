@@ -597,6 +597,27 @@ const SECTIONS = {
     r = await sheetTop();
     check(!r.full && r.top > 300, `sheet-pull: a drag down on the list at its top brings the panel down (${JSON.stringify(r)})`);
     noErrors(logs, 'sheet-pull');
+  },
+
+  // A phone with a notch: the top of Discover and of every tab screen stays below the status bar
+  'safe-top': async () => {
+    for (const lang of ['fr', 'ar']) {
+      const { pg, logs } = await opened({ width: 393, height: 851, scale: 1, gps: false });
+      const cdp = await pg.target().createCDPSession();
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 32, bottom: 24, left: 0, right: 0 } });
+      await boot(pg, BASE + '?launch=0', { lang }); await sleep(2500);
+      const top = sel => run(pg, `const e = q(arg); return e ? Math.round(e.getBoundingClientRect().top) : null;`, sel);
+      let r = await top('.scr.dscr .dtop');
+      check(r !== null && r >= 32, `safe-top ${lang}: the Discover header starts below the status bar (top ${r})`);
+      await pg.screenshot({ path: `${OUT}v6-safe-discover-${lang}.png` });
+      await run(pg, `API.tab('orders');`); await sleep(1200);
+      r = await top('.scr.tabbed .ttl, .scr.tabbed h1');
+      check(r !== null && r >= 32, `safe-top ${lang}: My boxes starts below the status bar (top ${r})`);
+      await run(pg, `API.tab('me');`); await sleep(1200);
+      r = await top('.scr.mescr .mehd, .scr.mescr h1');
+      check(r !== null && r >= 32, `safe-top ${lang}: the profile starts below the status bar (top ${r})`);
+      noErrors(logs, `safe-top ${lang}`);
+    }
   }
 };
 

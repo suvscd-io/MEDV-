@@ -76,6 +76,8 @@ export function askPosition() {
       card.parentElement.querySelector('.scrim').addEventListener('click', () => end('later'));
       card.querySelector('[data-allow]').onclick = () => {
         API.closeModal(); API.haptic(8);
+        // The desktop presentation never asks for the laptop's position: it keeps the example point, and says so
+        if (M.presenting()) { API.toast(t('posDemo')); API.tab('home'); end('demo'); return; }
         M.locate().then(r => {
           if (r === 'live') { API.toast(t('locOn')); API.haptic(10); }
           else API.toast(t({ outside: 'locOut', denied: 'locDenied', sketch: 'locSketch' }[r] || 'locNone'));

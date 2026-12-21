@@ -30,6 +30,7 @@ allph = []  # every pharmacy-like place (also beauty shops called "para"), kept 
 named = []  # every place named as a pharmacy, any confidence: the 110 m rule
 ph = []
 BAD = {'pharmacie de garde casablanca', 'machine medicale pharmacie', 'pharmacie.casaview', 'pharmacie magazine'}
+NOTPH = re.compile(r'facult|universit|institut|laborato|grossiste|syndicat|ordre des', re.I)  # named after pharmacy, but not a pharmacy
 for line in open(os.path.join(IN, 'places2.geojsonl')):
     o = json.loads(line); p = o['properties']; c = o['geometry']['coordinates']
     nm = re.sub(r'\s+', ' ', TFNG.sub('', p.get('name') or '')).strip(); low = nm.lower()
@@ -37,7 +38,7 @@ for line in open(os.path.join(IN, 'places2.geojsonl')):
     if not (re.search(r'\bpharmac(ie|y)\b', low) or 'صيدلية' in nm): continue
     if 'para' in low and not re.search(r'(^|\s)pharmacie(\s|$)', low): continue
     named.append((c[0], c[1]))
-    if p.get('conf', 0) < 0.3 or low in BAD or not REG.contains(Point(c)): continue
+    if p.get('conf', 0) < 0.3 or low in BAD or NOTPH.search(nm) or not REG.contains(Point(c)): continue
     addr = (p.get('addr') or '').replace('\\n', ' ').strip()
     ph.append({'id': p['id'][:8], 'name': nm, 'addr': addr, 'lon': round(c[0], 6), 'lat': round(c[1], 6), 'conf': p['conf']})
 ph.sort(key=lambda x: -x['conf'])

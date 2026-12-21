@@ -1,4 +1,4 @@
-# MEDV demo app: guide for Claude Code
+# MEDV demo app: guide for whoever changes the code
 
 Read this file and README.md before changing anything.
 
@@ -29,7 +29,11 @@ node tools/test/phones.mjs http://localhost:8000/ test-shots/    # 360x780 and 4
 node tools/test/back.mjs http://localhost:8000/                  # Android back button: closes one thing at a time, leaves only from home
 node tools/test/launch.mjs http://localhost:8000/ test-shots/   # launch animation: exact frames, goes away by itself, tap skips, reduced motion
 node tools/test/i18n-check.mjs                                   # texts in 3 languages, banned words, emojis
+node tools/test/units.mjs                                        # search and health rules (no browser)
+node tools/test/v6.mjs http://localhost:8000/ test-shots/ [section]   # version 6: position, Discover, machine page, code, voice, profile, health...
+node tools/test/feel.mjs http://localhost:8000/ test-shots/ [360|393|412] [fr|ar] [light|dark]   # every screen scrolled to its end by touch: tab bar clearance, bars, width, smoothness
 ```
+The browser tests fake the GPS (`page.setGeolocation` in `tools/test/_browser.mjs`): the example point by default, or `gps: false` for no permission.
 
 Useful links for checks: `?map=sketch` forces the flat fallback map, `?lite=1` forces the light map for slow phones, `?lite=0` turns it off,
 `?launch=1` plays the launch animation in automated tests (it is skipped there otherwise), `?launch=0` turns it off.
@@ -53,14 +57,32 @@ app, MEDV sends nothing), or printed by the machine. All of it is a demo and say
 
 - Night help (`SCR.help`, the "Aide" button on Home, and Profile): the emergency numbers 141, 15 and the poison centre
   0801 000 180 (sources in `docs/medicines.md`, to be checked by the team), the street you are near and your coordinates
-  (from the position on the phone, `streetAt` in `js/map.js`), the nearest pharmacy on duty (example), the signs that need a doctor.
+  (from the position on the phone, `streetAt` in `js/map.js`), where the real list of pharmacies on duty is posted (the app never
+  invents one), the signs that need a doctor.
 - Dose guard (`SCR.dose`, from the done screen, Home and My boxes): log each dose; a ring shows when the next dose is possible
   and the 24-hour maximum, only from the official dose rules (`DOSE` in `js/leaflets.js`). Paracetamol asks for whom (by weight,
-  as the leaflet does). Too early or over the maximum: a warning, then the poison centre and 141. "Remind me" adds the time to the
+  as the leaflet does; "Pour qui ?" offers me and the family, picks the band from their weight, and keeps one log per person;
+  under 27 kg it gives no dose). Too early or over the maximum: a warning, then the poison centre and 141. "Remind me" adds the time to the
   phone's own calendar (Google Calendar on Android, a calendar file elsewhere); the event text names no medicine.
   While the app is open it also says when the next dose is possible (`tick` in `js/app.js`).
 - Hold my box: every box chosen is kept 30 minutes in its lane. A ring and the minutes left show on Home, My boxes, the pass and
   during the walk; the app warns 5 minutes before and when the box goes back. Others see that box as taken (`stockOf`).
+
+## Version 6 (21 December 2026)
+
+- Position (`js/map.js`): on a phone, only the real position. Before it is known, `M.known()` is false, distances are null and Home is
+  Discover (`js/discover.js`: the service, the machines by town, no distance). `presenting()` (900 px and wider) keeps the example
+  point for filming, labelled "Position d'exemple (présentation)". A fix less precise than `GOOD_ACC` (60 m) says so, and the route
+  waits up to `FIX_WAIT` for a better one. Outside the region: straight-line distances and Google Maps.
+- Machine page (`js/machpage.js`, `SCR.mach`): what the machine sells by need, prices, boxes left ("Plus que n" at 4 and less), card or
+  cash, the way there. Full-screen code at the machine (`js/codeview.js`, `SCR.code`): QR and PIN, screen kept awake, tap for the QR alone.
+- Search (`js/find.js`): product names, brand names of the same substance and dose, symptom words in French, English, Arabic and Darija,
+  pain words while typing ("mal", "douleur", وجع). Voice search (`js/voice.js`): the phone's speech service, explained before the first use.
+- Profile (`js/profile.js`): account with a demo sign-in (the code is shown on screen, no SMS), health information, family, settings,
+  export and delete. Health rules (`js/health.js`): `flags(k, health)` only from `P[k].ask`; `flowQs` puts "Pour qui ?" first when the
+  profile matches; "Moi" then goes to the pharmacist (or to the stop a profile answer would give); a pregnancy pre-marks "Oui", still to tap.
+- Desktop presentation: 18 journeys in two columns, among them first opening (Discover, then "allow" takes the example point),
+  a machine's page, voice search (the text a voice search writes, labelled as an example), an allergy in the profile, the big code, profile.
 
 ## Rules that must not be broken
 
@@ -78,14 +100,17 @@ Languages
 Honesty (very important for the competition)
 - Never invent pharmacists, partner pharmacies, addresses, tests, quotes, numbers of users or results.
 - Real pharmacies come from open data and are shown only as pharmacies, never as MEDV partners. Their hours are not checked.
-- MEDV machines and pharmacies on duty are examples: always labelled "Exemple", placed on real streets but never on a real pharmacy (at least 110 m away; the newer ones at least 150 m from any place named as a pharmacy or parapharmacy).
+- MEDV machines are examples: always labelled "Exemple", placed on real streets but never on a real pharmacy (at least 110 m away; the newer ones at least 150 m from any place named as a pharmacy or parapharmacy). No pharmacy on duty is invented.
 - The person's real position is used only on the phone (nearest machine, walking route) and is never sent anywhere. Say so whenever it is asked for.
+  On a phone, never show an example position or a distance before the real position is known.
+- Profile and health information stay on the phone (`localStorage`), never sent. Health information can only send a person to the
+  pharmacist, never allow a sale, and counts only when "Pour qui ?" is "Moi". Rules come only from the leaflets (`P[k].ask`).
 - Product pictures are MEDV pack pictures drawn in code (`js/packs.js`): no photo, no brand, real substance and dose.
 - Medicine texts and prices come from official sources only (`js/leaflets.js`, sources and dates in `docs/medicines.md`):
   the official French leaflet (ANSM public database) of a product with the same substance and dose, and the official
   Moroccan public price (AMMPS list). Other products get general advice and an indicative price. Never invent a dose.
 - Payment is a demo and says so. Never write that the night sale is legal or approved.
-- No AI-generated voices. Voice features stay simulated until a team member records them.
+- No AI-generated voices: the app never speaks. Voice search turns speech into text with the phone's own speech service, and says so before the first use.
 
 Process
 - Ask the project owner before deleting files, publishing anything new, contacting anyone or spending money.
@@ -98,12 +123,14 @@ Process
 | `index.html` | Page, phone frame, map container, tab bar, desktop panel (`#intro`) |
 | `css/app.css` | The whole design: tokens, light and dark, screens, map UI, transitions |
 | `js/app.js` | Router (stack, `API.go/back/tab/replace`), View Transitions, map modes, global click handler on `data-a` attributes, desktop journeys, toast, modal, haptics, sounds, install, service worker |
-| `js/screens.js` | Every screen (`SCR.*` returns `{html, mount, unmount, tab, map, cls}`), the draggable map sheet (`makeSheet`), the map screen controller (`mapScreen`), checkout sheet, QR codes |
-| `js/state.js` | What the demo remembers on the phone (`localStorage` key `medv4`): language, theme, scenario, boxes |
-| `js/i18n.js`, `js/text.js` | All texts in French, English, Arabic; `t()`, plurals |
+| `js/screens.js` | Most screens (`SCR.*` returns `{html, mount, unmount, tab, map, cls}`), the draggable map sheet (`makeSheet`), the map screen controller (`mapScreen`), checkout sheet, QR codes |
+| `js/discover.js`, `js/machpage.js`, `js/codeview.js`, `js/profile.js` | Version 6 screens: Discover and the position request, a machine's page, the full-screen code, profile, sign-in and health (added to `SCR` in `js/app.js`) |
+| `js/find.js`, `js/voice.js`, `js/health.js` | Search index and words (`SYM`, `SYMW`, `BRANDS`, `PAIN`), voice search, health rules (`flags`, `preAnswer`, `flowQs`). `find.js` and `health.js` run in Node too (`tools/test/units.mjs`) |
+| `js/state.js` | What the demo remembers on the phone (`localStorage` key `medv4`): language, theme, scenario, boxes, `me`, `health`, `family`, `voiceOk` |
+| `js/i18n.js`, `js/text.js`, `js/text6.js` | All texts in French, English, Arabic (`T6`: version 6, one entry per line); `t()`, plurals |
 | `js/kit.js` | Product catalogue `P`, categories, pharmacist questions `questions()`, icons, logo, product drawings |
-| `js/map.js` | MapLibre map: `medv://` protocol that reads our tile and letter files, day and night styles (`PAL`), 3D buildings, markers, cameras (`CAM`, also `CAM.town` and `CAM.region`), slow orbit, route drawing. Position: example point `YOU` by default, or the real one after `locate()` (GPS watch, accuracy circle, compass cone; outside the region it keeps the example). Walking routes are computed on the phone (`walkRoute`: A* on `map/w`), the walk is live (follows GPS, reroutes) or simulated |
-| `js/mapdata.js` | Generated by `tools/map5/places.py`: example position (Maârif), region outline, 33 example places (21 machines, 12 on duty, `a`-`e` keep their stored routes for the demo and the sketch), 129 real pharmacies |
+| `js/map.js` | MapLibre map: `medv://` protocol that reads our tile and letter files, day and night styles (`PAL`), 3D buildings, markers, cameras (`CAM`, also `CAM.town` and `CAM.region`), slow orbit, route drawing. Position: none on a phone until `locate()` gets the real one (GPS watch, accuracy circle, compass cone; outside the region it keeps the real position and gives straight-line distances); the example point `YOU` only in the desktop presentation (`presenting()`). Walking routes are computed on the phone (`walkRoute`: A* on `map/w`), the walk is live (follows GPS, reroutes) or simulated |
+| `js/mapdata.js` | Generated by `tools/map5/places.py`: example position (Maârif), region outline, 21 example machines (`a`-`e` keep their stored routes for the demo and the sketch), 128 real pharmacies. No pharmacy on duty |
 | `js/sketch.js`, `js/mapsketch.js` | Fallback map when WebGL or MapLibre cannot start: a flat SVG of the real Maârif streets (made by `tools/map4/sketch.py` from the `d13-` packs), with the markers of `a`-`e`, nearby pharmacies, cameras, routes and walk. Loaded only when needed |
 | `js/packs.js` | MEDV pack pictures drawn in code, product colours (`PCOL`), light tints behind them |
 | `js/leaflets.js` | The simple leaflet of each product (official source, date, dose card, sections), shown on the Leaflet screen and sent by email |
@@ -125,7 +152,7 @@ transition is cut to the phone's rounded screen (`clipVT` in `js/app.js`), so a 
 
 Map modes (set by each screen's `map` field): `hero` on Home (route to the nearest machine, slow orbit), `explore` on the Map tab, none elsewhere (map hidden).
 The map tab hides the tab bar while a place, route or walk is open. The Arabic home camera is mirrored so the machine sits away from the title.
-The map list ends with the position card (use my position, or back to the example) and the town buttons (whole region and the 8 towns).
+The map list ends with the position card (use my position; back to the example only in the presentation) and the town buttons (whole region and the 8 towns).
 A place more than 3 km away (straight line) shows its distance and a Google Maps driving hand-off, not a walking route.
 Service worker: app files in one cache, map files in a second cache (`medv-map-...`); at install it saves the region packs and the Maârif packs, the rest is saved as it is seen.
 
@@ -139,23 +166,27 @@ All scripts are in `tools/map5` and read Overture Maps release 2026-12-16.0 from
 4. Only if the Maârif streets changed: `python3 tools/map4/sketch.py` (fallback street sketch), then run the fallback test.
 `tools/map4` is the version 4 Casablanca-only map (its `routes.py` made the stored routes of `a`-`e`), `tools/map` the version 3 map. `tools/build_preview.py` only builds the claude.ai preview copy: ignore it.
 
-## State on 20 December 2026 (version 5, in progress)
+## State on 21 December 2026 (version 6)
 
-Done and tested in headless Chrome (French, English, Arabic, light, dark, desktop, offline, no errors):
-launch animation of the logo; welcome slides; home with live 3D map hero; symptom index; product pages with MEDV pack pictures, official prices and a simple leaflet from the official one; pharmacist questions with
-stop and ask results; checkout with three ways to pay and three ways to get the leaflet; wallet-style pass with a real QR code and PIN;
-at the machine: scan, pay by card or cash, the lift brings the box down; done screen with the leaflet and rating;
-map of the whole Casablanca-Settat region (8 towns in full detail) with 129 real pharmacies and 33 example places, place sheets,
-the person's real position if they agree (live dot, accuracy, compass), walking routes computed on the phone, live or simulated walk with rerouting, arrival,
-Google Maps hand-off; boxes and history; profile (language, theme, day or night scenario, sounds, vibration, reset);
-FAQ, privacy, credits; Night help, Dose guard, Hold my box; desktop presentation panel with 12 journeys and video mode; install (version 5 screenshots) and offline.
+Done and tested in headless Chrome (French, English, Arabic, light, dark, three phone sizes, desktop, offline, no errors):
+launch animation of the logo; welcome slides; Discover before the position; home with live 3D map hero from the real position; search by name,
+brand, symptom and pain words, and voice search; product pages with MEDV pack pictures, official prices and a simple leaflet from the official one;
+pharmacist questions with stop and ask results, helped by the health information of the profile; checkout with three ways to pay and three ways
+to get the leaflet; wallet-style pass with a real QR code and PIN, and the full-screen code at the machine; at the machine: scan, pay by card or
+cash, the lift brings the box down; done screen with the leaflet and rating; map of the whole Casablanca-Settat region (8 towns in full detail)
+with 128 real pharmacies and 21 example machines, each with its own page (medicines, prices, boxes left, card or cash); walking routes computed
+on the phone, live or simulated walk with rerouting, arrival, Google Maps hand-off; boxes and history; profile with demo sign-in, health
+information, family, settings, export and delete; FAQ, privacy, credits; Night help, Dose guard per person, Hold my box; desktop presentation
+panel with 18 journeys and video mode; install and offline.
 
-Not tested on a real Android phone yet.
+Tried by the team on one Android phone (version 5); version 6 answers that feedback but is not yet tried on a phone.
 
 ## Known gaps
 
-- Open data has only 129 pharmacies in the region (the official AMMPS list has about 9,000 in Morocco but no positions), so many real pharmacies are missing from the map. The app says the list is not complete.
+- Open data has only 128 pharmacies in the region (the official AMMPS list has about 9,000 in Morocco but no positions), so many real pharmacies are missing from the map. The app says the list is not complete.
 - Real position and the live walk are tested with a faked GPS in headless Chrome only, not outdoors on a phone.
+- Voice search depends on the phone's speech service (on Android it may go through Google's servers to turn the voice into text; the app says so before the first use). Darija is understood only as well as that service understands it.
+- The sign-in is a demo: the code is shown on screen, no SMS or email is sent, and the account lives only on the phone.
 - Slow phones: on a phone (not the desktop panel) the first slow orbit of the home map measures the frame rate. Under 22 frames a second, or with 2 GB of memory or less, the map switches to lite mode for good on that phone (flat buildings, tilt 42 degrees at most, no orbit, pixel ratio 1.5). Not yet measured on a real low-end phone.
 - Medicine texts and dose rules are not yet checked by a pharmacist of the team, and the emergency numbers not yet checked with an official Moroccan source (see `docs/medicines.md`).
 - The pharmacist dashboard demo (second part of the plan) is not started.

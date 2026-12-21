@@ -352,7 +352,8 @@ export async function initSketch(container, o = {}) {
       onPick: pk => onPick(pk), onRotate: o.onRotate
     });
     document.documentElement.classList.add('map-sketch');
-    if (pos.live) useDemo(); else relabel(); // the flat sketch draws only the example area: no real position there
+    // The flat sketch draws only the example area: no real position there, even one that arrived while the sketch was loading
+    if (pos.live || pos.watch) useDemo(); else relabel();
     o.onReady?.();
   } catch (e) { console.warn('map sketch unavailable', e); }
 }
@@ -632,7 +633,7 @@ function compass() {
 }
 /** Ask for the real position. Resolves with 'live', 'outside' (real position kept, but not in the region), 'denied', 'none' (no position) or 'sketch' */
 export function locate() {
-  if (sk) return Promise.resolve('sketch');
+  if (sk || sketching) return Promise.resolve('sketch');
   if (!navigator.geolocation) return Promise.resolve('none');
   try { const DO = window.DeviceOrientationEvent; if (DO?.requestPermission) DO.requestPermission().then(r => { if (r === 'granted') compass(); }).catch(() => {}); else compass(); } catch (e) { /* no compass */ }
   return new Promise(res => {
@@ -669,9 +670,9 @@ export function forget() {
 }
 /** If the phone already allowed the position for this app, start following it without asking again */
 export async function autoLocate() {
-  if (sk || pos.live || presenting() || !navigator.geolocation || !navigator.permissions) return false; // the presentation keeps its example point
+  if (sk || sketching || pos.live || presenting() || !navigator.geolocation || !navigator.permissions) return false; // the presentation keeps its example point
   const st = await navigator.permissions.query({ name: 'geolocation' }).catch(() => null);
-  if (st?.state !== 'granted') return false;
+  if (st?.state !== 'granted' || sk || sketching) return false;
   locate(); return true;
 }
 /** Resolves true as soon as the position is precise enough for a walking route, false after ms */

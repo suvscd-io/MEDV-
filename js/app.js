@@ -275,7 +275,16 @@ function journey(j) {
     map: () => [{ id: 'map', p: { route: 'a' } }],
     help: () => [{ id: 'home' }, { id: 'help' }],
     // One tablet taken an hour and a half ago: the next one is possible in two and a half hours (official leaflet)
-    dose: () => { S.dose = { para: { who: 'a50', log: [[Date.now() - 5400000, 1]], wait: Date.now() + 9000000 } }; return [{ id: 'home' }, { id: 'dose', p: { k: 'para' } }]; }
+    dose: () => { S.dose = { para: { who: 'a50', log: [[Date.now() - 5400000, 1]], wait: Date.now() + 9000000 } }; return [{ id: 'home' }, { id: 'dose', p: { k: 'para' } }]; },
+    // Version 6: the first opening (Discover, then "allow" takes the example position), a machine, the big code, voice, profile
+    first: () => [{ id: 'discover' }],
+    machpage: () => [{ id: 'home' }, { id: 'mach', p: { x: 'a' } }],
+    code: () => { order(true); return [{ id: 'home' }, { id: 'pass' }, { id: 'code' }]; },
+    // The text a voice search writes, shown as an example: no voice is recorded or played
+    voice: () => [{ id: 'home' }, { id: 'search', p: { q: t('voiceDemoQ'), demo: true } }],
+    profile: () => [{ id: 'me' }],
+    // An allergy to paracetamol noted in the profile: the paracetamol page says the pharmacist comes first
+    health: () => { S.health.allergies = [...new Set([...(S.health.allergies || []), 'paracetamol'])]; return [{ id: 'home' }, { id: 'product', p: { k: 'para' } }]; }
   };
   if (!J[j]) return;
   S.onb = true; stack = J[j](); save(); applyTheme(); clock(); renderTabs();
@@ -286,11 +295,11 @@ function renderIntro() {
   const el = $('#intro'); if (!el) return;
   const dark = app.dataset.theme === 'dark';
   el.innerHTML = `${logo(124)}<h1>${t('ob1T')}</h1><p>${t('introP')}</p>
-    <div class="lsw" role="group" aria-label="Language">${[['fr', 'Français'], ['en', 'English'], ['ar', 'العربية']].map(([v, l]) => `<button data-a="set" data-k="lang" data-v="${v}" class="${S.lang === v ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div class="jl">${[['launch', 'j0'], ['welcome', 'j1'], ['night', 'j2'], ['day', 'j3'], ['map', 'j8'], ['child', 'j4'], ['danger', 'j5'], ['no', 'j6'], ['door', 'j7'], ['cash', 'j9'], ['dose', 'j11'], ['help', 'j10']].map(([v, k]) => `<button data-a="journey" data-v="${v}"><span>${t(k)}</span><i></i></button>`).join('')}</div>
-    <div class="ctr"><button data-a="video">${t('videoMode')}</button><button data-a="dk">${t(dark ? 'lightBtn' : 'darkBtn')}</button></div>
-    ${INSTALL_URL ? `<div class="iqr"><div class="qrbox">${qrSvg(INSTALL_URL, 'M')}</div><p>${t('scanInstall')}<br><span style="opacity:.6;direction:ltr;unicode-bidi:isolate">${INSTALL_URL.replace(/^https:\/\/|\/$/g, '')}</span></p></div>` : ''}
-    <p class="wnote">${t('wnote')}</p>`;
+    <div class="irow"><div class="lsw" role="group" aria-label="Language">${[['fr', 'Français'], ['en', 'English'], ['ar', 'العربية']].map(([v, l]) => `<button data-a="set" data-k="lang" data-v="${v}" class="${S.lang === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="ctr"><button data-a="video">${t('videoMode')}</button><button data-a="dk">${t(dark ? 'lightBtn' : 'darkBtn')}</button></div></div>
+    <div class="jl">${[['launch', 'j0'], ['welcome', 'j1'], ['first', 'j12'], ['night', 'j2'], ['day', 'j3'], ['map', 'j8'], ['machpage', 'j13'], ['voice', 'j15'], ['child', 'j4'], ['danger', 'j5'], ['no', 'j6'], ['health', 'j17'], ['door', 'j7'], ['code', 'j14'], ['cash', 'j9'], ['dose', 'j11'], ['help', 'j10'], ['profile', 'j16']].map(([v, k]) => `<button data-a="journey" data-v="${v}"><span>${t(k)}</span><i></i></button>`).join('')}</div>
+    <div class="iqr">${INSTALL_URL ? `<div class="qrbox">${qrSvg(INSTALL_URL, 'M')}</div>` : ''}<div>${INSTALL_URL ? `<p>${t('scanInstall')} <br><span style="opacity:.6;direction:ltr;unicode-bidi:isolate;white-space:nowrap">${INSTALL_URL.replace(/^https:\/\/|\/$/g, '')}</span></p>` : ''}
+    <p class="wnote">${t('wnote')}</p></div></div>`;
   $('#vexit').textContent = t('exitVideo');
 }
 
