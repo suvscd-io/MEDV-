@@ -46,17 +46,17 @@ const SECTIONS = {
       const n = `position ${w}x${h}`;
       const { browser, pg, logs } = await opened({ width: w, height: h, scale: 1, gps: false });
       await boot(pg, BASE + '?launch=0'); await sleep(3000);
-      let r = await run(pg, `return { k: M.known(), h: M.here(), live: M.isLive(), disc: !!q('.scr.dscr'), ex: document.body.innerText.includes(I.t('posDemo')) };`);
+      let r = await run(pg, `return { k: M.known(), h: M.here(), live: M.isLive(), home: !!q('.scr.rhome'), d: /\\d\\s?(m|km|min)\\b/.test(q('.scr .rnear')?.innerText || ''), ex: document.body.innerText.includes(I.t('posDemo')) };`);
       check(r.k === false && r.h === null && !r.live, `${n}: no position before the GPS (${JSON.stringify(r)})`);
-      check(r.disc, `${n}: Discover is shown before the position`);
+      check(r.home && !r.d, `${n}: Home without any distance before the position (${JSON.stringify(r)})`);
       check(!r.ex, `${n}: no example position text`);
       // Allow, through the app's own question: the real GPS answers, on a computer too
       await gps(pg);
       await pg.click('.scr [data-a=askpos]'); await sleep(700);
       await pg.click('#modal [data-allow]'); await sleep(3500);
-      r = await run(pg, `return { live: M.isLive(), disc: !!q('.scr.dscr'), dim: q('#map').classList.contains('dim'), ex: document.body.innerText.includes(I.t('posDemo')) };`);
+      r = await run(pg, `return { live: M.isLive(), home: !!q('.scr.rhome'), dim: q('#map').classList.contains('dim'), d: /\\d\\s?(m|km|min)\\b/.test(q('.scr .rnear')?.innerText || ''), ex: document.body.innerText.includes(I.t('posDemo')) };`);
       check(r.live, `${n}: allowing gives the live position (${JSON.stringify(r)})`);
-      check(!r.disc && !r.dim, `${n}: Home shows the map once the position is known`);
+      check(r.home && r.dim && r.d, `${n}: Home stays Home, without the map, and gives the nearest pharmacy's distance (${JSON.stringify(r)})`);
       check(!r.ex, `${n}: no example position text once live`);
       // The map's position card never offers the example position, and the walk is never simulated
       await run(pg, `API.tab('map');`); await sleep(2500);
@@ -127,40 +127,56 @@ const SECTIONS = {
     await browser.close();
   },
 
-  // Home is true today: the nearest real pharmacy and its walk, the machines that are coming; Discover before the position
+  // Home is true today and shows no map: what MEDV does, the machines and their state, symptoms, medicines, the nearest pharmacy
   home: async () => {
+    const txt = `const s = qa('.scr').at(-1);`;
     for (const [lang, theme] of [['fr', 'light'], ['en', 'light'], ['ar', 'dark']]) {
       const { browser, pg, logs } = await opened({ width: 390, height: 844, scale: 1 });
       await boot(pg, BASE + '?launch=0', { lang, theme }); await sleep(4500);
-      let r = await run(pg, `const s = qa('.scr').at(-1), ph = M.PHARMA[0], near = q('.scr .near')?.innerText || '';
-        return { disc: !!q('.scr.dscr'), hero: M.heroId() === ph.id, title: q('.hero-t .ttl')?.textContent || '', want: I.t('rHeroPh', { d: '' }).trim().split(' ')[0],
-          name: near.includes(ph.name), mach: near.includes(I.t('machineT')), go: !!q('.scr .near [data-a=route][data-v="' + ph.id + '"]'),
-          coming: vis(q('.scr .coming')), sym: qa('.scr .sym button').length, rail: qa('.scr .rail .pc').length, help: !!q('.scr .sheet-top [data-v=help]'), dir: document.documentElement.dir };`);
-      check(!r.disc && r.hero && r.title.includes(r.want), `home ${lang}: Home leads to the nearest real pharmacy (${JSON.stringify(r)})`);
-      check(r.name && !r.mach && r.go, `home ${lang}: the nearest pharmacy, its name and Directions, no machine (${JSON.stringify(r)})`);
+      let r = await run(pg, `${txt} const ph = M.PHARMA[0], near = s.querySelector('.rnear')?.innerText || '';
+        return { home: s.classList.contains('rhome'), dim: q('#map').classList.contains('dim'), title: !!s.querySelector('.rhero h1')?.textContent.trim(), find: !!s.querySelector('.rhero [data-v=search]'),
+          coming: vis(s.querySelector('.coming')), sym: s.querySelectorAll('.sym button').length, rail: s.querySelectorAll('.rail .pc').length, how: s.querySelectorAll('.rhow li').length,
+          name: near.includes(ph.name), walk: /\\d/.test(near), go: !!s.querySelector('.rnear [data-a=route][data-v="' + ph.id + '"]'), help: !!s.querySelector('[data-v=help]'), dir: document.documentElement.dir };`);
+      check(r.home && r.dim, `home ${lang}: Home shows no map (${JSON.stringify(r)})`);
+      check(r.title && r.find && r.how === 3, `home ${lang}: it says what MEDV does, with a search and how it works (${JSON.stringify(r)})`);
       check(r.coming && r.sym > 3 && r.rail > 3 && r.help, `home ${lang}: the machines to come, symptoms, medicines, Night help (${JSON.stringify(r)})`);
+      check(r.name && r.walk && r.go, `home ${lang}: the nearest pharmacy, its walk and Directions (${JSON.stringify(r)})`);
       check(r.dir === (lang === 'ar' ? 'rtl' : 'ltr'), `home ${lang}: direction ${r.dir}`);
       await pg.screenshot({ path: OUT + `r5-home-${lang}-${theme}.png` });
-      await run(pg, `q('.scr').scrollTo(0, 900);`); await sleep(900);
-      await pg.screenshot({ path: OUT + `r5-home2-${lang}-${theme}.png` });
+      for (const [i, y] of [[2, 760], [3, 1520], [4, 2400]]) { await run(pg, `q('.scr').scrollTo(0, ${y});`); await sleep(700); await pg.screenshot({ path: OUT + `r5-home${i}-${lang}-${theme}.png` }); }
       if (lang === 'fr') {
-        await run(pg, `q('.scr').scrollTo(0, 0);`); await sleep(500);
-        await pg.click('.scr .near [data-a=route]'); await sleep(4000);
-        r = await run(pg, `return { tab: q('.scr.mapscr') ? 'map' : 'other', nav: !!q('.msheet [data-nav]') };`);
-        check(r.tab === 'map' && r.nav, `home: Directions opens the live walk to the pharmacy (${JSON.stringify(r)})`);
+        // The map comes only when asked for: Directions opens the live walk on the Map tab
+        await run(pg, `${txt} s.querySelector('.rnear [data-a=route]').click();`); await sleep(4000);
+        r = await run(pg, `return { map: !!q('.scr.mapscr'), dim: q('#map').classList.contains('dim'), nav: !!q('.msheet [data-nav]') };`);
+        check(r.map && !r.dim && r.nav, `home: Directions opens the map and the walk to the pharmacy (${JSON.stringify(r)})`);
       }
       noErrors(logs, `home ${lang}`);
       await browser.close();
-      // No position: Discover with the towns and their real pharmacies, no distance
+      // No position: the same Home, no distance, a button that asks for the position
       const d = await opened({ width: 390, height: 844, scale: 1, gps: false });
       await boot(d.pg, BASE + '?launch=0', { lang, theme }); await sleep(3000);
-      r = await run(d.pg, `const tw = qa('.scr .dtw button'); return { disc: !!q('.scr.dscr'), towns: tw.length, sum: tw.reduce((a, b) => a + +b.querySelector('b').textContent, 0), all: M.PHARMA.length,
-        dist: /\\d\\s?(m|km|min)\\b/.test(q('.scr .dhero').innerText), coming: vis(q('.scr .coming')), go: q('.scr [data-a=askpos]')?.textContent.trim() === I.t('rDiscGo') };`);
-      check(r.disc && r.towns >= 6 && r.sum === r.all && !r.dist && r.coming && r.go, `home ${lang}: Discover before the position, towns with their pharmacies (${JSON.stringify(r)})`);
-      await d.pg.screenshot({ path: OUT + `r5-disc-${lang}-${theme}.png` });
-      noErrors(d.logs, `discover ${lang}`);
+      r = await run(d.pg, `${txt} const near = s.querySelector('.rnear')?.innerText || ''; return { home: s.classList.contains('rhome'), dist: /\\d\\s?(m|km|min)\\b/.test(near), ask: !!s.querySelector('.rnear [data-a=askpos]'), dim: q('#map').classList.contains('dim') };`);
+      check(r.home && !r.dist && r.ask && r.dim, `home ${lang}: without the position, no distance and a button to use it (${JSON.stringify(r)})`);
+      await d.pg.screenshot({ path: OUT + `r5-nopos-${lang}-${theme}.png` });
+      noErrors(d.logs, `home nopos ${lang}`);
       await d.browser.close();
     }
+    // Real machines and their state: open now, closed now (opens at), out of service
+    const { browser, pg, logs } = await opened({ width: 390, height: 844, scale: 1 });
+    await pg.setBypassServiceWorker(true); await pg.setRequestInterception(true);
+    const hm = d => { const x = new Date(Date.now() + d * 3600e3); return `${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
+    const THREE = `const m = (id, lon, lat, extra) => Object.assign({ id, lon, lat, pharmacy: 'Pharmacie ' + id, street: { fr: 'Rue ' + id, ar: 'زنقة ' + id }, area: { fr: 'Casablanca', ar: 'الدار البيضاء' }, pay: ['card'], sells: ['para'] }, extra);
+      export const REAL_MACHINES = [m('A', -7.6326, 33.5862, { hours: '24h' }), m('B', -7.6301, 33.5871, { hours: '${hm(5)}-${hm(7)}' }), m('C', -7.6355, 33.5850, { hours: '24h', service: false })];`;
+    pg.on('request', q => q.url().split('?')[0].endsWith('/js/machines.js') ? q.respond({ status: 200, contentType: 'text/javascript', body: THREE }) : q.continue());
+    await boot(pg, BASE + '?launch=0'); await sleep(4000);
+    const r = await run(pg, `const s = qa('.scr').at(-1), row = id => s.querySelector('.rmach [data-x="' + id + '"]')?.innerText || '';
+      return { coming: !!s.querySelector('.coming'), n: s.querySelectorAll('.rmach [data-x]').length, A: row('A'), B: row('B'), C: row('C'), open: I.t('mOpen'), closed: I.t('mClosed'), off: I.t('mOff'),
+        order: [...s.querySelectorAll('.rmach [data-x]')].map(b => b.dataset.x).join('') };`);
+    check(!r.coming && r.n === 3, `home: the real machines replace the coming card (${JSON.stringify(r)})`);
+    check(r.A.includes(r.open) && r.B.includes(r.closed) && r.C.includes(r.off) && r.order === 'ABC', `home: each machine says whether it is open, closed or out of service (${JSON.stringify(r)})`);
+    await pg.screenshot({ path: OUT + 'r5-machines-fr.png' });
+    noErrors(logs, 'home machines');
+    await browser.close();
   },
 
   // A medicine: price and leaflet, the questions, then where to find it; never a stock list, a checkout or a pharmacist call

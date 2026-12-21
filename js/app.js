@@ -42,8 +42,8 @@ API.canInstall = () => !!deferredInstall;
 /* ---------- Version 6 screens ---------- */
 // On a phone, Home is Discover until the real position is known (the desktop presentation always has its example position)
 const home0 = SCR.home;
-// Home: the map once the real position is known, Discover before. The real app has its own Home (js/homereal.js).
-SCR.home = p => M.known() ? (DEMO ? home0(p) : homeReal(p)) : discover(p);
+// Home: the demo shows the map once the position is known, Discover before; the real app has one Home without the map (js/homereal.js)
+SCR.home = p => DEMO ? (M.known() ? home0(p) : discover(p)) : homeReal(p);
 SCR.discover = discover;
 SCR.mach = machPage;
 SCR.code = codeView;

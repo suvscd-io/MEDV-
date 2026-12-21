@@ -1197,3 +1197,15 @@ html.map-sketch .fab[data-a=pitch] { display: none; }
 [data-theme=dark] .coming { background: #14173A; box-shadow: inset 0 0 0 1px rgba(243, 244, 250, .08); }
 .disc > .in:has(.coming) { margin-top: 6px; }
 .mapui .chips[hidden] { display: none; } /* no machine yet: no filter */
+/* The real app's Home: a search field under the title, the machines with their state, the nearest pharmacy */
+.rfind { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; margin-top: 26px; padding: 0 20px; border-radius: 20px; background: var(--fill); color: var(--tx2); font-size: 16.5px; text-align: start; box-shadow: inset 0 0 0 1px var(--line); transition: transform .3s var(--spring), background .2s; }
+.rfind .ic { flex: none; color: var(--tx); }
+.rfind:active { transform: scale(.985); background: var(--fill2); }
+.rmach .mst { display: flex; align-items: center; gap: 7px; margin-top: 5px; font-size: 13.5px; font-weight: 500; color: var(--tx2); }
+.rmach .mst i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tx3); }
+.rmach .mst.open { color: var(--open); } .rmach .mst.open i { background: var(--open); box-shadow: 0 0 0 4px color-mix(in srgb, var(--open) 18%, transparent); }
+.rmach .mst.off i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tx3); }
+.rnear .h2 { margin-bottom: 14px; }
+.rnear .near { padding: 18px 18px 18px 20px; border-radius: 22px; background: var(--fill); }
+.rnear .dgoa { margin-top: 18px; }
+.rhow { margin-top: 34px; }

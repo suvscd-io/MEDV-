@@ -88,3 +88,17 @@ Play Store preparation
 ## Left to the builder
 
 Exact copy, layout and motion of the new Home, Discover and Doses screens, in the existing design language.
+
+## Owner's change (21 December 2026, during the build): Home without the map
+
+Owner: "for a new user, you shouldn't show him first the map ... explain to him, show him the product, show him the current
+open machine and the current available machine and the closed machines ... after he sees the app and wants to go to the
+machine, after that you can show him the map."
+
+- Real app: one Home for everyone, with or without the position, and no map on it. From the top: what MEDV does (title,
+  one line, a search field), the MEDV machines with their state, symptoms, simple medicines, how it works in three steps,
+  the nearest pharmacy (with the position: its walk and Directions; without: a button that asks for the position), Night help.
+- Machine state comes only from `js/machines.js`: `hours` ('24h' or 'HH:MM-HH:MM', may cross midnight) gives "open now"
+  or "closed, opens at"; `service: false` gives "out of service". With no machine: the card "MEDV machines are coming".
+- The map shows only when the person asks for it: Directions, a machine's page, or the Map tab.
+- The demo keeps its map Home (the presentation journeys are built on it). My call; to be offered to the owner.
