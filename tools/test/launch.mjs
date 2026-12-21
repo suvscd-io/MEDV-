@@ -4,7 +4,7 @@
 import { open, sleep } from './_browser.mjs';
 const BASE = process.argv[2] || 'http://localhost:8000/', OUT = process.argv[3] || 'test-shots/';
 const problems = [];
-const state = (pg, s) => pg.evaluate(s => { localStorage.clear(); localStorage.setItem('medv4', JSON.stringify(s)); }, s);
+const state = (pg, s) => pg.evaluate(s => { localStorage.clear(); localStorage.setItem(window.MEDV_DEMO ? 'medv4-demo' : 'medv4', JSON.stringify(s)); }, s);
 const st = pg => pg.evaluate(() => { const el = document.getElementById('launch'); return el ? el.className : 'none'; });
 
 // 1. Frames, with the launch timers held so each frame can be set exactly

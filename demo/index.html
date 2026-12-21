@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<!-- Written by tools/build_sw.py from index.html: do not edit by hand. -->
+<html lang="fr" dir="ltr">
+<head>
+<base href="../">
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MEDV</title>
+<meta name="description" content="MEDV: the pharmacy is closed, the medicine is still here. Demo app.">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/readexpro-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="css/app.css">
+<script src="vendor/maplibre-gl.js" async onload="window.__mlReady && window.__mlReady()" onerror="window.__mlErr = 1; window.__mlFail && window.__mlFail()"></script>
+<script>window.MEDV_DEMO = 1;</script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<div class="stage">
+  <aside class="intro" id="intro"></aside>
+  <div class="frame">
+    <div class="app" id="app" data-theme="light">
+      <div class="map" id="map"></div>
+      <div class="mapshade" aria-hidden="true"></div>
+      <div class="stack" id="stack"></div>
+      <nav class="tabs hide" id="tabs" aria-label="MEDV"></nav>
+      <div class="modal" id="modal"></div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="launch" id="launch" aria-hidden="true"></div>
+      <div class="status" aria-hidden="true"><span id="clock">23:40</span><span class="sicons">
+        <svg width="16" height="14" viewBox="0 0 16 14" fill="currentColor"><path d="M8 13.5 0 3.6A12.6 12.6 0 0 1 8 .8a12.6 12.6 0 0 1 8 2.8z"/></svg>
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M14 0v14H0z"/></svg>
+        <svg width="24" height="13" viewBox="0 0 24 13" fill="none"><rect x=".5" y=".5" width="20" height="12" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="15" height="9" rx="2" fill="currentColor"/><path d="M22 4.5v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".4"/></svg>
+      </span></div>
+      <div class="cam" aria-hidden="true"></div>
+      <div class="gbar" aria-hidden="true"></div>
+    </div>
+  </div>
+</div>
+<button class="vexit" id="vexit" data-a="video">Quitter le mode vidéo</button>
+</body>
+</html>

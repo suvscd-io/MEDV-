@@ -42,6 +42,8 @@ export async function open({ width = 390, height = 844, scale = 2, args = [], gp
 // Start the app with a saved state (language, theme, boxes) and skip the welcome slides
 export async function boot(pg, base, state = {}) {
   await pg.goto(base, { waitUntil: 'load' });
-  await pg.evaluate(s => { localStorage.clear(); localStorage.setItem('medv4', JSON.stringify(Object.assign({ lang: 'fr', theme: 'light', onb: true }, s))); }, state);
+  // The demo (/demo/) keeps its data under its own key
+  const key = new URL(base).pathname.includes('/demo/') ? 'medv4-demo' : 'medv4';
+  await pg.evaluate((s, k) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(Object.assign({ lang: 'fr', theme: 'light', onb: true }, s))); }, state, key);
   await pg.reload({ waitUntil: 'load' });
 }

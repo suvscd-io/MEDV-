@@ -1,5 +1,7 @@
 // App state, saved on this phone only. API is filled by app.js so screens can navigate.
-const KEY = 'medv4';
+import { DEMO } from './mode.js';
+// The demo keeps its own data: a box bought in the demo never shows in the real app
+const KEY = DEMO ? 'medv4-demo' : 'medv4';
 // Version 6: the account (demo sign-in), health information and family, all kept on this phone only
 const ME = () => ({ name: '', phone: '', signed: false });
 const HEALTH = () => ({ birth: null, weight: null, allergies: [], allergyOther: '', ills: [], preg: false, alcohol: false, lowsalt: false, paraMeds: false, meds: '' });

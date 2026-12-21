@@ -353,7 +353,7 @@ const SECTIONS = {
       check(r.note && r.starts === 0, `voice ${lang}: the first tap explains the speech service before listening (note ${r.note}, started ${r.starts})`);
       await pg.screenshot({ path: `${OUT}v6-voice-note-${lang}-${theme}.png` });
       await run(pg, `q('#modal [data-voiceok]').click();`); await sleep(400);
-      r = await run(pg, `return { ok: S.voiceOk === true, saved: JSON.parse(localStorage.getItem('medv4')).voiceOk === true, val: q('.srch input').value, on: !!q('.listening') };`);
+      r = await run(pg, `return { ok: S.voiceOk === true, saved: JSON.parse(localStorage.getItem(window.MEDV_DEMO ? 'medv4-demo' : 'medv4')).voiceOk === true, val: q('.srch input').value, on: !!q('.listening') };`);
       check(r.ok && r.saved, `voice ${lang}: accepting is remembered (S.voiceOk ${r.ok}, saved ${r.saved})`);
       check(r.val === 'doli' && r.on, `voice ${lang}: the words show live while listening (field "${r.val}", listening ${r.on})`);
       await pg.screenshot({ path: `${OUT}v6-voice-listening-${lang}-${theme}.png` });
@@ -439,7 +439,7 @@ const SECTIONS = {
       // Ma santé
       await run(pg, `q('.scr [data-a=push][data-v=health]').click();`); await sleep(1300);
       await run(pg, `${ev} fire(q('.hscr input[name=weight]'), '45'); q('.hscr [data-alg=paracetamol]').click();`); await sleep(400);
-      r = await run(pg, `return { w: S.health.weight, a: S.health.allergies, on: q('.hscr [data-alg=paracetamol]').getAttribute('aria-pressed'), why: qa('.hscr .why').length, saved: JSON.parse(localStorage.getItem('medv4')).health.weight };`);
+      r = await run(pg, `return { w: S.health.weight, a: S.health.allergies, on: q('.hscr [data-alg=paracetamol]').getAttribute('aria-pressed'), why: qa('.hscr .why').length, saved: JSON.parse(localStorage.getItem(window.MEDV_DEMO ? 'medv4-demo' : 'medv4')).health.weight };`);
       check(r.w === 45 && r.saved === 45 && r.a.includes('paracetamol') && r.on === 'true', `profile: Ma santé saves weight and allergy (${r.w}, ${JSON.stringify(r.a)}, ${r.on})`);
       check(r.why >= 5, `profile: each health field says why it is asked (${r.why})`);
       await pg.screenshot({ path: `${OUT}v6-health-${lang}-${theme}.png` });
@@ -467,7 +467,7 @@ const SECTIONS = {
       // Delete everything
       await run(pg, `q('.scr [data-wipe]').click();`); await sleep(700);
       await run(pg, `q('#modal [data-wipeok]').click();`); await sleep(1300);
-      r = await run(pg, `return { h: S.health, f: S.family, me: S.me, email: S.email, saved: JSON.parse(localStorage.getItem('medv4')) };`);
+      r = await run(pg, `return { h: S.health, f: S.family, me: S.me, email: S.email, saved: JSON.parse(localStorage.getItem(window.MEDV_DEMO ? 'medv4-demo' : 'medv4')) };`);
       check(r.h.weight === null && r.h.allergies.length === 0 && r.f.length === 0 && !r.me.signed && r.me.name === '' && r.email === '' && r.saved.family.length === 0 && r.saved.health.weight === null, 'profile: "Tout effacer" clears health, family and account');
       noErrors(logs, `profile ${lang}`);
     }
@@ -651,10 +651,10 @@ const SECTIONS = {
     await run(pg, `API.tab('me');`); await sleep(1200);
     await run(pg, `q('.scr [data-fam=f4]').click();`); await sleep(700);
     await run(pg, `q('#modal [data-fdel]').click();`); await sleep(700);
-    r = await run(pg, `const g = S.dose.para; return { by: Object.keys(g.by || {}), fam: g.fam, saved: JSON.stringify(JSON.parse(localStorage.getItem('medv4')).dose || {}) };`);
+    r = await run(pg, `const g = S.dose.para; return { by: Object.keys(g.by || {}), fam: g.fam, saved: JSON.stringify(JSON.parse(localStorage.getItem(window.MEDV_DEMO ? 'medv4-demo' : 'medv4')).dose || {}) };`);
     check(!r.by.includes('f4') && r.fam !== 'f4' && !r.saved.includes('f4'), `dose-person: deleting Omar deletes his doses (${JSON.stringify(r)})`);
     // Sign out and delete my information: the doses go too, the boxes and settings stay
-    r = await run(pg, `const st = await import('/js/state.js'); st.forgetMe(); const s = JSON.parse(localStorage.getItem('medv4')); return { dose: s.dose, lang: s.lang };`);
+    r = await run(pg, `const st = await import('/js/state.js'); st.forgetMe(); const s = JSON.parse(localStorage.getItem(window.MEDV_DEMO ? 'medv4-demo' : 'medv4')); return { dose: s.dose, lang: s.lang };`);
     check(!r.dose || !Object.keys(r.dose).length, `dose-person: "delete my information" deletes the dose log (${JSON.stringify(r.dose)})`);
     noErrors(logs, 'dose-person');
     await browser.close();

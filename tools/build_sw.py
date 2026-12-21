@@ -24,6 +24,15 @@ def map_pre(rel):
     if not k: return False
     z = {'r9': 9, 'd10': 10, 'd13': 13}[k.group(1)]
     return (int(k.group(2)), int(k.group(3))) in near(z)
+# The demo address (/demo/): the same app through <base href="../">, marked as the demo, not installable
+src = open(os.path.join(ROOT, 'index.html')).read()
+demo = src.replace('<head>\n', '<head>\n<base href="../">\n<meta name="robots" content="noindex">\n', 1)
+demo = re.sub(r'<link rel="manifest"[^>]*>\n', '', demo)
+demo = demo.replace('<script type="module" src="js/app.js"></script>', '<script>window.MEDV_DEMO = 1;</script>\n<script type="module" src="js/app.js"></script>', 1)
+assert demo.count('MEDV_DEMO') == 1 and '<base href="../">' in demo and 'rel="manifest"' not in demo
+os.makedirs(os.path.join(ROOT, 'demo'), exist_ok=True)
+demo = demo.replace('<!DOCTYPE html>\n', '<!DOCTYPE html>\n<!-- Written by tools/build_sw.py from index.html: do not edit by hand. -->\n', 1)
+open(os.path.join(ROOT, 'demo', 'index.html'), 'w').write(demo)
 files, h, hm = [], hashlib.sha256(), hashlib.sha256()
 mapfiles = []
 for d, dirs, names in os.walk(ROOT):
@@ -43,7 +52,7 @@ V = 'medv-' + h.hexdigest()[:10]
 MV = 'medv-map-' + hm.hexdigest()[:10]
 js = """// MEDV offline files. Written by tools/build_sw.py from the app folder: do not edit by hand.
 const V = %s, MV = %s;
-const FILES = ['./', %s];
+const FILES = ['./', 'demo/', %s];
 const MAP = [%s];
 
 const save = (name, list) => caches.open(name).then(c => Promise.all(list.map(f => c.match(f).then(hit => hit || c.add(new Request(f, { cache: 'reload' }))))));
@@ -67,10 +76,12 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (r.mode === 'navigate') {
+    // The real app and the demo are two pages: each is saved under its own address
+    const isDemo = /\\/demo\\/(index\\.html)?$/.test(u.pathname), page = isDemo ? 'demo/' : './';
     e.respondWith(fetch(r).then(res => {
-      if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(V).then(c => c.put('./', copy))); }
+      if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(V).then(c => c.put(page, copy))); }
       return res;
-    }).catch(async () => (await caches.match('./')) || (await caches.match('index.html')) || Response.error()));
+    }).catch(async () => (await caches.match(page)) || (await caches.match(isDemo ? 'demo/index.html' : 'index.html')) || Response.error()));
     return;
   }
   e.respondWith(caches.match(r, { ignoreSearch: true }).then(hit => {
