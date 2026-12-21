@@ -49,18 +49,15 @@ const D = {
   copy: ['Copier', 'Copy', 'نسخ'],
   thanks: ['Merci', 'Thank you', 'شكراً'],
   langName: ['Français', 'English', 'العربية'],
-
   // Levels set by the pharmacist
   lvSimple: ['Simple', 'Simple', 'بسيط'],
   lvAsk: ['Demander d’abord', 'Ask first', 'اسأل أولاً'],
   lvNo: ['Non vendu', 'Not sold', 'لا يُباع'],
-
   // Tabs
   tabHome: ['Accueil', 'Home', 'الرئيسية'],
   tabMap: ['Carte', 'Map', 'الخريطة'],
   tabBoxes: ['Mes boîtes', 'My boxes', 'علبي'],
   tabMe: ['Profil', 'Profile', 'حسابي'],
-
   // Language and welcome
   chooseLang: ['Choisissez votre langue', 'Choose your language', 'اختر لغتك'],
   chooseLangL: ['Vous pourrez la changer plus tard dans votre profil.', 'You can change it later in your profile.', 'يمكنك تغييرها لاحقاً من حسابك.'],
@@ -71,10 +68,9 @@ const D = {
   ob3T: ['Votre boîte descend jusqu’à vous', 'Your box comes down to you', 'علبتك تنزل إليك'],
   ob3L: ['Payez dans l’application ou à la machine, par carte ou en espèces. Montrez votre code, l’ascenseur vous apporte la boîte.', 'Pay in the app or at the machine, by card or in cash. Show your code and the lift brings you the box.', 'ادفع في التطبيق أو عند الآلة، بالبطاقة أو نقداً. أظهر رمزك فيحضر لك المصعد العلبة.'],
   locT: ['Trouvez la machine la plus proche', 'Find the nearest machine', 'اعثر على أقرب آلة'],
-  locL: ['Votre position sert seulement quand l’application est ouverte, pour montrer les machines et les pharmacies de garde autour de vous.', 'We use your location only while the app is open, to show machines and pharmacies on duty near you.', 'نستعمل موقعك فقط عندما يكون التطبيق مفتوحاً، لنعرض لك الآلات والصيدليات المناوبة القريبة منك.'],
+  locL: ['Votre position sert seulement quand l’application est ouverte, pour montrer les machines et les pharmacies autour de vous.', 'We use your location only while the app is open, to show machines and pharmacies near you.', 'نستعمل موقعك فقط عندما يكون التطبيق مفتوحاً، لنعرض لك الآلات والصيدليات القريبة منك.'],
   locAllow: ['Autoriser pendant l’utilisation', 'Allow while using the app', 'السماح أثناء استخدام التطبيق'],
   locLater: ['Plus tard, je choisis mon quartier', 'Not now, I will choose my area', 'ليس الآن، سأختار حيّي'],
-
   // Home
   goodEvening: ['Bonsoir', 'Good evening', 'مساء الخير'],
   goodMorning: ['Bonjour', 'Good morning', 'صباح الخير'],
@@ -90,7 +86,6 @@ const D = {
   tellUs: ['Dites ce dont vous avez besoin', 'Tell us what you need', 'أخبرنا بما تحتاجه'],
   tellUsL: ['En français, en darija ou en arabe', 'In English, French, Darija or Arabic', 'بالدارجة أو العربية أو الفرنسية'],
   searchPh: ['Chercher un médicament', 'Search a medicine', 'ابحث عن دواء'],
-  dutyTitle: ['Pharmacies de garde', 'Pharmacies on duty', 'الصيدليات المناوبة'],
   dutyNear: ['La plus proche à {d}', 'Nearest {d} away', 'الأقرب على بعد {d}'],
   talkPh: ['Parler à un pharmacien', 'Talk to a pharmacist', 'تحدث مع صيدلي'],
   talkPhL: ['Téléphone ou vidéo, gratuit', 'Phone or video, free', 'بالهاتف أو الفيديو، مجاناً'],
@@ -104,17 +99,14 @@ const D = {
   modeNightL: ['Achetez dans une machine', 'Buy from a machine', 'اشترِ من الآلة'],
   modeDayT: ['Mode jour', 'Day mode', 'وضع النهار'],
   modeDayL: ['Commandez et évitez la file', 'Order ahead, skip the queue', 'اطلب مسبقاً وتجنب الطابور'],
-
   // Map
   sayMap: ['Trois machines près de vous. La plus proche est à 450 mètres.', 'Three machines near you. The nearest is 450 metres away.', 'ثلاث آلات بالقرب منك. أقربها على بعد 450 متراً.'],
   fAll: ['Tout', 'All', 'الكل'],
   fMach: ['Machines', 'Machines', 'الآلات'],
-  fDuty: ['De garde', 'On duty', 'المناوبة'],
   fPharm: ['Pharmacies', 'Pharmacies', 'الصيدليات'],
   machinesDay: ['Machines près de vous', 'Machines near you', 'آلات قريبة منك'],
   example: ['Exemple', 'Example', 'مثال'],
-  exampleNote: ['Démo : les machines MEDV et les pharmacies de garde sont des emplacements d’exemple. Aucune pharmacie n’est encore partenaire.', 'Demo: MEDV machines and pharmacies on duty are example places. No pharmacy is a partner yet.', 'عرض تجريبي: آلات MEDV والصيدليات المناوبة مواقع على سبيل المثال. لا توجد أي صيدلية شريكة بعد.'],
-  dutyNote: ['Démo : la vraie liste de garde change chaque nuit. Dans l’application, elle viendra des pharmaciens de Casablanca.', 'Demo: the real duty list changes every night. In the app, it will come from Casablanca pharmacists.', 'عرض تجريبي: لائحة الحراسة الحقيقية تتغير كل ليلة. في التطبيق ستأتي من صيادلة الدار البيضاء.'],
+  exampleNote: ['Démo : les machines MEDV sont des emplacements d’exemple. Aucune pharmacie n’est encore partenaire.', 'Demo: MEDV machines are example places. No pharmacy is a partner yet.', 'عرض تجريبي: آلات MEDV مواقع على سبيل المثال. لا توجد أي صيدلية شريكة بعد.'],
   nearbyPh: ['Pharmacies du quartier', 'Pharmacies nearby', 'صيدليات الحي'],
   seeAllPh: ['Voir les {n} pharmacies', 'See all {n} pharmacies', 'عرض كل الصيدليات ({n})'],
   pharmacy: ['Pharmacie', 'Pharmacy', 'صيدلية'],
@@ -147,7 +139,6 @@ const D = {
   walkS: ['Continuez sur {s}', 'Continue onto {s}', 'تابع في {s}'],
   theStreet: ['la rue', 'the street', 'الزنقة'],
   thenD: ['Sur {d}', 'For {d}', 'لمسافة {d}'],
-  dutyShort: ['De garde', 'On duty', 'مناوبة'],
   zoomIn: ['Zoomer', 'Zoom in', 'تكبير'],
   zoomOut: ['Dézoomer', 'Zoom out', 'تصغير'],
   recenter: ['Me recentrer', 'Recenter', 'إعادة التمركز'],
@@ -156,15 +147,11 @@ const D = {
   pharmacyD: ['Pharmacie, {d}', 'Pharmacy, {d}', 'صيدلية، {d}'],
   closedMachineOpen: ['Fermée, machine ouverte', 'Closed, machine open', 'مغلقة، والآلة تعمل'],
   openMachineWindow: ['Ouverte, machine en vitrine', 'Open, machine at the window', 'مفتوحة، والآلة في الواجهة'],
-  dutyD: ['Pharmacie de garde, {d}', 'Pharmacy on duty, {d}', 'صيدلية مناوبة، {d}'],
-  dutyOpen: ['Ouverte toute la nuit, avec un pharmacien', 'Open all night, with a pharmacist', 'مفتوحة طوال الليل، مع صيدلي'],
-  dutySheetL: ['Un pharmacien est sur place toute la nuit, pour tout ce que la machine ne vend pas.', 'A pharmacist is there all night, for everything the machine does not sell.', 'يوجد صيدلي طوال الليل، لكل ما لا تبيعه الآلة.'],
   cooled: ['Température contrôlée', 'Temperature controlled', 'حرارة مضبوطة'],
   cashless: ['Carte, espèces ou application', 'Card, cash or app', 'بطاقة أو نقداً أو التطبيق'],
   inThisMachine: ['Dans cette machine', 'In this machine', 'في هذه الآلة'],
   outShort: ['Épuisé', 'Out', 'نفد'],
   buyHere: ['Acheter ici', 'Buy here', 'اشترِ من هنا'],
-
   // Boxes and profile
   noBox: ['Aucune boîte en attente', 'No box waiting', 'لا توجد علبة في الانتظار'],
   noBoxL: ['Après le paiement ou la réservation, votre code apparaît ici.', 'When you pay or reserve, your code appears here.', 'بعد الدفع أو الحجز، يظهر رمزك هنا.'],
@@ -198,7 +185,6 @@ const D = {
   about: ['À propos', 'About', 'حول التطبيق'],
   replayWelcome: ['Revoir l’accueil', 'Show the welcome again', 'إعادة عرض الترحيب'],
   aboutL: ['Hult Prize EMSI Casablanca<br>Version de démonstration. Les pharmacies de la carte viennent de données ouvertes et ne sont pas partenaires. Machines, paiement et médicaments sont des exemples.', 'Hult Prize EMSI Casablanca<br>Demo version. Pharmacies on the map come from open data and are not partners. Machines, payment and medicines are examples.', 'Hult Prize EMSI Casablanca<br>نسخة تجريبية. الصيدليات على الخريطة مأخوذة من بيانات مفتوحة وليست شريكة. الآلات والدفع والأدوية مجرد أمثلة.'],
-
   // Search and product
   search: ['Recherche', 'Search', 'بحث'],
   searchPh2: ['Médicament ou symptôme', 'Medicine or symptom', 'دواء أو عَرَض'],
@@ -224,7 +210,6 @@ const D = {
   inStock: ['{n} en stock', '{n} in stock', '{n} في المخزون'],
   outStock: ['Épuisé', 'Out of stock', 'نفد من المخزون'],
   exampleList: ['Liste d’exemple. Le pharmacien confirme ce que vend chaque machine.', 'Example list. The pharmacist confirms what each machine sells.', 'قائمة تجريبية. الصيدلي يؤكد ما تبيعه كل آلة.'],
-
   // Questions
   qOf: ['Question {i} sur {n}', 'Question {i} of {n}', 'السؤال {i} من {n}'],
   answerVoice: ['Répondre à voix haute', 'Answer by voice', 'أجب بصوتك'],
@@ -250,7 +235,6 @@ const D = {
   whyPara: ['Du paracétamol a peut-être déjà été pris', 'Paracetamol may already have been taken', 'ربما تم تناول الباراسيتامول من قبل'],
   sayAnswerT: ['Dites votre réponse', 'Say your answer', 'قل إجابتك'],
   sayAnswerL: ['Par exemple : « Aucun de ces signes ».', 'For example: "None of these".', 'مثلاً: «لا شيء من هذا».'],
-
   // Results
   okT: ['Vous pouvez le prendre dans la machine', 'You can take it from the machine', 'يمكنك أخذه من الآلة'],
   okL: ['Vos réponses respectent les règles de votre pharmacien. Une boîte par personne et par nuit.', 'Your answers match the rules your pharmacist set. One box per person and night.', 'إجاباتك تتوافق مع القواعد التي وضعها الصيدلي. علبة واحدة لكل شخص في الليلة.'],
@@ -264,10 +248,9 @@ const D = {
   sos141: ['Appelez le 141.', 'Call 141.', 'اتصل بالرقم 141.'],
   sosL: ['Ambulance. Gratuit depuis tout téléphone au Maroc.', 'Ambulance. Free from any phone in Morocco.', 'الإسعاف. مجاني من أي هاتف في المغرب.'],
   noT: ['{n} n’est pas dans la machine', '{n} is not in the machine', '{n} غير متوفر في الآلة'],
-  noL: ['Le pharmacien a décidé qu’il faut un conseil en personne. Demandez à la pharmacie de garde, ou parlez à un pharmacien maintenant.', 'The pharmacist decided it needs advice in person. Ask at the pharmacy on duty, or talk to a pharmacist now.', 'قرر الصيدلي أنه يحتاج إلى استشارة مباشرة. اسأل في الصيدلية المناوبة، أو تحدث مع صيدلي الآن.'],
-
+  noL: ['Le pharmacien a décidé qu’il faut un conseil en personne. Allez dans une pharmacie de garde, ou parlez à un pharmacien maintenant.', 'The pharmacist decided it needs advice in person. Go to a pharmacy on duty, or talk to a pharmacist now.', 'قرر الصيدلي أنه يحتاج إلى استشارة مباشرة. توجه إلى صيدلية مناوبة، أو تحدث مع صيدلي الآن.'],
   // Pharmacist call
-  calling: ['Appel du pharmacien de garde', 'Calling the pharmacist on call', 'جارٍ الاتصال بالصيدلي المناوب'],
+  calling: ['Appel du pharmacien de la machine', 'Calling the machine’s pharmacist', 'جارٍ الاتصال بصيدلي الآلة'],
   connecting: ['Connexion', 'Connecting', 'جارٍ الاتصال'],
   connected: ['En ligne', 'Connected', 'متصل'],
   callDemo: ['Démo : que décide le pharmacien ?', 'Demo: what does the pharmacist decide?', 'عرض تجريبي: ماذا يقرر الصيدلي؟'],
@@ -277,9 +260,8 @@ const D = {
   mute: ['Couper le micro', 'Mute', 'كتم الصوت'],
   endCall: ['Raccrocher', 'End call', 'إنهاء المكالمة'],
   camera: ['Caméra', 'Camera', 'الكاميرا'],
-  adviceT: ['Allez à la pharmacie de garde', 'Go to the pharmacy on duty', 'توجه إلى الصيدلية المناوبة'],
-  adviceL: ['Le pharmacien veut vous voir en personne. Elle est ouverte maintenant, à {d}.', 'The pharmacist wants to see you in person. It is open now, {d} away.', 'يريد الصيدلي رؤيتك شخصياً. الصيدلية مفتوحة الآن، على بعد {d}.'],
-
+  adviceT: ['Allez dans une pharmacie de garde', 'Go to a pharmacy on duty', 'توجه إلى صيدلية مناوبة'],
+  adviceL: ['Le pharmacien veut que vous voyiez un pharmacien en personne. La liste des pharmacies de garde est affichée sur la porte des pharmacies.', 'The pharmacist wants you to see a pharmacist in person. The list of pharmacies on duty is posted on pharmacy doors.', 'يريد الصيدلي أن تستشير صيدلياً شخصياً. لائحة الصيدليات المناوبة معلقة على أبواب الصيدليات.'],
   // Pay and pass
   continuePay: ['Continuer, payer {p}', 'Continue to pay {p}', 'متابعة لدفع {p}'],
   payWith: ['Payer avec', 'Pay with', 'الدفع بواسطة'],
@@ -305,18 +287,15 @@ const D = {
   collect: ['Récupérer ma boîte', 'Collect my box', 'استلم علبتي'],
   atMachine: ['Je suis à la machine', 'I am at the machine', 'أنا عند الآلة'],
   sayPass: ['Votre boîte vous attend dans la machine. Votre code PIN : {c}.', 'Your box is waiting in the machine. Your PIN: {c}.', 'علبتك في انتظارك داخل الآلة. رمزك السري: {c}.'],
-
   // Walk
   walkSay: ['Marchez {d}. {m}.', 'Walk {d}. {m}.', 'امشِ {d}. {m}.'],
   walk1: ['Allez tout droit jusqu’à l’avenue', 'Walk straight to the avenue', 'امشِ مباشرة حتى الشارع الكبير'],
   walk2: ['Tournez à droite sur l’avenue', 'Turn right on the avenue', 'انعطف يميناً في الشارع الكبير'],
   walk2L: ['Tournez à gauche sur l’avenue', 'Turn left on the avenue', 'انعطف يساراً في الشارع الكبير'],
   walk3: ['La machine est devant vous', 'The machine is in front of you', 'الآلة أمامك'],
-  walk3d: ['La pharmacie de garde est devant vous', 'The pharmacy on duty is in front of you', 'الصيدلية المناوبة أمامك'],
   walk3L: ['Dans la vitrine de la pharmacie, éclairée en rouge', 'In the pharmacy window, lit in red', 'في واجهة الصيدلية، مضاءة باللون الأحمر'],
   minLeft: ['Encore {m}', '{m} left', 'متبقٍ {m}'],
   arrived: ['Je suis là', 'I have arrived', 'لقد وصلت'],
-
   // Machine
   machineSay: ['Scannez le code QR de la machine, ou montrez votre code à son écran.', 'Scan the QR code on the machine, or show your code to its screen.', 'امسح رمز QR الموجود على الآلة، أو أظهر رمزك لشاشتها.'],
   atMachineT: ['À la machine', 'At the machine', 'عند الآلة'],
@@ -344,14 +323,13 @@ const D = {
   h3: ['La boîte semble abîmée', 'The box looks damaged', 'العلبة تبدو تالفة'],
   helpSentT: ['Envoyé à la pharmacie', 'Sent to the pharmacy', 'تم الإرسال إلى الصيدلية'],
   helpSentL: ['Si la boîte n’est pas sortie, vous ne payez rien.', 'If the box did not come out, you pay nothing.', 'إذا لم تخرج العلبة، لن تدفع شيئاً.'],
-
   // Done
   doneSay: ['Prenez soin de vous. Si ça ne va pas mieux, appelez le 141.', 'Take care. If you feel worse, call 141.', 'اعتنِ بنفسك. إذا ساءت حالتك، اتصل بالرقم 141.'],
   doneT: ['Prenez soin de vous cette nuit', 'Take care tonight', 'اعتنِ بنفسك الليلة'],
   doneTday: ['Prenez soin de vous', 'Take care today', 'اعتنِ بنفسك اليوم'],
   doneL: ['Votre reçu est gardé sur ce téléphone.', 'Your receipt is saved on this phone.', 'إيصالك محفوظ على هذا الهاتف.'],
   worseT: ['Si ça ne va pas mieux', 'If you feel worse', 'إذا ساءت حالتك'],
-  worseL: ['Appelez le 141, ou allez à la pharmacie de garde, à {d}', 'Call 141, or go to the pharmacy on duty, {d} away', 'اتصل بالرقم 141، أو توجه إلى الصيدلية المناوبة على بعد {d}'],
+  worseL: ['Appelez le 141, ou allez dans une pharmacie de garde.', 'Call 141, or go to a pharmacy on duty.', 'اتصل بالرقم 141، أو توجه إلى صيدلية مناوبة.'],
   howWasIt: ['C’était comment ?', 'How was it?', 'كيف كانت التجربة؟'],
   rate1: ['Facile', 'Easy', 'سهلة'],
   rate2: ['Correct', 'OK', 'مقبولة'],
@@ -359,7 +337,6 @@ const D = {
   soldBy: ['Vendu par', 'Sold by', 'البائع'],
   paidWith: ['Payé avec', 'Paid with', 'طريقة الدفع'],
   todayAt: ['Aujourd’hui, {h}', 'Today, {h}', 'اليوم، {h}'],
-
   // Voice
   readingAloud: ['Lecture à voix haute', 'Reading aloud', 'قراءة بصوت عالٍ'],
   doseL: ['La note du pharmacien pour cette boîte, lue par une voix humaine enregistrée.', 'The pharmacist’s note for this box, in a recorded human voice.', 'ملاحظة الصيدلي لهذه العلبة، بصوت بشري مسجل.'],
@@ -367,7 +344,6 @@ const D = {
   heard: ['J’ai mal à la tête et un peu de fièvre', 'I have a headache and a little fever', 'راسي كيضرني وعندي شوية ديال السخانة'],
   found: ['Trouvé pour vous', 'Found for you', 'وجدنا لك'],
   voiceFine: ['Démo : la voix de l’application sera enregistrée par une personne de l’équipe.', 'Demo: the app voice will be recorded by a person from the team.', 'عرض تجريبي: سيُسجَّل صوت التطبيق بصوت أحد أعضاء الفريق.'],
-
   // Common questions and privacy
   f1q: ['Comment ça marche ?', 'How does it work?', 'كيف يعمل التطبيق؟'],
   f1a: ['Vous choisissez un produit, répondez à quelques questions, payez dans l’application ou à la machine, puis montrez votre code. L’ascenseur de la machine vous apporte la boîte.', 'You choose a product, answer a few questions, pay in the app or at the machine, then show your code. The machine lift brings you the box.', 'تختار منتجاً، وتجيب عن بعض الأسئلة، وتدفع في التطبيق أو عند الآلة، ثم تُظهر رمزك. يحضر لك مصعد الآلة العلبة.'],
@@ -385,7 +361,6 @@ const D = {
   priv3: ['La caméra de la machine filme seulement pendant une vente.', 'The machine camera records only during a sale.', 'كاميرا الآلة تسجل فقط أثناء عملية البيع.'],
   priv4: ['La pharmacie garde la trace de la vente, comme pour toute vente au comptoir.', 'The pharmacy keeps the sale record, as for any sale at the counter.', 'تحتفظ الصيدلية بسجل البيع، كأي عملية بيع عند الشباك.'],
   priv5: ['Nous ne vendons jamais vos données et ne montrons jamais de publicité pour des médicaments.', 'We never sell your data and never show you advertising for medicines.', 'لا نبيع بياناتك أبداً ولا نعرض أي إعلانات للأدوية.'],
-
   // Presentation panel beside the phone
   introP: ['Un prototype cliquable de l’application MEDV prévue. Touchez le téléphone, ou lancez un parcours.', 'A clickable design of the planned MEDV app. Tap the phone, or start a journey.', 'نموذج تفاعلي لتطبيق MEDV المخطط له. اضغط على الهاتف، أو ابدأ إحدى الرحلات.'],
   j0: ['L’ouverture de l’app', 'Opening the app', 'فتح التطبيق'],
@@ -404,6 +379,6 @@ const D = {
   exitVideo: ['Quitter le mode vidéo', 'Exit video mode', 'الخروج من وضع الفيديو'],
   darkBtn: ['Apparence sombre', 'Dark appearance', 'المظهر الداكن'],
   lightBtn: ['Apparence claire', 'Light appearance', 'المظهر الفاتح'],
-  wnote: ['Prototype de l’application prévue, pour les vidéos et le dossier Hult Prize EMSI Casablanca. Démo seulement : aucun vrai paiement, aucune vraie vente. La carte et les pharmacies viennent de données ouvertes : aucune n’est partenaire. Machines, pharmacies de garde, prix et stocks sont des exemples à confirmer avec un pharmacien. Les photos montrent des produits semblables, sous licence libre. La voix est montrée, pas jouée : une personne de l’équipe l’enregistrera.', 'Design of the planned app, for the Hult Prize EMSI Casablanca videos and deck. Demo only: no real payment or sale. The map and pharmacies come from open data: none of them is a partner. Machines, pharmacies on duty, prices and stock are examples to confirm with a pharmacist. Photos show similar products, under a free licence. Voice is shown, not played: a team member will record it.', 'نموذج للتطبيق المخطط له، لمقاطع الفيديو وملف Hult Prize EMSI Casablanca. عرض تجريبي فقط: لا دفع حقيقي ولا بيع حقيقي. الخريطة والصيدليات مأخوذة من بيانات مفتوحة: لا توجد أي صيدلية شريكة. الآلات والصيدليات المناوبة والأسعار والمخزون أمثلة يجب تأكيدها مع صيدلي. الصور تُظهر منتجات مشابهة بترخيص حر. الصوت معروض وليس مسموعاً: سيسجله أحد أعضاء الفريق.'],
+  wnote: ['Prototype de l’application prévue, pour les vidéos et le dossier Hult Prize EMSI Casablanca. Démo seulement : aucun vrai paiement, aucune vraie vente. La carte et les pharmacies viennent de données ouvertes : aucune n’est partenaire. Machines, prix et stocks sont des exemples à confirmer avec un pharmacien. Les photos montrent des produits semblables, sous licence libre. La voix est montrée, pas jouée : une personne de l’équipe l’enregistrera.', 'Design of the planned app, for the Hult Prize EMSI Casablanca videos and deck. Demo only: no real payment or sale. The map and pharmacies come from open data: none of them is a partner. Machines, prices and stock are examples to confirm with a pharmacist. Photos show similar products, under a free licence. Voice is shown, not played: a team member will record it.', 'نموذج للتطبيق المخطط له، لمقاطع الفيديو وملف Hult Prize EMSI Casablanca. عرض تجريبي فقط: لا دفع حقيقي ولا بيع حقيقي. الخريطة والصيدليات مأخوذة من بيانات مفتوحة: لا توجد أي صيدلية شريكة. الآلات والأسعار والمخزون أمثلة يجب تأكيدها مع صيدلي. الصور تُظهر منتجات مشابهة بترخيص حر. الصوت معروض وليس مسموعاً: سيسجله أحد أعضاء الفريق.'],
 };
 Object.assign(D, T4, T6);

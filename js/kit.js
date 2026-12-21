@@ -232,9 +232,8 @@ export const LANES = ['para', 'para', 'saline', 'lozenge', 'antacid', 'ors', 'vi
 export const laneName = i => 'ABCDEF'[Math.floor(i / 5)] + (i % 5 + 1);
 export const laneOf = k => laneName(Math.max(0, LANES.indexOf(k)));
 
-// Demo machines and duty pharmacies: example places on real streets, never on a real pharmacy.
+// Demo machines: example places on real streets, never on a real pharmacy.
 export const MACH = ['a', 'b', 'c'].map(id => ({ id, ...PLACE[id] }));
-export const DUTY = ['d', 'e'].map(id => ({ id, ...PLACE[id] }));
 
 export const qr = (seed = 7) => {
   let s = seed, c = '';

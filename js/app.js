@@ -219,6 +219,8 @@ document.addEventListener('click', e => {
     case 'back': API.back(); break;
     case 'product': openProduct(v, b); break;
     case 'place': API.tab('map', { place: v }); break;
+    case 'ph': API.tab('map', { ph: v }); break;
+    case 'phs': API.tab('map', { f: 'ph' }); break;
     case 'route': API.tab('map', { route: v }); break;
     case 'choose': choose(v, b.dataset.m); break;
     case 'checkout': checkout(v); break;
@@ -333,7 +335,7 @@ function start() {
     theme: S.theme === 'dark' || (S.theme === 'auto' && night()) ? 'dark' : 'light', lang: S.lang, camera: M.CAM.hero(),
     label: (id, long) => {
       const p = M.PLACES[id], far = p.m == null ? t('example') : p.far ? dist(Math.round(p.line / 100) * 100) : `${p.walk} ${t('min')}`;
-      return long ? `${t(M.DUTIES.includes(id) ? 'dutyT' : 'machineT')}, ${far}` : M.DUTIES.includes(id) ? t('example') : far;
+      return long ? `${t('machineT')}, ${far}` : far;
     },
     onPick: pk => API.onMapPick?.(pk),
     onRotate: b => API.onRotate?.(b),

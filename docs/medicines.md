@@ -64,3 +64,7 @@ I could not open an official Moroccan site from the build machine. Numbers and w
 
 The signs that need a doctor are the danger signs already asked before every medicine (question "Is any of these happening now?"),
 plus "not better, or worse, despite the medicine" (lozenge and antacid leaflets) and "too much medicine taken".
+
+Pharmacies on duty (version 6): the app no longer shows any invented pharmacy on duty. Night help shows the 3 nearest real
+pharmacies from open data (hours not checked, not partners) and this sentence, to check with a pharmacist of the team:
+"La liste des pharmacies de garde est affichée sur la porte des pharmacies. Le 141 et le 15 répondent aussi la nuit."

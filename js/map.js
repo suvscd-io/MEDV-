@@ -7,7 +7,7 @@ import { heart } from './kit.js';
 
 export const YOU = MAPD.you, PLACES = MAPD.places, PHARMA = MAPD.pharmacies, REGION = MAPD.region;
 const IDS = Object.keys(PLACES);
-export const MACHINES = IDS.filter(k => PLACES[k].kind === 'm'), DUTIES = IDS.filter(k => PLACES[k].kind === 'd');
+export const MACHINES = IDS.filter(k => PLACES[k].kind === 'm');
 // The towns drawn in full detail (see tools/map5/areas.py). Town names are place names, in French and Arabic.
 export const TOWNS = [
   ['casablanca', -7.6192, 33.5893, 12.4, 'Casablanca', 'الدار البيضاء'], ['mohammedia', -7.3870, 33.6890, 13.4, 'Mohammédia', 'المحمدية'],
@@ -310,27 +310,25 @@ function el(cls, html, tag = 'div') { const e = document.createElement(tag); e.c
 
 const youEl = () => el('mk-you', '<i class="h"></i><i class="cone"></i><i class="d"></i>');
 function placeEl(id) {
-  const duty = DUTIES.includes(id), b = el(`mk ${duty ? 'mk-d' : 'mk-m'}`, duty
-    ? '<span class="pin"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 3.5h6v5.5h5.5v6H15v5.5H9V15H3.5V9H9z" fill="currentColor"/></svg><i class="moon"></i></span><span class="tag"></span>'
-    : `<span class="ring"></span><span class="pin">${heart(24)}</span><span class="tag"></span>`, 'button');
+  const b = el('mk mk-m', `<span class="ring"></span><span class="pin">${heart(24)}</span><span class="tag"></span>`, 'button');
   b.dataset.id = id; b.type = 'button';
-  b.addEventListener('click', e => { e.stopPropagation(); onPick({ kind: duty ? 'duty' : 'machine', id }); });
+  b.addEventListener('click', e => { e.stopPropagation(); onPick({ kind: 'machine', id }); });
   return b;
 }
 function addMarkers() {
   drawYou();
-  for (const id of [...MACHINES, ...DUTIES]) mk[id] = new (ML().Marker)({ element: placeEl(id), anchor: 'bottom' }).setLngLat(placeLL(id)).addTo(map);
+  for (const id of MACHINES) mk[id] = new (ML().Marker)({ element: placeEl(id), anchor: 'bottom' }).setLngLat(placeLL(id)).addTo(map);
   relabel(); zoomClass();
 }
 // Far out, the markers shrink to dots so the region stays readable
 function zoomClass() { const z = map?.getZoom() ?? 16; mapBox?.classList.toggle('z-far', z < 11.2); mapBox?.classList.toggle('z-mid', z >= 11.2 && z < 13.2); }
 export function relabel() {
-  for (const id of [...MACHINES, ...DUTIES]) {
+  for (const id of MACHINES) {
     const e = sk ? sk.el(id) : mk[id]?.getElement(); if (!e) continue;
     e.querySelector('.tag').textContent = label(id); e.setAttribute('aria-label', label(id, true));
   }
 }
-export function select(id) { if (sk) return sk.select(id); for (const k of [...MACHINES, ...DUTIES]) mk[k]?.getElement().classList.toggle('on', k === id); }
+export function select(id) { if (sk) return sk.select(id); for (const k of MACHINES) mk[k]?.getElement().classList.toggle('on', k === id); }
 export function markersShown(v) { mapBox?.classList.toggle('no-mk', !v); }
 
 function glOK() {

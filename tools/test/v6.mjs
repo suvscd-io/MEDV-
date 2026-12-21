@@ -49,6 +49,31 @@ const SECTIONS = {
     check(r.h && Math.abs(r.h[0] - YOU[0]) < 1e-6 && Math.abs(r.h[1] - YOU[1]) < 1e-6, 'position: the desktop presentation uses the example point');
     noErrors(d.logs, 'position desktop');
     await d.browser.close();
+  },
+
+  // No invented places: no example pharmacy on duty anywhere; Night help shows real pharmacies
+  noduty: async () => {
+    const { pg, logs } = await opened({ width: 412, height: 915, scale: 1 });
+    await boot(pg, BASE + '?launch=0&go=map'); await sleep(3000);
+    let r = await run(pg, `const { MAPD } = await import('/js/mapdata.js');
+      return { allM: Object.values(MAPD.places).every(p => p.kind === 'm'), chip: !!q('[data-f=duty]'), mkd: !!q('.mk-d'),
+        rows: qa('.msheet .row').some(e => e.textContent.includes(I.t('dutyT'))) };`);
+    check(r.allM, 'noduty: every place in the data is a machine');
+    check(!r.chip, 'noduty: no "on duty" filter chip');
+    check(!r.mkd, 'noduty: no on-duty marker on the map');
+    check(!r.rows, 'noduty: no "pharmacy on duty" row in the map list');
+    await run(pg, `API.go('help');`); await sleep(1500);
+    r = await run(pg, `return { ask: !!q('.scr [data-a=askpos]'), coords: /\\d{2}\\.\\d{4,}/.test(q('.scr').textContent), ph: qa('.scr [data-ph]').length };`);
+    check(r.ask, 'noduty: Night help without position offers to use the position');
+    check(!r.coords, 'noduty: Night help without position shows no coordinates');
+    await gps(pg);
+    await run(pg, `await M.locate(); API.back(); await new Promise(f => setTimeout(f, 400)); API.go('help');`); await sleep(1800);
+    r = await run(pg, `return { ph: qa('.scr [data-ph]').length, door: q('.scr').textContent.includes(I.t('hnDutyDoor')), coords: /\\d{2}\\.\\d{4,}/.test(q('.scr').textContent) };`);
+    check(r.ph === 3, `noduty: Night help shows the 3 nearest real pharmacies (got ${r.ph})`);
+    check(r.door, 'noduty: Night help says where the list of pharmacies on duty is posted');
+    check(r.coords, 'noduty: Night help shows your coordinates once the position is known');
+    await pg.screenshot({ path: OUT + 'v6-help-fr.png' });
+    noErrors(logs, 'noduty');
   }
 };
 
