@@ -7,6 +7,8 @@ import { LEAF, PRICE_SRC, DOSE } from './leaflets.js';
 import * as M from './map.js';
 import { S, save, night, activeOrder, API } from './state.js';
 import qrcode from '../vendor/qrcode.js';
+import { SYM, find } from './find.js';
+import { canListen, listen, VOICE_LANG } from './voice.js';
 
 const { PLACES, PHARMA, MACHINES, TOWNS } = M;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -42,17 +44,8 @@ const TURN = {
 };
 const crossIc = (s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v5.5h5.5v6H15v5.5H9V15H3.5V9H9z" fill="currentColor"/></svg>`;
 
-/* ---------- Symptoms (the way in) ---------- */
-export const SYM = [
-  { id: 'head', k: 'sHead', p: ['para', 'thermo'] },
-  { id: 'nose', k: 'sNose', p: ['saline', 'lozenge', 'masks'] },
-  { id: 'stomach', k: 'sStomach', p: ['antacid', 'ors'] },
-  { id: 'cut', k: 'sCut', p: ['antisep', 'plaster'] },
-  { id: 'sun', k: 'sSun', p: ['sun', 'aloe'] },
-  { id: 'back', k: 'sBack', p: ['patch'] },
-  { id: 'tired', k: 'sTired', p: ['vitc', 'magne', 'multi'] },
-  { id: 'tests', k: 'sTests', p: ['thermo', 'preg', 'gel', 'masks'] }
-];
+/* ---------- Symptoms (the way in): the list lives with the search words in find.js ---------- */
+export { SYM };
 
 /* ---------- Product visuals: MEDV pack pictures on a light tint of the product colour ---------- */
 const thumb = (k, w = 150) => `<i class="pkb" style="--tint:${packTint(k)}">${pack(k, w)}</i>`;
@@ -597,36 +590,66 @@ export const SCR = {
       const ins = el.querySelector('[data-a=install]'); if (API.canInstall()) ins.hidden = false;
     } }),
 
-  /* Search */
-  search: p => ({ html: `<div class="bar" style="position:sticky"><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button>
-        <label class="srch">${icon('search', 18, 2)}<input type="search" enterkeyhint="search" placeholder="${t('searchPh2')}" value="${esc(p.q || '')}" aria-label="${t('search')}"></label>
-        <button class="ib" data-voice aria-label="${t('voiceSearch')}">${icon('mic', 19)}</button></div>
+  /* Search: understands brand names, Arabic and Darija; real voice search through the phone's speech service */
+  search: p => {
+    let stop = null;
+    return { html: `<div class="bar sbar" style="position:sticky"><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button>
+        <label class="srch">${icon('search', 18, 2)}<input type="search" enterkeyhint="search" placeholder="${t('searchShort')}" value="${esc(p.q || '')}" aria-label="${t('searchPh2')}"></label>
+        <button class="ib mic" data-voice aria-label="${t('voiceSearch')}" aria-pressed="false"${canListen() ? '' : ' hidden'}>${icon('mic', 19)}</button></div>
       <div data-res></div>`,
     mount: el => {
-      const inp = el.querySelector('input'), out = el.querySelector('[data-res]');
-      const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const inp = el.querySelector('input'), out = el.querySelector('[data-res]'), sbar = el.querySelector('.sbar'), mic = el.querySelector('[data-voice]');
+      const noRow = (k, sub) => `<button class="row" data-a="push" data-v="res" data-x='${JSON.stringify({ kind: 'no', k })}'><span class="ri">${icon('cross', 18)}</span><span class="rt"><b>${pname(k)}</b><span>${t(sub)}</span></span><span class="rr">${icon('chev', 18)}</span></button>`;
+      let on = false;
       const draw = () => {
-        const q = norm(inp.value.trim());
+        const q = inp.value.trim();
         if (!q) {
-          out.innerHTML = `<div class="sec" style="margin-top:14px"><div class="sech"><h2 class="h2">${t('inMachines')}</h2></div><div class="list">${Object.keys(P).filter(k => P[k].lv !== 'no').map(prodRow).join('')}</div></div>
-            <div class="sec"><div class="sech"><h2 class="h2">${t('notInMachine')}</h2></div><div class="list">${['ibu', 'antibio', 'codeine'].map(k => `<button class="row" data-a="push" data-v="res" data-x='${JSON.stringify({ kind: 'no', k })}'><span class="ri">${icon('cross', 18)}</span><span class="rt"><b>${pname(k)}</b><span>${t('notInListL')}</span></span><span class="rr">${icon('chev', 18)}</span></button>`).join('')}</div></div>`;
+          out.innerHTML = `<p class="shint" aria-live="polite">${t(on ? 'voiceSay' : 'searchHint')}</p><div class="sec" style="margin-top:24px"><div class="sech"><h2 class="h2">${t('inMachines')}</h2></div><div class="list">${Object.keys(P).filter(k => P[k].lv !== 'no').map(prodRow).join('')}</div></div>
+            <div class="sec"><div class="sech"><h2 class="h2">${t('notInMachine')}</h2></div><div class="list">${['ibu', 'antibio', 'codeine'].map(k => noRow(k, 'notInListL')).join('')}</div></div>`;
           return;
         }
-        const syms = SYM.filter(s => norm(t(s.k)).includes(q));
-        const prods = Object.keys(P).filter(k => norm(pname(k) + ' ' + (P[k].keys || '') + ' ' + L(P[k].sub || '')).includes(q));
-        const ok = prods.filter(k => P[k].lv !== 'no'), no = prods.filter(k => P[k].lv === 'no');
+        const f = find(q), syms = f.syms.map(id => SYM.find(s => s.id === id));
         out.innerHTML = (syms.length ? `<div class="list" style="margin-top:8px">${syms.map(s => `<button class="row" data-a="push" data-v="sym" data-x="${s.id}"><span class="ri">${sv(SYMIC[s.id], 20)}</span><span class="rt"><b>${t(s.k)}</b></span><span class="rr">${icon('chev', 18)}</span></button>`).join('')}</div>` : '')
-          + (ok.length ? `<div class="sec" style="margin-top:18px"><div class="sech"><h2 class="h2">${t('results')}</h2></div><div class="list">${ok.map(prodRow).join('')}</div></div>` : '')
-          + (no.length ? `<div class="sec" style="margin-top:18px"><div class="list">${no.map(k => `<button class="row" data-a="push" data-v="res" data-x='${JSON.stringify({ kind: 'no', k })}'><span class="ri">${icon('cross', 18)}</span><span class="rt"><b>${pname(k)}</b><span>${t('notInList')}</span></span></button>`).join('')}</div></div>` : '')
+          + (f.prods.length ? `<div class="sec" style="margin-top:18px"><div class="sech"><h2 class="h2">${t('results')}</h2></div><div class="list">${f.prods.map(prodRow).join('')}</div></div>` : '')
+          + (f.no.length ? `<div class="sec" style="margin-top:18px"><div class="list">${f.no.map(k => noRow(k, 'notInList')).join('')}</div></div>` : '')
           || `<div class="empty"><p class="p">${t('noResult')}</p></div>`;
       };
       inp.addEventListener('input', draw); draw();
-      setTimeout(() => inp.focus({ preventScroll: true }), 420);
-      el.querySelector('[data-voice]').addEventListener('click', () => {
-        API.toast(t('listening'));
-        setTimeout(() => { inp.value = L(['fièvre', 'fever', 'حمى']); draw(); API.toast(t('heard') + ' ' + inp.value); }, 1500);
+      setTimeout(() => { if (!stop) inp.focus({ preventScroll: true }); }, 420);
+      const ph = inp.placeholder;
+      const setOn = v => {
+        on = v; const h = out.querySelector('.shint'); if (h) h.textContent = t(on ? 'voiceSay' : 'searchHint');
+        sbar.classList.toggle('listening', on); mic.setAttribute('aria-pressed', String(on));
+        mic.setAttribute('aria-label', t(on ? 'voiceStop' : 'voiceSearch')); inp.placeholder = on ? t('listening') : ph;
+      };
+      const start = () => {
+        if (stop) { stop(); return; }
+        inp.blur(); inp.value = ''; draw(); setOn(true); API.haptic(8);
+        let err = null, mine = false;
+        const halt = listen({ lang: VOICE_LANG[lang] || 'fr-FR',
+          onText: (text, fin) => { inp.value = text; draw(); if (fin) API.haptic(6); },
+          onError: code => { err = code; },
+          onEnd: () => {
+            stop = null; setOn(false);
+            if (err === 'not-allowed' || err === 'service-not-allowed') API.toast(t('micDenied'));
+            else if (err === 'network') API.toast(t('micNet'));
+            else if (err && err !== 'aborted' && err !== 'no-speech') API.toast(t('micFail'));
+            else if (!inp.value.trim() && !mine) API.toast(t('micNoSpeech'));
+          } });
+        stop = () => { mine = true; halt(); };
+      };
+      mic.addEventListener('click', () => {
+        if (S.voiceOk || stop) { start(); return; }
+        // Before the first use: say who turns the voice into text
+        API.modal(`<div class="grab" style="margin-top:2px"></div><div class="locask"><span class="li mic">${icon('mic', 26)}</span><h2 class="h2">${t('voiceSearch')}</h2><p class="p">${t('voiceNote')}</p>
+          <div class="btns"><button class="btn w" data-voiceok>${t('voiceGo')}</button><button class="btn w ghost" data-no>${t('notNow')}</button></div></div>`, card => {
+          card.querySelector('[data-no]').onclick = () => API.closeModal();
+          card.querySelector('[data-voiceok]').onclick = () => { S.voiceOk = true; save(); API.closeModal(); start(); };
+        });
       });
-    } }),
+    },
+    unmount: () => { stop?.(); } };
+  },
 
   credits: () => ({ html: `${bar(t('creditsT'))}<div class="in reveal"><h1 class="ttl">${t('creditsT')}</h1>
       <div class="blk"><h3>${t('crPacks')}</h3><p class="p">${t('crPacksL')}</p></div>

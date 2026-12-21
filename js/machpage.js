@@ -4,13 +4,13 @@ import { t, L, lang, money } from './i18n.js';
 import { icon, P, CATS, pname } from './kit.js';
 import * as M from './map.js';
 import { API } from './state.js';
+import { find, norm } from './find.js';
 import { esc, bar, barScroll, tag, where, thumb, levelTag, stockOf, heldHere, bestMach, street, statsHtml } from './screens.js';
 
 export const STOCK_LOW = 4;
 /** Boxes left, in words: sold out, only a few, or the number */
 export const stockText = n => n === 0 ? t('soldOut') : n <= STOCK_LOW ? t('stockLow', { n }) : t('nBoxes', { n });
 
-const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const SELLS = () => Object.keys(P).filter(k => P[k].stock);
 const NEVER = () => Object.keys(P).filter(k => P[k].lv === 'no');
 
@@ -57,11 +57,11 @@ export function machPage(p) {
     const inp = el.querySelector('.msrch input');
     let need = 'all';
     const apply = () => {
-      const q = norm(inp.value.trim());
+      const raw = inp.value.trim(), q = norm(raw), hit = new Set(raw ? find(raw).prods : []);
       let any = false;
       el.querySelectorAll('.mgrp').forEach(g => {
         let n = 0;
-        g.querySelectorAll('[data-prod]').forEach(r => { const on = (need === 'all' || g.dataset.cat === need) && (!q || r.dataset.q.includes(q)); r.hidden = !on; n += on; });
+        g.querySelectorAll('[data-prod]').forEach(r => { const on = (need === 'all' || g.dataset.cat === need) && (!q || hit.has(r.dataset.prod) || r.dataset.q.includes(q)); r.hidden = !on; n += on; });
         g.hidden = !n; any = any || n > 0;
       });
       el.querySelector('.mnone').hidden = any;

@@ -1,6 +1,6 @@
 // App state, saved on this phone only. API is filled by app.js so screens can navigate.
 const KEY = 'medv4';
-const DEF = { lang: 'fr', theme: 'light', scen: 'night', onb: false, sound: true, haptic: true, orders: [], rate: null, pay: 'app', lfMail: false, lfPaper: true, email: '' };
+const DEF = { lang: 'fr', theme: 'light', scen: 'night', onb: false, sound: true, haptic: true, orders: [], rate: null, pay: 'app', lfMail: false, lfPaper: true, email: '', voiceOk: false };
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { saved = {}; }
 export const S = Object.assign({}, DEF, saved);

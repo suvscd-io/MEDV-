@@ -68,3 +68,29 @@ plus "not better, or worse, despite the medicine" (lozenge and antacid leaflets)
 Pharmacies on duty (version 6): the app no longer shows any invented pharmacy on duty. Night help shows the 3 nearest real
 pharmacies from open data (hours not checked, not partners) and this sentence, to check with a pharmacist of the team:
 "La liste des pharmacies de garde est affichée sur la porte des pharmacies. Le 141 et le 15 répondent aussi la nuit."
+
+## Search words (to check by the team)
+
+The search (`js/find.js`) understands product names in French, English and Arabic, brand names and the words people use
+for what they feel. The team should check these lists, above all the Darija words, and add the words they hear.
+
+Brand names point to our box only when the brand has the same substance and the same dose (see the table above):
+
+| Our product | Brand names that find it |
+|---|---|
+| Paracetamol 500 mg | Doliprane, Efferalgan, Dafalgan, Panadol |
+| Throat lozenges | Strepsils |
+| Chewable antacid | Maalox, Neutral |
+| Vitamin C 1000 mg | Upsa |
+| Skin antiseptic | Hexomedine |
+| Saline nose spray | Physiomer, Stérimar |
+| Never in the machine: ibuprofen | Advil, Brufen, Nurofen, Spedifen |
+| Never in the machine: antibiotics | Augmentin, Amoxil, Clamoxyl |
+| Never in the machine: codeine | Codoliprane |
+
+Symptom words in Darija (Arabic and Latin letters): fever سخانة, سخونية, skhana; head راس; cough كحة, كحبة, kohba; cold الرواح, rwah;
+flu الكريب; nose نيف; belly or stomach الكرش, kerch; bowels المصارن; back الضهر, dhar; tired عيان, العيا, 3yan.
+The full lists, with French, English and Arabic, are `SYMW` in `js/find.js`.
+
+Voice search uses the phone's own speech service (in Chrome on Android, Google's). MEDV never receives the voice, only the text,
+which stays on the phone. The app says so before the first use.

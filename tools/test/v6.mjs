@@ -320,6 +320,73 @@ const SECTIONS = {
       }
       noErrors(logs, `code ${w} ${lang} ${theme}`);
     }
+  },
+
+  // Search that understands brand names and Darija, and real voice search through the phone's speech service
+  voice: async () => {
+    // A stand-in for the phone's speech service: "doli" while speaking, then "doliprane"; or a refusal of the microphone
+    const stub = () => {
+      window.__sr = { mode: 'ok', lang: null, starts: 0 };
+      class R {
+        start() {
+          window.__sr.starts++; window.__sr.lang = this.lang;
+          const res = (txt, fin) => { const r = [{ transcript: txt, confidence: 0.9 }]; r.isFinal = fin; return r; };
+          if (window.__sr.mode === 'denied') { setTimeout(() => { this.onerror?.({ error: 'not-allowed' }); this.onend?.(); }, 80); return; }
+          setTimeout(() => this.onresult?.({ resultIndex: 0, results: [res('doli', false)] }), 150);
+          setTimeout(() => this.onresult?.({ resultIndex: 0, results: [res('doliprane', true)] }), 900);
+          setTimeout(() => this.onend?.(), 1000);
+        }
+        stop() { setTimeout(() => this.onend?.(), 10); }
+        abort() { this.stop(); }
+      }
+      window.webkitSpeechRecognition = R; window.SpeechRecognition = R;
+    };
+    for (const [lang, theme, code] of [['fr', 'light', 'fr-FR'], ['ar', 'dark', 'ar-MA']]) {
+      const { pg, logs } = await opened({ width: 412, height: 915, scale: 1 });
+      await pg.evaluateOnNewDocument(stub);
+      await boot(pg, BASE + '?launch=0', { lang, theme }); await sleep(2500);
+      await run(pg, `API.go('search');`); await sleep(1200);
+      let r = await run(pg, `const b = q('[data-voice]'); return { shown: vis(b) };`);
+      check(r.shown, `voice ${lang}: the microphone button shows when the phone can listen`);
+      await run(pg, `q('[data-voice]').click();`); await sleep(700);
+      r = await run(pg, `const c = q('#modal .card'); return { note: !!c && c.textContent.includes(I.t('voiceNote')), starts: window.__sr.starts };`);
+      check(r.note && r.starts === 0, `voice ${lang}: the first tap explains the speech service before listening (note ${r.note}, started ${r.starts})`);
+      await pg.screenshot({ path: `${OUT}v6-voice-note-${lang}-${theme}.png` });
+      await run(pg, `q('#modal [data-voiceok]').click();`); await sleep(400);
+      r = await run(pg, `return { ok: S.voiceOk === true, saved: JSON.parse(localStorage.getItem('medv4')).voiceOk === true, val: q('.srch input').value, on: !!q('.listening') };`);
+      check(r.ok && r.saved, `voice ${lang}: accepting is remembered (S.voiceOk ${r.ok}, saved ${r.saved})`);
+      check(r.val === 'doli' && r.on, `voice ${lang}: the words show live while listening (field "${r.val}", listening ${r.on})`);
+      await pg.screenshot({ path: `${OUT}v6-voice-listening-${lang}-${theme}.png` });
+      await sleep(1200);
+      r = await run(pg, `return { val: q('.srch input').value, para: !!q('[data-res] [data-v=para]'), on: !!q('.listening'), lang: window.__sr.lang };`);
+      check(r.val === 'doliprane' && r.para, `voice ${lang}: the final words search ("${r.val}", paracetamol ${r.para})`);
+      check(!r.on, `voice ${lang}: listening stops by itself`);
+      check(r.lang === code, `voice ${lang}: the speech service hears ${code} (got ${r.lang})`);
+      await pg.screenshot({ path: `${OUT}v6-voice-result-${lang}-${theme}.png` });
+      await run(pg, `window.__sr.mode = 'denied'; q('[data-voice]').click();`); await sleep(500);
+      r = await run(pg, `return { note: !!q('#modal .card'), toast: q('#toast').textContent, want: I.t('micDenied'), on: !!q('.listening') };`);
+      check(!r.note, `voice ${lang}: the note shows only once`);
+      check(r.toast === r.want && !!r.want && !r.on, `voice ${lang}: a blocked microphone says so ("${r.toast}")`);
+      if (lang === 'fr') {
+        await run(pg, `API.go('search', { q: '' }); `); await sleep(900);
+        await run(pg, `const i = qa('.srch input').pop(); i.value = 'سخانة'; i.dispatchEvent(new Event('input'));`); await sleep(300);
+        r = await run(pg, `return { head: !!qa('[data-res]').pop().querySelector('[data-v=sym][data-x=head]'), para: !!qa('[data-res]').pop().querySelector('[data-v=para]') };`);
+        check(r.head && r.para, `voice: typed Darija finds the symptom and its medicine (head ${r.head}, para ${r.para})`);
+        await run(pg, `API.go('mach', { x: 'a' });`); await sleep(1500);
+        await run(pg, `const i = q('.msrch input'); i.value = 'doliprane'; i.dispatchEvent(new Event('input'));`); await sleep(300);
+        r = await run(pg, `const on = k => { const e = q('.mpage [data-prod=' + k + ']'); return !!e && !e.hidden; }; return { para: on('para'), loz: on('lozenge') };`);
+        check(r.para && !r.loz, `voice: the machine page search knows brand names too (para ${r.para}, lozenge ${r.loz})`);
+      }
+      noErrors(logs, `voice ${lang}`);
+    }
+    // No speech service on this phone: no microphone button
+    const { pg, logs } = await opened({ width: 412, height: 915, scale: 1 });
+    await pg.evaluateOnNewDocument(() => { Object.defineProperty(window, 'webkitSpeechRecognition', { value: undefined, configurable: true }); Object.defineProperty(window, 'SpeechRecognition', { value: undefined, configurable: true }); });
+    await boot(pg, BASE + '?launch=0'); await sleep(2500);
+    await run(pg, `API.go('search');`); await sleep(1200);
+    const r = await run(pg, `const b = q('[data-voice]'); return { hidden: !b || !vis(b) };`);
+    check(r.hidden, 'voice: no speech service, no microphone button');
+    noErrors(logs, 'voice none');
   }
 };
 

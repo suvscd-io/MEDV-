@@ -1077,3 +1077,13 @@ html.map-sketch .fab[data-a=pitch] { display: none; }
 .cbot { display: grid; gap: 12px; }
 .ctip { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--fill); font-size: 14.5px; font-weight: 500; }
 @media (max-height: 760px) { .cpin { font-size: 42px; } .cpl { margin-top: 12px; } .cshow { margin-bottom: 8px; font-size: 15px; } .cv.qronly .cqr { width: min(calc(100% + 16px), 60vh); } }
+/* Voice search: while the phone listens, the microphone becomes an ink stop button with a calm ring (still with reduced motion) */
+.sbar .mic { transition: background .3s, color .3s; }
+.sbar.listening .mic { background: var(--tx); color: var(--bg); }
+.sbar.listening .mic::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--tx); animation: micring 1.9s var(--out) infinite; pointer-events: none; }
+@keyframes micring { from { transform: scale(1); opacity: .45; } to { transform: scale(1.55); opacity: 0; } }
+.sbar.listening .srch { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tx) 30%, transparent); }
+.sbar.listening .srch input::placeholder { color: var(--tx2); }
+@media (prefers-reduced-motion: reduce) { .sbar.listening .mic::before { animation: none; transform: scale(1.22); opacity: .3; } }
+.locask .li.mic { background: var(--fill2); color: var(--tx); }
+.shint { margin: 14px var(--pad, 20px) 0; color: var(--tx2); font-size: 15px; line-height: 1.45; text-wrap: pretty; }

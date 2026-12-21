@@ -340,7 +340,6 @@ const D = {
   readingAloud: ['Lecture à voix haute', 'Reading aloud', 'قراءة بصوت عالٍ'],
   doseL: ['La note du pharmacien pour cette boîte, lue par une voix humaine enregistrée.', 'The pharmacist’s note for this box, in a recorded human voice.', 'ملاحظة الصيدلي لهذه العلبة، بصوت بشري مسجل.'],
   listening: ['Je vous écoute', 'Listening', 'أستمع إليك'],
-  heard: ['J’ai mal à la tête et un peu de fièvre', 'I have a headache and a little fever', 'راسي كيضرني وعندي شوية ديال السخانة'],
   found: ['Trouvé pour vous', 'Found for you', 'وجدنا لك'],
   voiceFine: ['Démo : la voix de l’application sera enregistrée par une personne de l’équipe.', 'Demo: the app voice will be recorded by a person from the team.', 'عرض تجريبي: سيُسجَّل صوت التطبيق بصوت أحد أعضاء الفريق.'],
   // Common questions and privacy
