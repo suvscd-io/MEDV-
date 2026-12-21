@@ -330,10 +330,10 @@ export const SCR = {
     const s = SYM.find(x => x.id === p.x) || SYM[0];
     return { html: `${bar(t(s.k))}
       <div class="in reveal" style="padding-top:8px"><span class="ri" style="display:grid;place-items:center;width:56px;height:56px;border-radius:18px;background:var(--fill)">${sv(SYMIC[s.id], 28)}</span>
-        <h1 class="ttl" style="margin-top:18px">${t(s.k)}</h1><p class="lead">${t('symL')}</p></div>
+        <h1 class="ttl" style="margin-top:18px">${t(s.k)}</h1><p class="lead">${t(DEMO ? 'symL' : 'rSymL')}</p></div>
       <div class="list" style="margin-top:22px;border-top:1px solid var(--line)">${s.p.map(prodRow).join('')}</div>
       <div class="in sec"><div class="row" style="border:0;padding:16px 18px;border-radius:20px;background:var(--fill)"><span class="rt"><b>${t('symSos')}</b><span>${t('sosL')}</span></span><a class="btn sm" href="tel:141">${t('call141')}</a></div></div>
-      <div class="in sec"><p class="fine">${t('catL')} ${t('exampleList')}</p></div>`, mount: barScroll };
+      <div class="in sec"><p class="fine">${DEMO ? `${t('catL')} ${t('exampleList')}` : t('rSymFine')}</p></div>`, mount: barScroll };
   },
 
   /* Product page */
@@ -865,7 +865,7 @@ function mapScreen(el, p) {
       return `<div class="in"><div class="nh"><h2 class="h2">${title}</h2><button class="poschip${live ? ' live' : ''}" data-chip><i class="pdot" aria-hidden="true"></i>${t('locate')}</button></div>${posCard()}</div>
         <div class="list" style="margin-top:6px">${ms.map(machRow).join('')}
         ${f === 'all' || f === 'ph' ? ph.map(x => `<button class="row" data-ph="${x.id}"><span class="ri">${crossIc(16)}</span><span class="rt"><b>${esc(x.name)}</b><span>${t('realPh')}, ${t('notPartner').toLowerCase()}</span></span>${x.m == null ? `<span class="rr">${icon('chev', 18)}</span>` : `<span class="tm"><b class="num" style="font-size:17px">${dist(x.m)}</b></span>`}</button>`).join('') : ''}</div>
-        ${M.isSketch() ? '' : `<div class="in towns"><h3 class="h2" style="font-size:19px">${t('regionT')}</h3><div class="tw">${towns.map(([id, n]) => `<button data-town="${id}">${n}</button>`).join('')}</div><p class="fine">${t('regionL')}</p></div>`}
+        ${M.isSketch() ? '' : `<div class="in towns"><h3 class="h2" style="font-size:19px">${t('regionT')}</h3><div class="tw">${towns.map(([id, n]) => `<button data-town="${id}">${n}</button>`).join('')}</div><p class="fine">${t(DEMO ? 'regionL' : 'rRegionL')}</p></div>`}
         <div class="in" style="margin-top:14px"><p class="fine">${DEMO ? `${t('exampleNote')} ` : ''}${t('phDataL')}</p></div>`;
     },
     place: v => {

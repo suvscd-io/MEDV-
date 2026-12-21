@@ -8,7 +8,8 @@ const DEMO = BASE + 'demo/';
 // Words that must never show in the real app
 // The real app sells nothing in the app: the profile never talks about buying or a box arriving
 const BUYW = '/acheter|to buy|boîte arrive|box arrives|للشراء|وصول علبتك/i';
-const BANNED = [/exemple|example|démo|\bdemo|simulation|simuler|مثال|تجريبي|محاكاة/i], banned = BANNED[0];
+// ("par exemple", "for example" and "على سبيل المثال" are plain language, not example data)
+const BANNED = [/(?<!par )exemple|(?<!for )example|démo|\bdemo|simulation|simuler|(?<!سبيل ال)مثال|تجريبي|محاكاة/i], banned = BANNED[0];
 fs.mkdirSync(OUT, { recursive: true });
 const fails = [];
 const check = (ok, msg) => { if (!ok) { fails.push(msg); console.log('FAIL', msg); } };
@@ -242,6 +243,59 @@ const SECTIONS = {
     const r = await run(d.pg, `return qa('#tabs button')[2]?.dataset.v;`);
     check(r === 'orders', `doses: the demo keeps My boxes (${r})`);
     await d.browser.close();
+  },
+
+  // No example, demo or simulation word on any real-app screen, in French, English and Arabic; demo-only screens lead Home
+  words: async () => {
+    const NEAR = 'f0c80406';
+    const read = `const box = [qa('.scr').at(-1), q('#modal'), q('.toast')].filter(Boolean);
+      const attrs = box.flatMap(b => [...b.querySelectorAll('[placeholder],[aria-label],[title]')]).map(e => [e.placeholder, e.getAttribute('aria-label'), e.title].filter(Boolean).join(' '));
+      return box.map(b => b.innerText).join(' ') + ' ' + attrs.join(' ');`;
+    for (const lang of ['fr', 'en', 'ar']) {
+      const { browser, pg, logs } = await opened({ width: 390, height: 844, scale: 1 });
+      await boot(pg, BASE + '?launch=0', { lang }); await sleep(3000);
+      const keys = await run(pg, `const K = await import(new URL('js/kit.js', document.baseURI).href), F = await import(new URL('js/find.js', document.baseURI).href); return { p: Object.keys(K.P).filter(k => K.P[k].lv !== 'no'), no: Object.keys(K.P).filter(k => K.P[k].lv === 'no'), s: F.SYM.map(x => x.id) };`);
+      const steps = [['welcome0', `API.go('welcome', { i: 0 })`], ['welcome1', `API.go('welcome', { i: 1 })`], ['welcome2', `API.go('welcome', { i: 2 })`],
+        ['home', `API.tab('home')`], ['search', `API.go('search')`],
+        ['search-para', `API.go('search'); await new Promise(r => setTimeout(r, 500)); const i = q('.scr:last-child input'); i.value = 'para'; i.dispatchEvent(new Event('input', { bubbles: true }))`],
+        ['search-mal', `API.go('search'); await new Promise(r => setTimeout(r, 500)); const i = q('.scr:last-child input'); i.value = 'mal'; i.dispatchEvent(new Event('input', { bubbles: true }))`],
+        ...keys.s.map(x => ['sym ' + x, `API.go('sym', { x: '${x}' })`]),
+        ...keys.p.map(k => ['product ' + k, `API.go('product', { k: '${k}' })`]),
+        ...keys.p.map(k => ['leaflet ' + k, `API.go('leaflet', { k: '${k}' })`]),
+        ...keys.no.map(k => ['not sold ' + k, `API.go('res', { kind: 'no', k: '${k}' })`]),
+        ['q', `API.go('q', { k: 'para' })`], ...['ok', 'ask', 'stop', 'no'].map(v => ['res ' + v, `API.go('res', { kind: '${v}', k: 'para' })`]),
+        ['help', `API.go('help')`], ['dose', `API.go('dose', { k: 'para' })`], ['doses', `API.tab('doses')`],
+        ['map', `API.tab('map')`], ['pharmacy', `API.tab('map', { ph: '${NEAR}' })`],
+        ['me', `API.tab('me')`], ['health', `API.go('health')`], ['family', `API.tab('me'); await new Promise(r => setTimeout(r, 700)); q('[data-fam=new]').click()`],
+        ['faq', `API.go('faq')`], ['privacy', `API.go('privacy')`], ['credits', `API.go('credits')`], ['about', `API.go('about')`]];
+      const hits = [];
+      for (const [name, code] of steps) {
+        await run(pg, `API.closeModal?.(true); ${code};`).catch(e => hits.push(`${name}: ${e.message.slice(0, 80)}`));
+        await sleep(name.startsWith('product') || name.startsWith('leaflet') || name.startsWith('sym') ? 500 : 1100);
+        const txt = await run(pg, read);
+        const m = txt.match(banned);
+        if (m) hits.push(`${name} "${txt.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, ' ')}"`);
+      }
+      check(!hits.length, `words ${lang}: ${hits.length} hit(s)\n    ${hits.join('\n    ')}`);
+      // Screens of the buying demo do not exist in the real app: they lead Home
+      const lost = [];
+      for (const id of ['pass', 'code', 'orders', 'signin', 'discover', 'call', 'machine', 'door', 'done']) {
+        await run(pg, `API.closeModal?.(true); API.tab('me'); await new Promise(r => setTimeout(r, 500)); API.go('${id}');`).catch(() => {}); await sleep(900);
+        const r = await run(pg, `return qa('.scr').at(-1)?.classList.contains('rhome');`).catch(() => false);
+        if (!r) lost.push(id);
+      }
+      check(!lost.length, `words ${lang}: demo screens open in the real app (${lost.join(', ')})`);
+      noErrors(logs, `words ${lang}`);
+      await browser.close();
+    }
+    // The computer panel: the promise, the install code and the tour, no journeys
+    const { browser, pg } = await opened({ width: 1440, height: 900, scale: 1 });
+    await boot(pg, BASE + '?launch=0'); await sleep(3000);
+    const r = await run(pg, `const el = q('#intro'); return { txt: el?.innerText || '', jl: !!el?.querySelector('.jl, [data-j]'), tour: !!el?.querySelector('a[href$="demo/"]') };`);
+    const m = r.txt.match(banned);
+    check(!m && !r.jl && r.tour, `words: the computer panel has no journeys and no demo words, and links the tour (${JSON.stringify({ hit: m?.[0], jl: r.jl, tour: r.tour })})`);
+    await pg.screenshot({ path: OUT + 'r9-desktop.png' });
+    await browser.close();
   },
 
   // The profile stays on the phone: no sign-in, no scenario, no payment choice; download and delete work; a link to the demo

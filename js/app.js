@@ -9,7 +9,7 @@ import { DEMO } from './mode.js';
 import { machPage } from './machpage.js';
 import { codeView } from './codeview.js';
 import { meScreen, signinScreen, healthScreen } from './profile.js';
-import { P, logo, pname } from './kit.js';
+import { P, logo, pname, icon } from './kit.js';
 import { flowQs } from './health.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -48,6 +48,8 @@ SCR.discover = discover;
 SCR.mach = machPage;
 SCR.code = codeView;
 SCR.me = meScreen; SCR.signin = signinScreen; SCR.health = healthScreen;
+// The real app sells nothing in the app and has no account: the buying demo's screens lead Home there
+if (!DEMO) for (const id of ['pass', 'code', 'orders', 'signin', 'discover', 'call', 'machine', 'door', 'done']) SCR[id] = () => { stack[stack.length - 1] = { id: 'home' }; return SCR.home({}); };
 API.askPosition = askPosition;
 
 /* ---------- Modal sheet ---------- */
@@ -299,11 +301,21 @@ function journey(j) {
 function renderIntro() {
   const el = $('#intro'); if (!el) return;
   const dark = app.dataset.theme === 'dark';
+  const langs = `<div class="lsw" role="group" aria-label="Language">${[['fr', 'Français'], ['en', 'English'], ['ar', 'العربية']].map(([v, l]) => `<button data-a="set" data-k="lang" data-v="${v}" class="${S.lang === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const qr = INSTALL_URL ? `<div class="qrbox">${qrSvg(INSTALL_URL, 'M')}</div>` : '', qrText = INSTALL_URL ? `<p>${t('scanInstall')} <br><span style="opacity:.6;direction:ltr;unicode-bidi:isolate;white-space:nowrap">${INSTALL_URL.replace(/^https:\/\/|\/$/g, '')}</span></p>` : '';
+  // The real app on a computer: what it does, the install code and the guided buying tour (the journeys belong to the demo)
+  if (!DEMO) {
+    el.innerHTML = `${logo(124)}<h1>${t('ob1T')}</h1><p>${t('rIntroP')}</p>
+      <div class="irow">${langs}<div class="ctr"><button data-a="dk">${t(dark ? 'lightBtn' : 'darkBtn')}</button></div></div>
+      <a class="itour" href="demo/" target="_blank" rel="noopener"><span><b>${t('rTourT')}</b><small>${t('rTourL')}</small></span>${icon('ext', 20)}</a>
+      <div class="iqr">${qr}<div>${qrText}<p class="wnote">${t('rAboutNote')}</p></div></div>`;
+    return;
+  }
   el.innerHTML = `${logo(124)}<h1>${t('ob1T')}</h1><p>${t('introP')}</p>
-    <div class="irow"><div class="lsw" role="group" aria-label="Language">${[['fr', 'Français'], ['en', 'English'], ['ar', 'العربية']].map(([v, l]) => `<button data-a="set" data-k="lang" data-v="${v}" class="${S.lang === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="irow">${langs}
     <div class="ctr"><button data-a="video">${t('videoMode')}</button><button data-a="dk">${t(dark ? 'lightBtn' : 'darkBtn')}</button></div></div>
     <div class="jl">${[['launch', 'j0'], ['welcome', 'j1'], ['first', 'j12'], ['night', 'j2'], ['day', 'j3'], ['map', 'j8'], ['machpage', 'j13'], ['voice', 'j15'], ['child', 'j4'], ['danger', 'j5'], ['no', 'j6'], ['health', 'j17'], ['door', 'j7'], ['code', 'j14'], ['cash', 'j9'], ['dose', 'j11'], ['help', 'j10'], ['profile', 'j16']].map(([v, k]) => `<button data-a="journey" data-v="${v}"><span>${t(k)}</span><i></i></button>`).join('')}</div>
-    <div class="iqr">${INSTALL_URL ? `<div class="qrbox">${qrSvg(INSTALL_URL, 'M')}</div>` : ''}<div>${INSTALL_URL ? `<p>${t('scanInstall')} <br><span style="opacity:.6;direction:ltr;unicode-bidi:isolate;white-space:nowrap">${INSTALL_URL.replace(/^https:\/\/|\/$/g, '')}</span></p>` : ''}
+    <div class="iqr">${qr}<div>${qrText}
     <p class="wnote">${t('wnote')}</p></div></div>`;
   $('#vexit').textContent = t('exitVideo');
 }

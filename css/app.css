@@ -1209,3 +1209,11 @@ html.map-sketch .fab[data-a=pitch] { display: none; }
 .rnear .near { padding: 18px 18px 18px 20px; border-radius: 22px; background: var(--fill); }
 .rnear .dgoa { margin-top: 18px; }
 .rhow { margin-top: 34px; }
+
+/* Real app on a computer: the guided buying tour, one quiet row in place of the demo journeys */
+.itour { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 16px 2px; margin: 0 0 24px; border-block: 1px solid rgba(14, 17, 51, .1); color: inherit; text-decoration: none; transition: padding .25s var(--out); }
+html.dk .itour { border-color: rgba(255, 255, 255, .12); }
+.itour:hover { padding-inline-start: 10px; }
+.itour b { display: block; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+.itour small { display: block; font-size: 14px; opacity: .6; margin-top: 3px; }
+.itour svg { flex: none; opacity: .55; }
