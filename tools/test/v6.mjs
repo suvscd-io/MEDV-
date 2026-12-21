@@ -471,6 +471,98 @@ const SECTIONS = {
       check(r.h.weight === null && r.h.allergies.length === 0 && r.f.length === 0 && !r.me.signed && r.me.name === '' && r.email === '' && r.saved.family.length === 0 && r.saved.health.weight === null, 'profile: "Tout effacer" clears health, family and account');
       noErrors(logs, `profile ${lang}`);
     }
+  },
+
+  // Health information used safely: a note on the product page, the pharmacist first when it is for me, pre-answers to confirm
+  health: async () => {
+    for (const [lang, theme] of [['fr', 'light'], ['ar', 'dark']]) {
+      const { pg, logs } = await opened({ width: 412, height: 915, scale: 1 });
+      await boot(pg, BASE + '?launch=0', { lang, theme, health: { allergies: ['paracetamol'] } }); await sleep(2500);
+      await run(pg, `API.go('product', { k: 'para' });`); await sleep(1300);
+      let r = await run(pg, `const f = q('.scr .hflag'), H = await import('/js/health.js'); return { f: vis(f), from: !!f && f.textContent.includes(I.t('fromProfile')), why: !!f && f.textContent.includes(I.L(H.flags('para', S.health)[0].text)) };`);
+      check(r.f && r.from && r.why, `health ${lang}: the paracetamol page shows the allergy from the profile (${JSON.stringify(r)})`);
+      await pg.screenshot({ path: `${OUT}v6-health-product-${lang}-${theme}.png` });
+      await run(pg, `q('.scr .hflag').scrollIntoView({ block: 'center' });`); await sleep(300);
+      await pg.screenshot({ path: `${OUT}v6-health-flag-${lang}-${theme}.png` });
+      await run(pg, `q('.scr .cta [data-a=choose]').click();`); await sleep(1300);
+      r = await run(pg, `return { who: !!q('.scr [data-l=aMe]') };`);
+      check(r.who, `health ${lang}: the first question asks for whom`);
+      await run(pg, `q('.scr [data-l=aMe]').click();`); await sleep(1400);
+      r = await run(pg, `const res = q('.scr .res'), H = await import('/js/health.js'); return { ask: !!res && res.textContent.includes(I.t('askT')), why: !!res && res.textContent.includes(I.L(H.flags('para', S.health)[0].text)), pay: !!q('.scr [data-a=checkout]') || !!q('#modal .card') };`);
+      check(r.ask && r.why && !r.pay, `health ${lang}: "Moi" goes to the pharmacist with the reason, never to checkout (${JSON.stringify(r)})`);
+      await pg.screenshot({ path: `${OUT}v6-health-ask-${lang}-${theme}.png` });
+      // Pregnancy in the profile: the answer is marked, and still needs a tap
+      await run(pg, `S.health.allergies = []; S.health.preg = true; save(); API.go('q', { k: 'para', i: 0, ans: [] });`); await sleep(1200);
+      await run(pg, `q('.scr [data-l=aMe]').click();`); await sleep(900);
+      await run(pg, `q('.scr [data-l=aNone]').click();`); await sleep(900);
+      r = await run(pg, `const y = q('.scr [data-l=aYes]'); return { q: q('.scr h1.ttl')?.textContent === I.t('qPreg'), pre: !!y && y.classList.contains('pre'), lab: !!y && y.textContent.includes(I.t('fromProfile')), others: qa('.scr .ans .pre').length };`);
+      check(r.q && r.pre && r.lab && r.others === 1, `health ${lang}: the pregnancy answer comes marked from the profile (${JSON.stringify(r)})`);
+      await pg.screenshot({ path: `${OUT}v6-health-pre-${lang}-${theme}.png` });
+      await sleep(1200);
+      r = await run(pg, `return { still: q('.scr h1.ttl')?.textContent === I.t('qPreg') };`);
+      check(r.still, `health ${lang}: nothing is skipped, the person confirms`);
+      await run(pg, `q('.scr [data-l=aYes]').click();`); await sleep(1100);
+      await run(pg, `q('.scr [data-l=aNo]').click();`); await sleep(1300);
+      r = await run(pg, `return { ask: !!q('.scr .res') && q('.scr .res').textContent.includes(I.t('askT')), why: !!q('.scr .res') && q('.scr .res').textContent.includes(I.t('whyPreg')) };`);
+      check(r.ask && r.why, `health ${lang}: confirming "Oui" ends with the pharmacist, for the pregnancy (${JSON.stringify(r)})`);
+      if (lang === 'fr') {
+        // Dose guard: a family member's weight picks the band of the paracetamol leaflet
+        await run(pg, `S.family = [{ id: 'f1', name: 'Yassine', rel: 'child', birth: 2016, weight: 30 }, { id: 'f2', name: 'Lina', rel: 'child', birth: 2022, weight: 18 }]; S.health.weight = 72; save(); API.go('dose', { k: 'para' });`); await sleep(1300);
+        r = await run(pg, `return { chips: qa('.scr [data-dfam]').map(b => b.dataset.dfam) };`);
+        check(r.chips.includes('me') && r.chips.includes('f1') && r.chips.includes('f2'), `health: the Dose guard lists me and the family (${r.chips})`);
+        await run(pg, `q('.scr [data-dfam=f1]').click();`); await sleep(700);
+        r = await run(pg, `return { who: SC.doseOf('para').who.id, on: !!q('.scr .dg-who [data-who=k27].on'), sel: q('.scr [data-dfam=f1]')?.getAttribute('aria-pressed') };`);
+        check(r.who === 'k27' && r.on && r.sel === 'true', `health: 30 kg picks the 27 to 40 kg band (${JSON.stringify(r)})`);
+        await pg.screenshot({ path: `${OUT}v6-health-dose-${lang}-${theme}.png` });
+        await run(pg, `q('.scr [data-took]').click();`); await sleep(700);
+        r = await run(pg, `return { n: SC.doseOf('para').log.length };`);
+        check(r.n === 1, `health: a dose for Yassine is logged (${r.n})`);
+        await run(pg, `q('.scr [data-dfam=f2]').click();`); await sleep(700);
+        r = await run(pg, `return { under: vis(q('.scr .dg-under')), took: qa('.scr [data-took]').length };`);
+        check(r.under && r.took === 0, `health: under 27 kg the leaflet dose does not apply, no dose button (${JSON.stringify(r)})`);
+        await run(pg, `q('.scr [data-dfam=me]').click();`); await sleep(700);
+        r = await run(pg, `return { who: SC.doseOf('para').who.id, n: SC.doseOf('para').log.length };`);
+        check(r.who === 'a50' && r.n === 0, `health: my 72 kg picks the adult band, and Yassine's dose is not mine (${JSON.stringify(r)})`);
+        await run(pg, `q('.scr [data-dfam=f1]').click();`); await sleep(700);
+        r = await run(pg, `return { n: SC.doseOf('para').log.length };`);
+        check(r.n === 1, `health: back to Yassine, his dose is still there (${r.n})`);
+      }
+      noErrors(logs, `health ${lang}`);
+    }
+  },
+
+  // Buying for someone else: the profile does not decide, the usual questions follow
+  'for-other': async () => {
+    const { pg, logs } = await opened({ width: 412, height: 915, scale: 1 });
+    await boot(pg, BASE + '?launch=0', { lang: 'fr', health: { allergies: ['paracetamol'], preg: true } }); await sleep(2500);
+    await run(pg, `API.go('product', { k: 'para' });`); await sleep(1300);
+    await run(pg, `q('.scr .cta [data-a=choose]').click();`); await sleep(1300);
+    await run(pg, `q('.scr [data-l=aOther]').click();`); await sleep(1300);
+    let r = await run(pg, `return { res: !!q('.scr .res'), q: q('.scr h1.ttl')?.textContent, want: I.t('qDanger') };`);
+    check(!r.res && r.q === r.want, `for-other: "Une autre personne" goes on to the usual questions (${r.q})`);
+    await run(pg, `q('.scr [data-l=aNone]').click();`); await sleep(1000);
+    r = await run(pg, `return { q: q('.scr h1.ttl')?.textContent === I.t('qPreg'), pre: qa('.scr .ans .pre').length };`);
+    check(r.q && r.pre === 0, `for-other: no answer comes from my profile for someone else (${r.pre})`);
+    await run(pg, `q('.scr [data-l=aNoPreg]').click();`); await sleep(1000);
+    await run(pg, `q('.scr [data-l=aNo]').click();`); await sleep(1400);
+    r = await run(pg, `return { ok: !!q('.scr .res.ok'), pay: !!q('.scr [data-a=checkout]') };`);
+    check(r.ok && r.pay, 'for-other: the usual answers lead to checkout');
+    noErrors(logs, 'for-other');
+  },
+
+  // The tab highlight sits exactly under the open tab, on every tab, both directions, two phone widths
+  tabbar: async () => {
+    for (const [w, h, lang] of [[360, 740, 'fr'], [412, 915, 'fr'], [393, 851, 'ar']]) {
+      const { pg, logs } = await opened({ width: w, height: h, scale: 1 });
+      await boot(pg, BASE + '?launch=0', { lang }); await sleep(2500);
+      for (const tab of ['home', 'map', 'orders', 'me']) {
+        await run(pg, `API.tab(arg);`, tab); await sleep(900);
+        const r = await run(pg, `const b = q('.tabs button.on').getBoundingClientRect(), l = q('.tabs .lit').getBoundingClientRect(); return { d: Math.round(Math.abs((b.left + b.width / 2) - (l.left + l.width / 2))), inb: l.left >= q('.tabs').getBoundingClientRect().left - 0.5 && l.right <= q('.tabs').getBoundingClientRect().right + 0.5 };`);
+        check(r.d <= 1 && r.inb, `tabbar ${w} ${lang} ${tab}: the highlight is centred under the tab (${r.d} px off)`);
+      }
+      await pg.screenshot({ path: `${OUT}v6-tabbar-${w}-${lang}.png`, clip: { x: 0, y: h - 110, width: w, height: 110 } });
+      noErrors(logs, `tabbar ${w} ${lang}`);
+    }
   }
 };
 

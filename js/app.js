@@ -7,7 +7,8 @@ import { discover, askPosition } from './discover.js';
 import { machPage } from './machpage.js';
 import { codeView } from './codeview.js';
 import { meScreen, signinScreen, healthScreen } from './profile.js';
-import { P, questions, logo, pname } from './kit.js';
+import { P, logo, pname } from './kit.js';
+import { flowQs } from './health.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const html = document.documentElement, app = $('#app'), stackEl = $('#stack'), tabsEl = $('#tabs'), mapEl = $('#map'), modalEl = $('#modal'), toastEl = $('#toast');
@@ -206,7 +207,7 @@ function openProduct(k, from) {
 }
 function choose(k, mach) {
   if (P[k].lv === 'no') return API.go('res', { kind: 'no', k });
-  if (questions(k).length) return API.go('q', { k, i: 0, ans: [] });
+  if (flowQs(k, S.health).length) return API.go('q', { k, i: 0, ans: [] });
   checkout(k, mach);
 }
 function setSetting(k, v, btn) {

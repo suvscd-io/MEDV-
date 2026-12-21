@@ -27,6 +27,30 @@ const SECTIONS = {
     const r = find('kerch');
     check(has(r.prods, 'antacid'), `find: a symptom brings its products (kerch gives ${JSON.stringify(r.prods)})`);
     check(find('doliprane').prods[0] === 'para', 'find: the product named comes first');
+  },
+  // Health rules: only what the official leaflets ask (P[k].ask), and only from the profile
+  health: async () => {
+    const { flags, preAnswer, flowQs } = await import('../../js/health.js');
+    const { P, questions } = await import('../../js/kit.js');
+    const n = (k, h, y) => flags(k, h, y).length;
+    check(n('para', { weight: 45 }) === 1, `flags: paracetamol under 50 kg (got ${n('para', { weight: 45 })})`);
+    check(flags('para', { allergies: ['paracetamol'] })[0]?.key === 'allergy', 'flags: an allergy to paracetamol');
+    check(flags('para', { ills: ['liver'] })[0]?.text === P.para.ask[1], 'flags: liver disease gives the leaflet line');
+    check(flags('vitc', { preg: true })[0]?.text === P.vitc.ask[0], 'flags: vitamin C and pregnancy');
+    check(n('gel', { preg: true, weight: 40 }) === 0, 'flags: nothing for hand gel');
+    check(n('para', { birth: 2015 }, 2026) === 1, 'flags: a child of 11 for paracetamol');
+    check(n('para', { birth: 2015, weight: 40 }, 2026) === 1, 'flags: the same leaflet line only once');
+    check(n('para', {}) === 0 && n('para', { weight: 70, birth: 1990, allergies: [], ills: [] }, 2026) === 0, 'flags: an adult with nothing to say gives nothing');
+    check(n('lozenge', { birth: 2022 }, 2026) === 1 && n('lozenge', { preg: true }) === 1, 'flags: lozenges, under 6 and pregnancy');
+    check(n('vitc', { ills: ['stones'] }) === 1 && n('vitc', { lowsalt: true }) === 1, 'flags: vitamin C, kidney stones and low salt');
+    check(n('saline', { birth: 2016 }, 2026) === 1, 'flags: nose spray and children');
+    check(n('antisep', { allergies: ['hexamidine'] }) === 1, 'flags: antiseptic and an allergy to hexamidine');
+    check(flags('para', { allergies: ['paracetamol'] })[0].text.every(s => typeof s === 'string' && s.length > 3), 'flags: the allergy text has 3 languages');
+    check(preAnswer('qPreg', { preg: true }) === 'aYes', 'preAnswer: pregnancy from the profile');
+    check(preAnswer('qPreg', { preg: false }) === null, 'preAnswer: never answers "no" for the person');
+    check(preAnswer('qWho', {}) === null && preAnswer('qDanger', { preg: true }) === null, 'preAnswer: nothing else');
+    check(flowQs('antisep', { allergies: ['hexamidine'] })[0]?.t === 'qWho', 'flowQs: a flag on a product without questions asks for whom first');
+    check(flowQs('antisep', {}).length === 0 && flowQs('para', { allergies: ['paracetamol'] }).length === questions('para').length, 'flowQs: no extra question otherwise');
   }
 };
 

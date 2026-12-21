@@ -9,6 +9,7 @@ import { S, save, night, activeOrder, API } from './state.js';
 import qrcode from '../vendor/qrcode.js';
 import { SYM, find } from './find.js';
 import { canListen, listen, VOICE_LANG } from './voice.js';
+import { flags, preAnswer, flowQs } from './health.js';
 
 const { PLACES, PHARMA, MACHINES, TOWNS } = M;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -109,22 +110,30 @@ function remindHref(ts) {
     `SUMMARY:${title}`, 'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   return { href: 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics), ext: false };
 }
+// Paracetamol bands of the leaflet, from a weight in kg: under 27 kg the tablets do not apply
+const bandOf = w => (w >= 50 ? 'a50' : w >= 41 ? 'k41' : w >= 27 ? 'k27' : null);
+const famOf = id => (id === 'me' ? { id, name: t('dgMeShort'), weight: S.health?.weight } : (S.family || []).find(f => f.id === id));
 function doseBody(k) {
   const st = doseOf(k), { R, who } = st, lf = LEAF[k], now = Date.now();
+  const people = R.who.length > 1 && (S.family?.length || S.health?.weight) ? [famOf('me'), ...S.family] : [];
+  const pf = people.length && st.g.fam ? famOf(st.g.fam) : null, under = !!pf?.weight && !bandOf(pf.weight);
   const last = st.log[st.log.length - 1], full = st.used >= who.day;
   const p = st.ok ? 1 : last ? Math.max(0, Math.min(1, (now - last[0]) / Math.max(1, st.next - last[0]))) : 0;
   const rem = st.ok ? null : remindHref(st.next);
   return `<div class="dg-hd"><span class="th">${thumb(k)}</span><div style="min-width:0"><p class="k">${t('dgT')}</p><h1 class="ttl m">${pname(k)}</h1></div></div>
     <p class="p" style="margin-top:12px">${t('dgL')}</p>
     ${st.over ? `<div class="dg-over"><b>${t('dgOver')}</b><p>${t('dgOverL')}</p><div class="btns two"><a class="btn sm" href="tel:0801000180" dir="ltr">0801 000 180</a><a class="btn sm ghost" href="tel:141">141</a></div></div>` : ''}
-    ${R.who.length > 1 ? `<p class="k" style="margin-top:22px">${t('dgWho')}</p><div class="opts dg-who" role="radiogroup" aria-label="${t('dgWho')}">${R.who.map(w => `<button class="opt${w === who ? ' on' : ''}" data-who="${w.id}" role="radio" aria-checked="${w === who}"><span class="rt"><b>${L(w.l)}</b></span><i class="rd" aria-hidden="true"></i></button>`).join('')}</div>` : `<p class="k" style="margin-top:14px">${L(who.l)}</p>`}
+    ${people.length ? `<p class="k" style="margin-top:22px">${t('dgWho')}</p><div class="hchips dg-fam">${people.map(f => `<button data-dfam="${f.id}" aria-pressed="${st.g.fam === f.id}"${st.g.fam === f.id ? ' class="on"' : ''}>${esc(f.name)}</button>`).join('')}</div>
+      ${pf ? `<p class="fine dg-fw">${pf.weight ? t('dgFromW', { n: pf.weight }) : t('dgNoWeight')}</p>` : ''}` : ''}
+    ${under ? `<div class="hflag dg-under"><p class="p">${t('dgUnder27')}</p></div>` : ''}
+    ${R.who.length > 1 && !under ? `<p class="k" style="margin-top:22px">${t(people.length ? 'dgBand' : 'dgWho')}</p><div class="opts dg-who" role="radiogroup" aria-label="${t('dgWho')}">${R.who.map(w => `<button class="opt${w === who ? ' on' : ''}" data-who="${w.id}" role="radio" aria-checked="${w === who}"><span class="rt"><b>${L(w.l)}</b></span><i class="rd" aria-hidden="true"></i></button>`).join('')}</div>` : `<p class="k" style="margin-top:14px">${L(who.l)}</p>`}
     <div class="dg-ring ${st.ok ? 'ok' : 'wait'}" style="--p:${p.toFixed(3)}" role="status">
       <i class="dg-arc" aria-hidden="true"></i>
       <div class="dg-c">${st.ok ? `<span class="dg-ic">${icon('check', 26, 2.4)}</span>` : ''}<b>${st.ok ? t('dgNow') : t('dgWait', { h: `<span class="num">${hhmm(new Date(st.next))}</span>` })}</b><span>${st.ok ? t('dgNowL', { n: L(R.n[who.per - 1]) }) : full ? t('dgFull') : t('dgWaitL', { d: dur(st.next - now) })}</span></div>
     </div>
     <div class="dg-pips" aria-hidden="true">${Array.from({ length: who.day }, (_, i) => `<i class="${i < st.used ? 'on' : ''}"></i>`).join('')}${st.used > who.day ? Array.from({ length: st.used - who.day }, () => '<i class="on x"></i>').join('') : ''}</div>
     <p class="fine dg-cnt">${t('dgCount', { n: st.used, m: who.day })}${R.doses ? ` (${t('dgDoses')})` : ''}</p>
-    <div class="btns${who.per > 1 ? ' two' : ''} dg-took">${Array.from({ length: who.per }, (_, i) => `<button class="btn${i ? ' ghost' : ''}" data-took="${i + 1}">${t('dgTook', { n: L(R.n[i]) })}</button>`).join('')}</div>
+    ${under ? '' : `<div class="btns${who.per > 1 ? ' two' : ''} dg-took">${Array.from({ length: who.per }, (_, i) => `<button class="btn${i ? ' ghost' : ''}" data-took="${i + 1}">${t('dgTook', { n: L(R.n[i]) })}</button>`).join('')}</div>`}
     ${rem ? `<div class="list" style="margin-top:14px"><a class="row" href="${rem.href}" ${rem.ext ? 'target="_blank" rel="noopener"' : 'download="medv-rappel.ics"'}><span class="ri">${icon('bell', 20)}</span><span class="rt"><b>${t('dgRemind')}</b><span>${t('dgRemindL')}</span></span><span class="rr">${icon(rem.ext ? 'ext' : 'download', 16)}</span></a></div>` : ''}
     <section class="blk"><h3>${t('lfHow')}</h3><ul>${R.note.map(n => `<li>${L(n)}</li>`).join('')}</ul></section>
     <section class="blk dg-log"><div class="sech" style="padding:0"><h3 style="margin:0">${t('dgHist')}</h3>${st.g.log.length ? `<button class="link" data-undo>${t('dgUndo')}</button>` : ''}</div>
@@ -146,6 +155,13 @@ function doseWire(el, k) {
   const log = n => { const st = doseOf(k); st.g.log.push([Date.now(), n]); st.g.log = st.g.log.slice(-60); const nx = doseOf(k); st.g.wait = nx.ok ? 0 : nx.next; save(); API.haptic([10, 40, 10]); draw(); };
   const wire = () => {
     box.querySelectorAll('[data-who]').forEach(b => { b.onclick = () => { const st = doseOf(k); st.g.who = b.dataset.who; save(); API.haptic(6); draw(); }; });
+    // Another person: their own doses, and the band from their weight
+    box.querySelectorAll('[data-dfam]').forEach(b => { b.onclick = () => {
+      const g = doseOf(k).g, id = b.dataset.dfam, f = famOf(id), band = f?.weight && bandOf(f.weight);
+      g.by = g.by || {}; g.by[g.fam || 'me'] = g.log; g.fam = id; g.log = g.by[id] || [];
+      if (band) g.who = band;
+      save(); API.haptic(6); draw();
+    }; });
     box.querySelector('[data-undo]')?.addEventListener('click', () => { const st = doseOf(k); st.g.log.pop(); st.g.wait = 0; save(); API.haptic(6); draw(); });
     box.querySelectorAll('[data-took]').forEach(b => { b.onclick = () => {
       const n = +b.dataset.took, st = doseOf(k), add = st.R.doses ? 1 : n;
@@ -314,6 +330,7 @@ export const SCR = {
         <p class="k">${cat ? L(cat.name) : ''} ${levelTag(k)}</p>
         <h1 class="ttl" style="margin-top:8px">${pname(k)}</h1><p class="lead">${L(x.sub)}</p>
         <div class="price"><div class="big num">${money(x.price)}</div><span>${t(x.ppv ? 'publicPrice' : 'freePrice')}</span></div>
+        ${hflag(k)}
         <div class="blk"><h3>${t('whatFor')}</h3><p>${L(x.for)}</p>${doseCard(lf)}
           <button class="row lfopen" data-a="push" data-v="leaflet" data-x='${JSON.stringify({ k })}'><span class="ri">${icon('text', 20)}</span><span class="rt"><b>${t('readFull')}</b><span>${lf.gen ? t('readFullGen') : t('readFullMed', { d: lf.date })}</span></span><span class="rr">${icon('chev', 18)}</span></button></div>
         ${x.ask?.length ? `<div class="blk"><h3>${t('askFirstIf')}</h3><ul>${x.ask.map(a => `<li>${L(a)}</li>`).join('')}</ul></div>` : ''}
@@ -356,12 +373,14 @@ export const SCR = {
 
   /* Safety questions, one per screen */
   q: p => {
-    const qs = questions(p.k), i = p.i || 0, q = qs[i], ans = p.ans || [];
+    const qs = flowQs(p.k, S.health), i = p.i || 0, q = qs[i], ans = p.ans || [], fl = flags(p.k, S.health);
+    // The profile speaks only for "me": pre-answers show when the person said "Moi", or when nobody else can be meant
+    const wi = qs.findIndex(x => x.t === 'qWho'), mine = wi < 0 || (p.picked || [])[wi] === 'aMe';
     if (!q) return SCR.res({ kind: ans.some(a => a.startsWith('ask')) ? 'ask' : 'ok', k: p.k, why: (ans.find(a => a.startsWith('ask')) || '').slice(4), picked: p.picked });
     return { html: `<div class="bar"><button class="ib" data-a="back" aria-label="${t('back')}">${icon('back', 20, 2)}</button><div class="prog">${qs.map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('')}</div><span style="width:44px"></span></div>
       <div class="qwrap reveal"><p class="k">${t('qStep', { i: i + 1, n: qs.length })}, ${pname(p.k)}</p><h1 class="ttl">${t(q.t)}</h1>
         ${q.l ? `<div class="qlist blk" style="padding:16px 18px;border:0"><p style="font-size:15.5px;color:var(--tx2)">${t(q.l)}</p></div>` : ''}
-        <div class="ans">${q.o.map(([lab, act]) => `<button data-q="${act}" data-l="${lab}"><i></i>${t(lab)}</button>`).join('')}</div>
+        <div class="ans">${q.o.map(([lab, act]) => { const pre = mine && i > wi && preAnswer(q.t, S.health) === lab; return `<button data-q="${act}" data-l="${lab}"${pre ? ' class="pre"' : ''}><i></i><span class="al">${t(lab)}${pre ? `<small>${t('fromProfile')}, ${t('preConfirm').toLowerCase()}</small>` : ''}</span></button>`; }).join('')}</div>
         <p class="fine" style="margin-top:auto;padding:26px 0 24px">${t('qFoot')}</p></div>`,
       mount: el => el.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => {
         if (el.dataset.busy) return; el.dataset.busy = 1;
@@ -369,6 +388,11 @@ export const SCR = {
         const act = b.dataset.q;
         setTimeout(() => {
           if (act === 'stop') API.replace('res', { kind: 'stop', k: p.k }, 'push');
+          // "Moi" with something in the profile: the pharmacist first (or the stop an answer from the profile would give)
+          else if (q.t === 'qWho' && b.dataset.l === 'aMe' && fl.length) {
+            const stop = qs.slice(i + 1).some(x => { const a = preAnswer(x.t, S.health); return a && x.o.find(o => o[0] === a)?.[1] === 'stop'; });
+            API.replace('res', stop ? { kind: 'stop', k: p.k } : { kind: 'ask', k: p.k, prof: true }, 'push');
+          }
           else API.replace('q', { k: p.k, i: i + 1, ans: [...ans, act], picked: [...(p.picked || []), b.dataset.l] }, 'push');
         }, 280);
       })) };
@@ -379,14 +403,14 @@ export const SCR = {
     const k = p.k, x = P[k] || {}, nm = k ? pname(k) : '';
     const R = {
       ok: { g: sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 40, 2.2), T: t('okT'), L: t('okL'), b: `<button class="btn w" data-a="checkout" data-v="${k}">${t('continuePay', { p: money(x.price || 0) })}</button>` },
-      ask: { g: icon('phone', 38, 1.8), T: t('askT'), L: `${p.why ? `<b style="color:var(--tx)">${t(p.why)}.</b> ` : ''}${t('askL')}`, b: `<button class="btn w" data-a="push" data-v="call" data-x="${k}">${t('callPh')}</button><button class="btn w ghost" data-a="phs">${t('phNearby')}</button>` },
+      ask: { g: icon('phone', 38, 1.8), T: t('askT'), X: p.prof ? hflag(k, true) : '', L: p.prof ? t('askL') : `${p.why ? `<b style="color:var(--tx)">${t(p.why)}.</b> ` : ''}${t('askL')}`, b: `<button class="btn w" data-a="push" data-v="call" data-x="${k}">${t('callPh')}</button><button class="btn w ghost" data-a="phs">${t('phNearby')}</button>` },
       stop: { g: icon('info', 40, 1.8), T: t('stopT'), L: t('stopL'), b: `<a class="btn w" href="tel:141">${t('call141')}</a><button class="btn w ghost" data-a="phs">${t('phNearby')}</button>`, sos: true },
       no: { g: icon('cross', 34, 1.8), T: t('noT', { n: nm }), L: t('noL'), b: `<button class="btn w" data-a="push" data-v="call" data-x="${k}">${t('callPh')}</button><button class="btn w ghost" data-a="phs">${t('phNearby')}</button>` },
       yes: { g: sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 40, 2.2), T: t('phYes'), L: t('okL'), b: `<button class="btn w" data-a="checkout" data-v="${k}">${t('continuePay', { p: money(x.price || 0) })}</button>` },
       advice: { g: crossIc(34), T: t('adviceT'), L: t('adviceL'), b: `<button class="btn w" data-a="phs">${t('phNearby')}</button><button class="btn w ghost" data-a="tab" data-v="home">${t('backHome')}</button>` }
     }[p.kind] || {};
     if (p.kind === 'ok' || p.kind === 'yes') return { html: `${bar()}<div class="res ok">${okView(k, p)}<div class="grow"></div><div class="btns">${R.b}</div></div>` };
-    return { html: `${bar()}<div class="res reveal"><div class="glyph">${R.g || ''}</div><h1 class="ttl">${R.T}</h1><p class="lead">${R.L}</p>
+    return { html: `${bar()}<div class="res reveal"><div class="glyph">${R.g || ''}</div><h1 class="ttl">${R.T}</h1><p class="lead">${R.L}</p>${R.X || ''}
       ${R.sos ? `<p class="p" style="margin-top:14px">${t('sosL')}</p>` : ''}<div class="grow"></div><div class="btns">${R.b || ''}</div></div>` };
   },
 
@@ -724,6 +748,12 @@ function leafletText(k) {
     (lf.gen ? t('lfGen') : t('lfSrc', { r: lf.ref, d: lf.date })) + (lf.url ? ' ' + lf.url : ''), t('lfBox'), '', t('payFine')].join('\n');
 }
 // The dose at a glance: the key numbers of the official leaflet
+// What the profile says about this product, in ink (never red): the reasons, then what happens
+function hflag(k, res) {
+  const fl = flags(k, S.health);
+  if (!fl.length) return '';
+  return `<div class="hflag${res ? ' r' : ''}"><p class="hk"><span class="hi">${icon('me', 16, 2.2)}</span><b>${t('fromProfile')}</b></p><ul>${fl.map(f => `<li>${L(f.text)}</li>`).join('')}</ul>${res ? '' : `<p class="p">${t('flagL')}</p>`}</div>`;
+}
 function doseCard(lf) {
   return lf.card ? `<div class="dose n${lf.card.length}">${lf.card.map(([v, l]) => `<div><b class="num">${L(v)}</b><span>${L(l)}</span></div>`).join('')}</div>` : '';
 }

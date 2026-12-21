@@ -1153,3 +1153,24 @@ html.map-sketch .fab[data-a=pitch] { display: none; }
 @keyframes cshake { 20% { transform: translateX(-8px); } 45% { transform: translateX(7px); } 70% { transform: translateX(-4px); } }
 .silinks { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 10px; }
 @media (max-width: 370px) { .cbx { gap: 6px; } .cbx input { height: 54px; font-size: 23px; border-radius: 14px; } .mename { font-size: 27px; } }
+
+/* What the profile says (health information): ink, never red */
+.hflag { margin-top: 22px; padding: 16px 18px 18px; border-radius: 22px; background: var(--fill); }
+.hflag .hk { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--tx); }
+.hflag .hi { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--btn); color: var(--btntx); }
+.hflag .hk b { font-weight: 600; }
+.hflag ul { margin: 12px 0 0; padding-inline-start: 20px; display: grid; gap: 6px; }
+.hflag li { font-size: 15.5px; line-height: 1.4; color: var(--tx); }
+.hflag .p { margin-top: 10px; font-size: 14.5px; }
+.hflag.r { margin-top: 18px; text-align: start; }
+.hflag.dg-under { margin-top: 16px; }
+.hflag.dg-under .p { margin: 0; color: var(--tx); }
+.dg-fam { margin-top: 10px; }
+.dg-fam button.on { background: var(--btn); color: var(--btntx); }
+.dg-fw { margin-top: 8px; }
+/* A pre-answer from the profile: marked, still needs a tap */
+.ans button.pre { box-shadow: inset 0 0 0 2px var(--tx); background: var(--bg); }
+.ans .al { display: grid; gap: 3px; }
+.ans .al small { font-size: 13px; font-weight: 400; color: var(--tx2); letter-spacing: 0; }
+.ans button.pick .al small { color: inherit; opacity: .75; }
+
