@@ -211,6 +211,7 @@ function openProduct(k, from) {
 function choose(k, mach) {
   if (P[k].lv === 'no') return API.go('res', { kind: 'no', k });
   if (flowQs(k, S.health).length) return API.go('q', { k, i: 0, ans: [] });
+  if (!DEMO) return API.go('res', { kind: 'ok', k }); // the real app sells nothing: it says where to find it
   checkout(k, mach);
 }
 function setSetting(k, v, btn) {
@@ -247,7 +248,7 @@ document.addEventListener('click', e => {
     case 'askpos': askPosition(); break;
     case 'route': API.tab('map', { route: v }); break;
     case 'choose': choose(v, b.dataset.m); break;
-    case 'checkout': checkout(v); break;
+    case 'checkout': if (DEMO) checkout(v); break;
     case 'set': setSetting(b.dataset.k, v, b); break;
     case 'replay': S.onb = false; save(); stack = [{ id: 'welcome', p: {} }]; render('up'); break;
     case 'reset': API.resetAll(t('resetDone')); break;

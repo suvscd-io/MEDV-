@@ -73,6 +73,14 @@ const baseStock = (k, m) => {
   if (i < arr.length) return arr[i];
   const h = seed(k + ':' + m) % 100; return h < 14 ? 0 : 1 + (h % 12);
 };
+// The real app: the nearest real pharmacies (open data, never partners), only once the position is known
+const phRows = n => M.known() ? PHARMA.slice(0, n).map(x => `<button class="row" data-a="ph" data-v="${x.id}"><span class="ri">${crossIc(16)}</span><span class="rt"><b>${esc(x.name)}</b><span>${t('realPh')}, ${t('hoursNo').toLowerCase()}</span></span>${x.m == null ? '' : `<span class="tm"><b class="num" style="font-size:17px">${dist(x.m)}</b></span>`}</button>`).join('') : '';
+// Where to find a medicine in the real app: a real machine that sells it, else a pharmacy near you
+const whereReal = (k, n = 3) => {
+  const ms = M.nearest(MACHINES).filter(id => PLACES[id].sells?.includes(k)).slice(0, 2);
+  return `${ms.length ? `<div class="list">${ms.map(machRow).join('')}</div>` : `<p>${t('rWhereL')}${M.known() ? '' : ` ${t('rWherePos')}`}</p>`}
+    ${M.known() ? `<div class="list" style="margin-top:10px">${phRows(n)}</div>` : `<button class="btn sm" style="margin-top:14px" data-a="askpos">${icon('target', 18, 2)}${t('useMyPos')}</button>`}`;
+};
 export const stockOf = (k, m) => {
   const base = baseStock(k, m), now = Date.now();
   return Math.max(0, base - S.orders.filter(o => o.k === k && o.mach === m && (o.status === 'done' || o.until > now)).length);
@@ -331,7 +339,7 @@ export const SCR = {
   /* Product page */
   product: p => {
     const k = p.k, x = P[k], lf = LEAF[k] || {}, cat = CATS.find(c => c.id === x.cat);
-    const best = bestMach(k), ms = [...new Set([...M.nearest(MACHINES, 3), ...(best ? [best] : [])])];
+    const best = DEMO ? bestMach(k) : null, ms = DEMO ? [...new Set([...M.nearest(MACHINES, 3), ...(best ? [best] : [])])] : [];
     return { html: `${bar(pname(k))}
       <div class="phero" style="--tint:${packTint(k)}"><div class="bx">${pack(k, 300)}</div></div>
       <div class="pbody reveal">
@@ -342,11 +350,12 @@ export const SCR = {
         <div class="blk"><h3>${t('whatFor')}</h3><p>${L(x.for)}</p>${doseCard(lf)}
           <button class="row lfopen" data-a="push" data-v="leaflet" data-x='${JSON.stringify({ k })}'><span class="ri">${icon('text', 20)}</span><span class="rt"><b>${t('readFull')}</b><span>${lf.gen ? t('readFullGen') : t('readFullMed', { d: lf.date })}</span></span><span class="rr">${icon('chev', 18)}</span></button></div>
         ${x.ask?.length ? `<div class="blk"><h3>${t('askFirstIf')}</h3><ul>${x.ask.map(a => `<li>${L(a)}</li>`).join('')}</ul></div>` : ''}
-        <div class="blk"><h3>${t('stockNear')}</h3><div class="stock">${ms.map(m => { const n = stockOf(k, m); return `<button class="row" data-a="place" data-v="${m}"><span class="ri">${heart(20)}</span><span class="rt"><b>${where(m)}</b><span>${walkTxt(m)}, ${n ? t('inStock', { n }) : t('outStock')}${heldHere(k, m) ? `, ${t('holdMine')}` : ''}</span></span><span class="rr"><span class="bars l${stockLv(n)}"><i></i><i></i><i></i></span></span></button>`; }).join('')}</div>
-          <p class="fine" style="margin-top:8px">${t('exampleList')}</p></div>
+        ${DEMO ? `<div class="blk"><h3>${t('stockNear')}</h3><div class="stock">${ms.map(m => { const n = stockOf(k, m); return `<button class="row" data-a="place" data-v="${m}"><span class="ri">${heart(20)}</span><span class="rt"><b>${where(m)}</b><span>${walkTxt(m)}, ${n ? t('inStock', { n }) : t('outStock')}${heldHere(k, m) ? `, ${t('holdMine')}` : ''}</span></span><span class="rr"><span class="bars l${stockLv(n)}"><i></i><i></i><i></i></span></span></button>`; }).join('')}</div>
+          <p class="fine" style="margin-top:8px">${t('exampleList')}</p></div>` : `<div class="blk"><h3>${t('rWhere')}</h3>${whereReal(k, 2)}</div>`}
         <div class="blk"><p class="fine">${t('packNote')}</p></div>
       </div>
-      <div class="cta"><button class="btn" data-a="choose" data-v="${k}" data-m="${best}">${x.lv === 'ask' ? t('withPh') : night() ? t('chooseP') : t('orderP')}<b class="num">${money(x.price)}</b></button></div>`,
+      <div class="cta">${DEMO ? `<button class="btn" data-a="choose" data-v="${k}" data-m="${best}">${x.lv === 'ask' ? t('withPh') : night() ? t('chooseP') : t('orderP')}<b class="num">${money(x.price)}</b></button>`
+        : `<button class="btn" data-a="choose" data-v="${k}">${t('rCheck')}</button>`}</div>`,
       mount: barScroll };
   },
 
@@ -417,6 +426,7 @@ export const SCR = {
       yes: { g: sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 40, 2.2), T: t('phYes'), L: t('okL'), b: `<button class="btn w" data-a="checkout" data-v="${k}">${t('continuePay', { p: money(x.price || 0) })}</button>` },
       advice: { g: crossIc(34), T: t('adviceT'), L: t('adviceL'), b: `<button class="btn w" data-a="phs">${t('phNearby')}</button><button class="btn w ghost" data-a="tab" data-v="home">${t('backHome')}</button>` }
     }[p.kind] || {};
+    if (!DEMO) return resReal(p);
     if (p.kind === 'ok' || p.kind === 'yes') return { html: `${bar()}<div class="res ok">${okView(k, p)}<div class="grow"></div><div class="btns">${R.b}</div></div>`, mount: barScroll };
     return { html: `${bar()}<div class="res reveal"><div class="glyph">${R.g || ''}</div><h1 class="ttl">${R.T}</h1><p class="lead">${R.L}</p>${R.X || ''}
       ${R.sos ? `<p class="p" style="margin-top:14px">${t('sosL')}</p>` : ''}<div class="grow"></div><div class="btns">${R.b || ''}</div></div>`, mount: barScroll };
@@ -990,7 +1000,7 @@ function mapScreen(el, p) {
   };
   API.onRotate = b => { const n = el.querySelector('.needle'); if (n) n.style.transform = `rotate(${-b}deg)`; };
   requestAnimationFrame(() => {
-    if (p.route && PLACES[p.route]) openRoute(p.route);
+    if (p.route && M.dest(p.route)) openRoute(p.route);
     else if (p.place && PLACES[p.place]) openPlace('machine', p.place);
     else if (p.ph && PHARMA.find(x => x.id === p.ph)) openPlace('pharmacy', p.ph);
     else { show({ v: 'list', f: p.f || 'all', town: p.town }, 0); }
@@ -1013,13 +1023,30 @@ function stepRows(id) {
 
 /* ---------- "You can take it": a seal, what was checked, and the box waiting in the machine ---------- */
 const tick = (s = 16) => `<svg class="tk" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1"/></svg>`;
+// The real app's results: never a checkout or a pharmacist call; a pharmacy near you instead
+function resReal(p) {
+  const k = p.k, nm = k ? pname(k) : '', lf = `<button class="btn w ghost" data-a="push" data-v="leaflet" data-x='${JSON.stringify({ k })}'>${t('readFull')}</button>`;
+  if (p.kind === 'ok' || p.kind === 'yes') {
+    const ph = M.known() && PHARMA[0], d = ph && M.dest(ph.id);
+    const go = d && !d.far ? `<button class="btn w" data-a="route" data-v="${ph.id}">${icon('walk', 18, 2)}${t('rGoPh')}</button>` : `<button class="btn w" data-a="phs">${t('phNearby')}</button>`;
+    return { html: `${bar()}<div class="res ok">${okView(k, p)}<div class="blk okw"><h3>${t('rWhere')}</h3>${whereReal(k, 3)}</div><div class="grow"></div><div class="btns">${go}${lf}</div></div>`, mount: barScroll };
+  }
+  const R = {
+    ask: { g: icon('info', 38, 1.8), T: t('askT'), X: p.prof ? hflag(k, true) : '', L: p.prof ? t('rAskL') : `${p.why ? `<b style="color:var(--tx)">${t(p.why)}.</b> ` : ''}${t('rAskL')}`, b: `<button class="btn w" data-a="phs">${t('phNearby')}</button>${k ? lf : ''}` },
+    stop: { g: icon('info', 40, 1.8), T: t('rStopT'), L: t('rStopL'), b: `<a class="btn w" href="tel:141">${t('call141')}</a><button class="btn w ghost" data-a="phs">${t('phNearby')}</button>`, sos: true },
+    no: { g: icon('cross', 34, 1.8), T: t('rNoT', { n: nm }), L: t('rNoL'), b: `<button class="btn w" data-a="phs">${t('phNearby')}</button>` }
+  }[p.kind] || { T: '', L: '', b: '' };
+  return { html: `${bar()}<div class="res reveal"><div class="glyph">${R.g || ''}</div><h1 class="ttl">${R.T}</h1><p class="lead">${R.L}</p>${R.X || ''}
+    ${R.sos ? `<p class="p" style="margin-top:14px">${t('sosL')}</p>` : ''}<div class="grow"></div><div class="btns">${R.b}</div></div>`, mount: barScroll };
+}
 function okView(k, p) {
-  const x = P[k], qs = questions(k), m = bestMach(k) || 'a';
+  const x = P[k], qs = questions(k), m = DEMO ? bestMach(k) || 'a' : null;
   const rows = p.kind === 'yes' ? [] : qs.map((q, i) => p.picked?.[i] ? [t(p.picked[i]), t(q.t)] : [t(q.t), '']);
+  const box = DEMO ? `<span class="rt"><b>${pname(k)}</b><span>${heart(15)} ${t('machineT')}, ${where(m)}, ${walkTxt(m)}, ${t('inStock', { n: stockOf(k, m) })}</span></span>` : `<span class="rt"><b>${pname(k)}</b><span>${L(x.sub)}</span></span>`;
   return `<div class="seal" aria-hidden="true"><i></i><i></i><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="40"/><path d="m27 43 10 10 20-21" pathLength="1"/></svg></div>
-    <h1 class="ttl">${p.kind === 'yes' ? t('phYes') : t('okT')}</h1><p class="lead">${t('okL')}</p>
+    <h1 class="ttl">${p.kind === 'yes' ? t('phYes') : t(DEMO ? 'okT' : 'rOkT')}</h1><p class="lead">${t(DEMO ? 'okL' : 'rOkL')}</p>
     ${rows.length ? `<p class="k ckh">${t('yourAnswers')}</p><div class="checks">${rows.map(([a, b], i) => `<div class="ck" style="--i:${i}"><span class="cm">${tick(15)}</span><span class="ct"><b>${a}</b>${b ? `<span>${b}</span>` : ''}</span></div>`).join('')}</div>` : ''}
-    <div class="okbox" style="--i:${rows.length}"><span class="th">${thumb(k)}</span><span class="rt"><b>${pname(k)}</b><span>${heart(15)} ${t('machineT')}, ${where(m)}, ${walkTxt(m)}, ${t('inStock', { n: stockOf(k, m) })}</span></span><b class="num pr">${money(x.price)}</b></div>`;
+    <div class="okbox" style="--i:${rows.length}"><span class="th">${thumb(k)}</span>${box}<b class="num pr">${money(x.price)}</b></div>`;
 }
 
 /* ---------- Small pieces ---------- */

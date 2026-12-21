@@ -161,6 +161,40 @@ const SECTIONS = {
       noErrors(d.logs, `discover ${lang}`);
       await d.browser.close();
     }
+  },
+
+  // A medicine: price and leaflet, the questions, then where to find it; never a stock list, a checkout or a pharmacist call
+  product: async () => {
+    const { browser, pg, logs } = await opened({ width: 390, height: 844, scale: 1 });
+    await boot(pg, BASE + '?launch=0'); await sleep(3500);
+    const top = `const s = qa('.scr').at(-1);`;
+    // Answer the questions: the first answer that neither stops nor asks for a pharmacist (or the one that asks, when want = 'ask')
+    const answer = async want => {
+      for (let i = 0; i < 8; i++) {
+        const done = await run(pg, `${top} if (s.querySelector('.res')) return true;
+          const bs = [...s.querySelectorAll('.ans [data-q]')], pick = bs.find(b => arg === 'ask' ? b.dataset.q.startsWith('ask') : b.dataset.q !== 'stop' && !b.dataset.q.startsWith('ask')) || bs.find(b => b.dataset.q !== 'stop');
+          pick?.click(); return false;`, want);
+        if (done) return; await sleep(1000);
+      }
+    };
+    await run(pg, `API.go('product', { k: 'para' });`); await sleep(1500);
+    let r = await run(pg, `${top} const c = s.querySelector('.cta')?.innerText || '';
+      return { price: !!s.querySelector('.price .num'), lf: !!s.querySelector('[data-v=leaflet]'), stock: !!s.querySelector('.stock'), buy: [I.t('chooseP'), I.t('orderP')].some(w => c.includes(w)), cta: c, where: s.innerText.includes(I.t('rWhere')), ph: s.querySelectorAll('.pbody [data-a=ph]').length };`);
+    check(r.price && r.lf && !r.stock && !r.buy && r.where && r.ph >= 1, `product: price, leaflet, where to find it, no stock and no buying (${JSON.stringify(r)})`);
+    await pg.screenshot({ path: OUT + 'r6-product-fr.png' });
+    await run(pg, `${top} s.querySelector('.cta [data-a=choose]').click();`); await sleep(1200);
+    await answer('ok'); await sleep(1500);
+    r = await run(pg, `${top} return { ok: !!s.querySelector('.res.ok'), pay: !!q('[data-a=checkout]'), ph: s.querySelectorAll('.res [data-a=ph]').length, go: !!s.querySelector('.res [data-a=route][data-v="' + M.PHARMA[0].id + '"]'), sheet: !!q('#modal [data-pay]') };`);
+    check(r.ok && !r.pay && r.ph >= 1 && r.go && !r.sheet, `product: the answers end on "you can take it" and the nearest pharmacies, no checkout (${JSON.stringify(r)})`);
+    await pg.screenshot({ path: OUT + 'r6-ok-fr.png' });
+    await run(pg, `API.go('product', { k: 'para' });`); await sleep(1500);
+    await run(pg, `${top} s.querySelector('.cta [data-a=choose]').click();`); await sleep(1200);
+    await answer('ask'); await sleep(1500);
+    r = await run(pg, `${top} return { res: !!s.querySelector('.res'), call: !!s.querySelector('[data-v=call]'), phs: !!s.querySelector('[data-a=phs]'), txt: s.innerText.includes(I.t('rAskL')) };`);
+    check(r.res && !r.call && r.phs && r.txt, `product: "pharmacist first" sends to a pharmacy, no call service (${JSON.stringify(r)})`);
+    await pg.screenshot({ path: OUT + 'r6-ask-fr.png' });
+    noErrors(logs, 'product');
+    await browser.close();
   }
 };
 
