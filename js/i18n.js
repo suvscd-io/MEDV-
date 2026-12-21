@@ -124,8 +124,6 @@ const D = {
   railDay: ['Aujourd’hui près de vous', 'Today near you', 'اليوم بالقرب منك'],
   creditsT: ['Crédits et sources', 'Credits and sources', 'المصادر والحقوق'],
   creditsL: ['Photos, carte, police', 'Photos, map, typeface', 'الصور والخريطة والخط'],
-  crPhotos: ['Photos des produits', 'Product photos', 'صور المنتجات'],
-  crPhotosL: ['Vraies photos sous licence libre CC BY 2.0, trouvées dans la collection Open Images de Google. Elles montrent des produits semblables. Nous les avons recadrées et éclaircies.', 'Real photos under the free CC BY 2.0 licence, found in Google’s Open Images collection. They show similar products. We cropped them and adjusted the light.', 'صور حقيقية بترخيص حر CC BY 2.0، من مجموعة Open Images من Google. تُظهر منتجات مشابهة. قمنا بقصّها وتعديل إضاءتها.'],
   crMap: ['Carte', 'Map', 'الخريطة'],
   crMapL: ['Rues, parcs, bâtiments et mer : © contributeurs OpenStreetMap, licence ODbL, par Overture Maps. Noms et positions des pharmacies : Overture Maps Foundation, licence CDLA Permissive 2.0. Dessin de la carte et itinéraires faits par MEDV. Limites de la région et noms des villes : Overture Maps.', 'Streets, parks, buildings and sea: © OpenStreetMap contributors, ODbL licence, through Overture Maps. Pharmacy names and places: Overture Maps Foundation, CDLA Permissive 2.0 licence. Map drawing and routes made by MEDV. Region outline and town names: Overture Maps.', 'الشوارع والحدائق والمباني والبحر: © مساهمو OpenStreetMap، ترخيص ODbL، عبر Overture Maps. أسماء الصيدليات ومواقعها: Overture Maps Foundation، ترخيص CDLA Permissive 2.0. رسم الخريطة والمسارات من إعداد MEDV. حدود الجهة وأسماء المدن: Overture Maps.'],
   crFont: ['Police', 'Typeface', 'الخط'],

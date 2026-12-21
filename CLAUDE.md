@@ -135,7 +135,6 @@ Process
 | `js/packs.js` | MEDV pack pictures drawn in code, product colours (`PCOL`), light tints behind them |
 | `js/leaflets.js` | The simple leaflet of each product (official source, date, dose card, sections), shown on the Leaflet screen and sent by email |
 | `docs/medicines.md` | Where each medicine text and price comes from, for the team pharmacist to check |
-| `js/photos.js`, `img/products/` | Old v4 photos, no longer used (kept until the project owner agrees to delete them) |
 | `map/t/*.bin`, `map/t/index.json` | Vector tiles, packed. Region set `r` (zoom 6-12, the whole Casablanca-Settat region: main roads, rail, sea, water, green, towns, outline `edge`, soft `mask` outside): `r.bin` (zoom 6-10) and `r9-x-y.bin` (zoom 11-12 under one zoom-9 tile). Detail set `d` (zoom 12-15, the 8 towns of `tools/map5/areas.py`: every street, land use, buildings, neighbourhoods): `d10-x-y.bin` (zoom 12-13) and `d13-x-y.bin` (zoom 14-15). `index.json` lists the packs. Format: uint32 count, then per tile uint8 z, uint16 x, uint16 y, uint32 offset, uint32 length (little endian), then gzipped tiles |
 | `map/w/*.json` | Walking network of the 8 towns, one file per zoom-13 tile (`13-x-y.json`, listed in `index.json`): `{w: weights, s: [[fr, ar] street names], e: [[weight, street, x0, y0, dx, dy...]]}`, coordinates in millionths of a degree. Read by `walkRoute` in `js/map.js` |
 | `map/glyphs/` | Map letters: `rp400`, `rp500` (Readex Pro) and `noto500` (Noto Sans, for Arabic) |

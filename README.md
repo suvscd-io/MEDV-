@@ -70,7 +70,6 @@ The Dose guard can follow each family member apart, with the paracetamol dose fr
 - `map/w/`: the walking network of the 8 towns, used to compute routes on the phone (made by `tools/map5/places.py`)
 - `map/glyphs/`: the letters used for map labels
 - `vendor/`: MapLibre GL JS (map drawing), the Arabic text plugin and a QR code maker. Licences in `vendor/LICENSES.txt`
-- `js/photos.js`, `img/products/`: old version 4 photos, no longer shown
 - `manifest.webmanifest`, `sw.js`, `icons/`, `screens/`: the installable app (offline files, icons, install screenshots)
 - `tools/`: how the map and offline list were made (`tools/map5` is the current map, `tools/map4` and `tools/map` older ones), and the tests in `tools/test`
 

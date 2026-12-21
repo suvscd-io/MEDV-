@@ -10,7 +10,7 @@ const dict = {};
 for (const m of src.matchAll(/^\s*([A-Za-z0-9_]+):\s*\[(.*)\],?\s*$/gm)) dict[m[1]] = m[2];
 const used = new Set();
 // every app file that shows text (not the data files)
-const SKIP = new Set(['mapdata.js', 'leaflets.js', 'photos.js', 'sketch.js', 'i18n.js', 'text.js', 'text6.js']);
+const SKIP = new Set(['mapdata.js', 'leaflets.js', 'sketch.js', 'i18n.js', 'text.js', 'text6.js']);
 for (const f of fs.readdirSync(root).filter(f => f.endsWith('.js') && !SKIP.has(f))) {
   const s = fs.readFileSync(root + f, 'utf8');
   for (const m of s.matchAll(/\bt\(\s*'([A-Za-z0-9_]+)'/g)) used.add(m[1]);
